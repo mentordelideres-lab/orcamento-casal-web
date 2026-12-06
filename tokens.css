@@ -1,103 +1,127 @@
 /* ============================================================
-   Orçamento do Casal — Design Tokens
+   Orçamento do Casal — Design Tokens (v2 · "Carvão & Sálvia")
    Trocar APENAS este arquivo muda toda a identidade do app.
+   Tipografia: Outfit (títulos, números, interface) + DM Mono (rótulos).
    ============================================================ */
 :root{
   /* ---- tipografia ---- */
-  --ff-ui:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
-  --fw-reg:400; --fw-med:500; --fw-sem:600; --fw-bold:700; --fw-xbold:800;
+  --ff-ui:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ff-display:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ff-mono:"DM Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --fw-light:300; --fw-reg:400; --fw-med:500; --fw-sem:600; --fw-bold:600; --fw-xbold:700;
 
   --fs-micro:11px; --fs-cap:12px; --fs-sm:13px; --fs-md:14px; --fs-lg:16px;
-  --fs-h3:18px; --fs-h2:22px; --fs-h1:28px; --fs-hero:clamp(36px,7vw,54px);
-  --ls-tight:-.03em; --ls-snug:-.015em; --ls-wide:.06em;
+  --fs-h3:18px; --fs-h2:22px; --fs-h1:30px; --fs-hero:clamp(44px,8vw,68px);
+  --ls-tight:-.035em; --ls-snug:-.018em; --ls-wide:.08em;
 
   /* ---- forma ---- */
-  --r-xs:8px; --r-sm:12px; --r-md:14px; --r-lg:18px; --r-xl:22px; --r-pill:999px;
+  --r-xs:8px; --r-sm:12px; --r-md:14px; --r-lg:20px; --r-xl:26px; --r-pill:999px;
 
   /* ---- espaço ---- */
   --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-7:32px; --s-8:40px;
 
   /* ---- movimento ---- */
-  --ease:cubic-bezier(.2,.7,.2,1); --dur-fast:120ms; --dur:200ms; --dur-slow:340ms;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --ease-enter:cubic-bezier(.22,1,.36,1);
+  --dur-fast:150ms; --dur:200ms; --dur-slow:420ms; --dur-press:90ms;
 
-  /* ---- cores de pessoa (identidade do casal) ---- */
-  --p-a:#6B8BFF;   /* pessoa A */
-  --p-b:#FF8E6E;   /* pessoa B */
-  --p-c:#B48BFF;   /* conjunto */
+  /* grão fino para superfícies de destaque */
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ================= ESCURO (padrão) ================= */
+:root,:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1C1C1C;
+  --bg-elev:#202020;
+  --surface:#262626;
+  --surface-2:#2D2D2C;
+  --surface-3:#353533;
+
+  --line:rgba(241,241,239,.075);
+  --line-2:rgba(241,241,239,.14);
+  --track:rgba(241,241,239,.08);
+  --hi:inset 0 1px 0 rgba(255,255,255,.045);   /* filete de luz no topo dos cards */
+
+  --ink:#F1F1EF;      /* títulos e números */
+  --text:#CFCFCA;     /* corpo */
+  --muted:#9A9B96;    /* secundário */
+  --faint:#90918C;    /* terciário */
+
+  --brand:#8FA68E;              /* sálvia */
+  --brand-2:#B4C8B0;            /* sálvia clara (brilho, hover) */
+  --brand-ink:#1C1C1C;          /* texto sobre brand */
+  --brand-soft:rgba(143,166,142,.15);
+  --brand-line:rgba(143,166,142,.40);
+
+  --stone:#C8C5BA;              /* superfície invertida (pedra) */
+  --stone-ink:#1C1C1C;
+
+  --pos:#9CC596; --pos-soft:rgba(156,197,150,.14);
+  --neg:#EC8E7E; --neg-soft:rgba(236,142,126,.14);
+  --warn:#DDB872; --warn-soft:rgba(221,184,114,.15);
+  --info:#93ABD4; --info-soft:rgba(147,171,212,.14);
+
+  /* ---- pessoas (identidade do casal) ---- */
+  --p-a:#93ABD4;   /* pessoa A · azul empoeirado */
+  --p-b:#E29C80;   /* pessoa B · terracota */
+  --p-c:#8FA68E;   /* conjunto · sálvia */
+  --av-ink:#1C1C1C;
 
   /* ---- paleta de categorias (8 passos, ciclo) ---- */
-  --cat-1:#38E08B; --cat-2:#6B8BFF; --cat-3:#FF8E6E; --cat-4:#B48BFF;
-  --cat-5:#3FD2D2; --cat-6:#FFC24B; --cat-7:#FF7AA8; --cat-8:#94A0B0;
+  --cat-1:#9CC596; --cat-2:#93ABD4; --cat-3:#E29C80; --cat-4:#DC8EA4;
+  --cat-5:#74BFB3; --cat-6:#DDB872; --cat-7:#B9C474; --cat-8:#A9A69D;
+
+  --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+  --shadow-md:0 18px 40px -22px rgba(0,0,0,.75);
+  --shadow-lg:0 40px 80px -30px rgba(0,0,0,.85);
+  --glow:0 16px 36px -16px rgba(143,166,142,.55);
+  --scrim:rgba(14,14,13,.66);
+  --glass:rgba(28,28,28,.72);
 }
 
-/* ================= DARK (padrão) ================= */
-:root,:root[data-theme="dark"]{
-  --bg:#0A0D11;
-  --bg-elev:#0F1318;
-  --surface:#14181F;
-  --surface-2:#1A1F28;
-  --surface-3:#222834;
-
-  --line:rgba(255,255,255,.07);
-  --line-2:rgba(255,255,255,.12);
-  --track:rgba(255,255,255,.08);
-
-  --ink:#F3F6F9;      /* títulos e números */
-  --text:#C5CDD8;     /* corpo */
-  --muted:#8790A0;    /* secundário */
-  --faint:#7A8495;    /* terciário */
-
-  --brand:#38E08B;
-  --brand-ink:#05140C;         /* texto sobre brand */
-  --brand-soft:rgba(56,224,139,.14);
-  --brand-line:rgba(56,224,139,.34);
-
-  --pos:#38E08B; --pos-soft:rgba(56,224,139,.14);
-  --neg:#FF6F6F; --neg-soft:rgba(255,111,111,.14);
-  --warn:#FFB13D; --warn-soft:rgba(255,177,61,.15);
-  --info:#6B8BFF; --info-soft:rgba(107,139,255,.14);
-
-  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
-  --shadow-md:0 12px 28px -14px rgba(0,0,0,.8);
-  --shadow-lg:0 32px 64px -24px rgba(0,0,0,.9);
-  --glow:0 14px 30px -12px rgba(56,224,139,.45);
-  --scrim:rgba(4,6,9,.72);
-}
-
-/* ================= LIGHT ================= */
+/* ================= CLARO ================= */
 :root[data-theme="light"]{
-  --bg:#F3F2EE;
-  --bg-elev:#FFFFFF;
+  color-scheme:light;
+  --bg:#F2F1EC;
+  --bg-elev:#FAF9F6;
   --surface:#FFFFFF;
-  --surface-2:#F7F6F2;
-  --surface-3:#EFEDE7;
+  --surface-2:#F6F5F1;
+  --surface-3:#ECEAE3;
 
-  --line:rgba(14,17,22,.09);
-  --line-2:rgba(14,17,22,.14);
-  --track:rgba(14,17,22,.08);
+  --line:rgba(28,28,28,.085);
+  --line-2:rgba(28,28,28,.15);
+  --track:rgba(28,28,28,.075);
+  --hi:inset 0 1px 0 rgba(255,255,255,.9);
 
-  --ink:#0E1116;
-  --text:#39414D;
-  --muted:#6B7480;
-  --faint:#5F6670;
+  --ink:#1C1C1C;
+  --text:#3B3B38;
+  --muted:#6B6B66;
+  --faint:#686863;
 
-  --brand:#0E9A5A;
+  --brand:#4E6B4D;
+  --brand-2:#5E7F5C;
   --brand-ink:#FFFFFF;
-  --brand-soft:rgba(14,154,90,.10);
-  --brand-line:rgba(14,154,90,.28);
+  --brand-soft:rgba(78,107,77,.10);
+  --brand-line:rgba(78,107,77,.32);
 
-  --pos:#0E9A5A; --pos-soft:rgba(14,154,90,.11);
-  --neg:#D14343; --neg-soft:rgba(209,67,67,.10);
-  --warn:#B07400; --warn-soft:rgba(176,116,0,.12);
-  --info:#3358D4; --info-soft:rgba(51,88,212,.10);
+  --stone:#1C1C1C;
+  --stone-ink:#F1F1EF;
 
-  --p-a:#3358D4; --p-b:#CC5A3A; --p-c:#7B4DD0;
-  --cat-1:#0E9A5A; --cat-2:#3358D4; --cat-3:#CC5A3A; --cat-4:#7B4DD0;
-  --cat-5:#0E8585; --cat-6:#A87400; --cat-7:#C2457A; --cat-8:#6B7480;
+  --pos:#3F7A3B; --pos-soft:rgba(63,122,59,.11);
+  --neg:#B8452F; --neg-soft:rgba(184,69,47,.10);
+  --warn:#946A12; --warn-soft:rgba(148,106,18,.12);
+  --info:#3D62A6; --info-soft:rgba(61,98,166,.10);
 
-  --shadow-sm:0 1px 2px rgba(16,22,32,.05);
-  --shadow-md:0 2px 4px rgba(16,22,32,.04),0 12px 28px -14px rgba(16,22,32,.18);
-  --shadow-lg:0 32px 64px -28px rgba(16,22,32,.28);
-  --glow:0 14px 28px -14px rgba(14,154,90,.5);
-  --scrim:rgba(20,24,30,.42);
+  --p-a:#3D62A6; --p-b:#B5573A; --p-c:#4E6B4D;
+  --av-ink:#FFFFFF;
+  --cat-1:#4E7F4A; --cat-2:#3F64A8; --cat-3:#B4583A; --cat-4:#AE4A69;
+  --cat-5:#2B8478; --cat-6:#946A12; --cat-7:#6B7A1F; --cat-8:#77746C;
+
+  --shadow-sm:0 1px 2px rgba(28,28,24,.05);
+  --shadow-md:0 2px 4px rgba(28,28,24,.03),0 16px 36px -20px rgba(28,28,24,.20);
+  --shadow-lg:0 40px 80px -34px rgba(28,28,24,.32);
+  --glow:0 14px 30px -16px rgba(78,107,77,.55);
+  --scrim:rgba(28,28,24,.38);
+  --glass:rgba(250,249,246,.78);
 }
