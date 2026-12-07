@@ -528,3 +528,17 @@ body{background:
 @keyframes reveal{to{opacity:1}}
 @keyframes fill{from{transform:scaleX(0)}to{transform:none}}
 @keyframes fillup{from{transform:scaleY(0)}to{transform:none}}
+
+/* ---------- aviso da demonstração ---------- */
+.demo-note{display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap;padding:12px var(--s-4);border-radius:var(--r-lg);
+  border:1px solid color-mix(in srgb,var(--info) 30%,transparent);background:var(--info-soft);color:var(--text);font-size:var(--fs-sm);line-height:1.45}
+.demo-note b{color:var(--ink);font-weight:var(--fw-med)}
+.demo-t{flex:1 1 240px;min-width:0}
+.demo-dot{width:8px;height:8px;border-radius:50%;background:var(--info);box-shadow:0 0 0 4px var(--info-soft);flex:none}
+.demo-note .btn{flex:none}
+@media (max-width:640px){
+  .demo-note{gap:8px 10px;padding:10px 12px;font-size:var(--fs-cap)}
+  .demo-note .btn{height:34px;padding:0 12px;margin-left:18px}
+}
+/* demonstração dentro da apresentação: o aviso fica, o botão de voltar sai */
+.embed .demo-note .btn{display:none}
