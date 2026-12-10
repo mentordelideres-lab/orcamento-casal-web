@@ -107,16 +107,13 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
   @media (max-width:479px){.cta{flex-direction:column;align-items:stretch;width:100%;max-width:320px;margin-left:auto;margin-right:auto}}
   .fine{margin:16px 0 0;font:var(--fw-reg) 12px/1.4 var(--ff-mono);letter-spacing:.02em;color:var(--muted)}
 
-  /* palco do app: a janela inteira, cortada pela borda de baixo */
-  .hero-stage{position:relative;flex:1 0 240px;display:flex;margin-top:clamp(32px,5.5vh,60px);container-type:inline-size}
-  .stage-in{position:relative;flex:1;overflow:hidden}
-  .stage-in .app{position:absolute;top:0;left:0;right:0}
-  .stage-in::after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;pointer-events:none;z-index:2;
-    background:linear-gradient(to bottom,transparent,var(--bg))}
+  /* palco do app: uma janela completa e emoldurada */
+  .hero-stage{position:relative;display:flex;justify-content:center;margin:clamp(30px,5vh,56px) 0 clamp(8px,2vh,24px);container-type:inline-size}
+  .stage-in{position:relative;flex:1;min-width:0}
 
   /* ================= janela do app (UI real, decorativa) ================= */
-  .app{position:relative;display:grid;grid-template-columns:minmax(0,1fr);height:560px;overflow:hidden;
-    border:1px solid var(--line-2);border-bottom:0;border-radius:22px 22px 0 0;background:var(--bg);box-shadow:var(--hi),var(--shadow-lg)}
+  .app{position:relative;display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;
+    border:1px solid var(--line-2);border-radius:22px;background:var(--bg);box-shadow:var(--hi),var(--shadow-lg)}
   .app-rail{display:none}
   .app-main{min-width:0;padding:0 16px}
   .app-top{display:flex;align-items:center;justify-content:space-between;gap:10px;height:60px;border-bottom:1px solid var(--line);margin:0 -16px;padding:0 16px}
@@ -210,7 +207,6 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
     .app-top{margin:0 -28px;padding:0 28px;height:66px}
     .row{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
   }
-  @container (min-width:1100px){.app{height:640px}}
 
   /* ================= seções ================= */
   .sec{position:relative;padding:clamp(72px,10vh,112px) 0;min-height:calc(100vh - 68px);min-height:calc(100svh - 68px)}
