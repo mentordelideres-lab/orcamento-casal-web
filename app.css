@@ -546,3 +546,35 @@ body{background:
 }
 /* demonstração dentro da apresentação: o aviso fica, o botão de voltar sai */
 .embed .demo-note .btn{display:none}
+
+/* ---- visão dos filhos (só leitura) ---- */
+.kidapp{display:block;min-height:100%}
+.kidapp .main{margin:0;min-height:100vh}
+.kidapp .wrap{max-width:720px;margin:0 auto;padding:var(--s-5) var(--s-4) calc(var(--s-7) + env(safe-area-inset-bottom))}
+.kid{display:flex;flex-direction:column;gap:var(--s-4)}
+.kid-hi{display:flex;align-items:center;gap:var(--s-4);margin-top:var(--s-2)}
+.kid-hi h1{margin:0;font:var(--fw-bold) var(--fs-h2)/1.1 var(--ff-ui);color:var(--ink)}
+.kid-hi .sub{margin:4px 0 0;max-width:46ch}
+.kid-av{flex:none;width:58px;height:58px;border-radius:var(--r-lg);display:flex;align-items:center;justify-content:center;
+  background:var(--brand);color:var(--brand-ink);font:var(--fw-bold) var(--fs-h2)/1 var(--ff-ui)}
+.kid-mesada .card-b{display:flex;flex-direction:column;gap:var(--s-3)}
+.kid-mesada .lbl{font:var(--fw-med) var(--fs-cap)/1 var(--ff-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.kid-big{font:var(--fw-bold) clamp(2.6rem,9vw,3.6rem)/1 var(--ff-ui);letter-spacing:-.02em}
+.kid-rowk{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-5);margin-top:4px;color:var(--text);font-size:var(--fs-sm)}
+.kid-rowk b{margin-left:4px}
+.kid-goal{display:flex;flex-direction:column;gap:7px;padding:var(--s-3) 0;border-bottom:1px solid var(--line)}
+.kid-goal:last-child{border-bottom:0;padding-bottom:0}
+.kid-goal-t{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s-3)}
+.kid-goal-t .n{font:var(--fw-med) var(--fs-md)/1.2 var(--ff-ui);color:var(--ink)}
+.kid-goal-t em{color:var(--muted);font-style:normal}
+.kid-list{display:flex;flex-direction:column}
+.kid-item{display:flex;align-items:center;gap:var(--s-3);padding:11px 0;border-bottom:1px solid var(--line)}
+.kid-item:last-child{border-bottom:0}
+.kid-item .n{color:var(--ink)}
+.kid-item .d{flex:none}
+.kid-item .num{margin-left:auto}
+.kid-note{display:flex;gap:10px;align-items:flex-start;padding:13px var(--s-4);border-radius:var(--r-lg);
+  border:1px solid color-mix(in srgb,var(--brand) 26%,transparent);background:var(--brand-soft,color-mix(in srgb,var(--brand) 10%,transparent));
+  color:var(--text);font-size:var(--fs-sm);line-height:1.5}
+.kid-note svg{flex:none;width:18px;height:18px;color:var(--brand);margin-top:1px}
+.kid-note b{color:var(--ink)}

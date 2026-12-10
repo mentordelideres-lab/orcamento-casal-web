@@ -267,14 +267,18 @@
   var on=!!mm;
   window.ORC_DEMO=on; if(!on)return;
   var modo=((mm[2]||'casal')).toLowerCase();
-  if(['individual','casal','familia','família'].indexOf(modo)<0)modo='casal';
+  if(['individual','casal','familia','família','filhos','filho'].indexOf(modo)<0)modo='casal';
   if(modo==='família')modo='familia';
+  if(modo==='filho')modo='filhos';
   window.ORC_MODO=modo;
   var single=(modo==='individual');
   var family=(modo==='familia');
+  var kids=(modo==='filhos');
   window.ORC_SINGLE=single;
   window.ORC_FAMILY=family;
+  window.ORC_KIDS=kids;
   var C=window.BudgetCore;
+  if(kids){window.ORC_PKEYS=['M'];C.PEOPLE.M={code:'M',name:'Lívia'};}
   // família: pai, mãe, dois filhos e a avó (alguém "de fora" que mora junto)
   if(family){
     window.ORC_PKEYS=['M','I','P','L','V'];
@@ -285,11 +289,11 @@
     C.PEOPLE.V={code:'V',name:'Dona Alice'};
     C.PEOPLE.C={code:'C',name:'Família'};
   }
-  var meName=single?'Marina':(family?'Paulo':'Ana');
-  document.title=single?'Demonstração · Orçamento individual':(family?'Demonstração · Orçamento da Família':'Demonstração · Orçamento do Casal');
+  var meName=single?'Marina':(family?'Paulo':(kids?'Lívia':'Ana'));
+  document.title=single?'Demonstração · Orçamento individual':(family?'Demonstração · Orçamento da Família':(kids?'Demonstração · Visão dos filhos':'Demonstração · Orçamento do Casal'));
   if(single){C.PEOPLE.M.name='Marina';}
-  else if(!family){C.PEOPLE.M.name='Ana'; C.PEOPLE.I.name='Léo';}
-  var demoSrc=single?'demo-individual.js':(family?'demo-familia.js':'demo.js');
+  else if(!family&&!kids){C.PEOPLE.M.name='Ana'; C.PEOPLE.I.name='Léo';}
+  var demoSrc=single?'demo-individual.js':(family?'demo-familia.js':(kids?'demo-filhos.js':'demo.js'));
   C.loadLocal=function(){return null;};
   C.saveLocal=function(s){return s;};
   C.saveRemote=function(){return Promise.resolve(true);};
@@ -1344,20 +1348,62 @@
     lastSheet=S.sheet;document.body.style.overflow='hidden';
   }
   function demoNote(){
-    var t=window.ORC_SINGLE
+    var t=window.ORC_KIDS
+      ? '<b>Demonstração · visão dos filhos.</b> Lívia é fictícia. Esta tela é só de leitura — a criança acompanha, mas não mexe em nada.'
+      : window.ORC_SINGLE
       ? '<b>Demonstração · modo individual.</b> Marina é uma pessoa fictícia. Clique à vontade: nada é salvo.'
       : window.ORC_FAMILY
       ? '<b>Demonstração · modo família.</b> Paulo, Rita, os filhos e a avó são fictícios. Clique à vontade: nada é salvo.'
       : '<b>Demonstração · modo casal.</b> Ana e Léo são um casal fictício. Clique à vontade: nada é salvo.';
     var seg='<div class="demo-seg" role="group" aria-label="Trocar de visão">'+
       '<a href="app.html?demo=individual" aria-pressed="'+(!!window.ORC_SINGLE)+'">Individual</a>'+
-      '<a href="app.html?demo" aria-pressed="'+(!window.ORC_SINGLE&&!window.ORC_FAMILY)+'">Casal</a>'+
-      '<a href="app.html?demo=familia" aria-pressed="'+(!!window.ORC_FAMILY)+'">Família</a></div>';
+      '<a href="app.html?demo" aria-pressed="'+(!window.ORC_SINGLE&&!window.ORC_FAMILY&&!window.ORC_KIDS)+'">Casal</a>'+
+      '<a href="app.html?demo=familia" aria-pressed="'+(!!window.ORC_FAMILY)+'">Família</a>'+
+      '<a href="app.html?demo=filhos" aria-pressed="'+(!!window.ORC_KIDS)+'">Filhos</a></div>';
     return '<div class="demo-note" role="note"><span class="demo-dot" aria-hidden="true"></span>'+
       '<span class="demo-t">'+t+'</span>'+seg+
       '<a class="btn sm btn-soft" href="index.html?ver">Voltar à apresentação</a></div>';
   }
+  function kidView(){
+    var items=list();
+    var sum=C.summarize(items,'all');
+    var objs=S.store.objectives||[];
+    var cof=items.filter(function(e){return e.kind==='out'&&e.cat==='Cofrinho';}).reduce(function(a,e){return a+e.amount;},0);
+    var gastos=Math.max(0,sum.expense-cof);
+    var entrou=sum.income, sobra=sum.balance;
+    var cofTotal=S.store.reserve||0;
+    var pct=entrou>0?Math.min(100,Math.round(gastos/entrou*100)):0;
+    var gastosList=items.filter(function(e){return e.kind==='out'&&e.cat!=='Cofrinho';}).sort(function(a,b){return (b.day||0)-(a.day||0);});
+    var h='<div class="kid">';
+    h+=demoNote();
+    h+='<header class="kid-hi"><div class="kid-av">'+esc(pname('M').charAt(0))+'</div>'+
+      '<div><h1>Oi, '+esc(pname('M'))+'!</h1><p class="sub">Veja como está a sua mesada este mês. Quem cuida das contas da casa são seus pais — aqui você só acompanha as suas coisas.</p></div></header>';
+    h+='<section class="card kid-mesada"><div class="card-b">'+
+      '<div class="lbl">Ainda dá pra usar este mês</div>'+
+      '<div class="kid-big num" style="color:'+(sobra<0?v('--neg'):v('--ink'))+'">'+money(Math.max(0,sobra))+'</div>'+
+      track(pct,pct>90?v('--warn'):v('--brand'))+
+      '<div class="kid-rowk"><span>Entrou <b class="num" style="color:'+v('--pos')+'">'+money(entrou,{cents:false})+'</b></span>'+
+      '<span>Gastou <b class="num">'+money(gastos,{cents:false})+'</b></span>'+
+      '<span>Guardou <b class="num">'+money(cof,{cents:false})+'</b></span></div>'+
+      '</div></section>';
+    h+='<section class="card"><div class="card-h"><h2>Seu cofrinho</h2><span class="sub">já juntou '+money(cofTotal,{cents:false})+'</span></div><div class="card-b stack">'+
+      (objs.length?objs.map(function(o){var falta=Math.max(0,o.target-o.saved);var pc=Math.min(100,Math.round(o.saved/(o.target||1)*100));var meses=o.monthly>0?Math.ceil(falta/o.monthly):0;
+        return '<div class="kid-goal"><div class="kid-goal-t"><span class="n">'+esc(o.name)+'</span><span class="num">'+money(o.saved,{cents:false})+' <em>/ '+money(o.target,{cents:false})+'</em></span></div>'+
+        track(pc,v('--brand'))+
+        '<div class="sub">'+(falta<=0?'Você conseguiu! 🎉':'Faltam <b>'+money(falta,{cents:false})+'</b>'+(meses?' · juntando '+money(o.monthly,{cents:false})+' por mês dá em ~'+meses+(meses>1?' meses':' mês'):''))+'</div></div>';}).join('')
+        :'<div class="sub">Nenhum objetivo ainda.</div>')+'</div></section>';
+    h+='<section class="card"><div class="card-h"><h2>No que você gastou</h2><span class="sub">'+gastosList.length+(gastosList.length===1?' coisa':' coisas')+'</span></div><div class="card-b" style="padding-top:var(--s-2)">'+
+      (gastosList.length?'<div class="kid-list">'+gastosList.map(function(e){
+        return '<div class="kid-item"><span class="n">'+esc(e.name)+'</span><span class="d sub">dia '+C.pad(e.day)+'</span><b class="num">− '+money(e.amount)+'</b></div>';}).join('')+'</div>'
+        :'<div class="sub">Você ainda não gastou nada este mês.</div>')+'</div></section>';
+    h+='<div class="kid-note">'+I.heart+'<span>Seus pais veem a conta da casa inteira pra poder te ajudar. Você vê só as <b>suas</b> coisas — a sua mesada e os seus objetivos.</span></div>';
+    return h+'</div>';
+  }
   function render(){
+    if(window.ORC_KIDS){
+      document.getElementById('app').innerHTML='<div class="app kidapp"><div class="main"><div class="wrap">'+kidView()+'</div></div></div>';
+      renderSheet();hideTip();return;
+    }
     var body;
     switch(S.screen){
       case 'extrato':body=screenExtrato();break; case 'envelopes':body=screenEnvelopes();break;
