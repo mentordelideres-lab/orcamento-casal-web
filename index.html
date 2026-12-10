@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Orçamento do Casal · finanças a dois</title>
-<meta name="description" content="O orçamento do casal num só painel: entradas, contas, limites e metas, com a conta conjunta dividida pela renda de cada um. Veja a demonstração com um casal de exemplo.">
+<title>Orçamento · pra você, o casal e a família</title>
+<meta name="description" content="Um orçamento que cresce com a sua casa: sozinho, a dois, em família ou acompanhando os filhos. Entradas, contas, limites, metas, rateio pela renda e importação de extrato. Veja a demonstração.">
 <meta name="page-type" content="software">
 <meta name="site-kind" content="software">
 <meta name="theme-color" content="#1C1C1C">
-<meta property="og:title" content="Orçamento do Casal">
-<meta property="og:description" content="Entradas, contas, limites e metas do casal num só painel. Abra a demonstração com um casal de exemplo.">
+<meta property="og:title" content="Orçamento · pra você, o casal e a família">
+<meta property="og:description" content="Um orçamento que cresce com a sua casa: individual, casal, família e filhos. Rateio pela renda, limites, metas e importação de extrato. Abra a demonstração.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='116' fill='%238FA68E'/%3E%3Cg fill='none' stroke='%231C1C1C' stroke-width='30'%3E%3Ccircle cx='196' cy='256' r='104'/%3E%3Ccircle cx='316' cy='256' r='104'/%3E%3C/g%3E%3Cpath d='M256 171.1a104 104 0 0 1 0 169.8a104 104 0 0 1 0-169.8z' fill='%231C1C1C'/%3E%3C/svg%3E">
 <script>
@@ -377,7 +377,58 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
     transition:color var(--dur-fast) var(--ease),background-size var(--dur) var(--ease)}
   footer nav a:hover{color:var(--ink);background-size:calc(100% - 20px) 1px}
 
+  /* ---- modos ---- */
+  .modes{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:48px}
+  .mode{display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--line);box-shadow:var(--hi);text-decoration:none;color:inherit;min-width:0;
+    transition:transform 160ms var(--ease),border-color 160ms var(--ease),box-shadow 160ms var(--ease)}
+  @media (hover:hover) and (pointer:fine){.mode:hover{transform:translateY(-3px);border-color:var(--line-2);box-shadow:var(--hi),var(--shadow-lg)}}
+  .mode:active{transform:translateY(0) scale(.99)}
+  .mode .mic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center}
+  .mode .mic svg{width:23px;height:23px}
+  .mode h3{margin:0;font:var(--fw-reg) 19px/1.2 var(--ff-display);color:var(--ink);letter-spacing:-.01em}
+  .mode p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+  .mode .go{margin-top:auto;padding-top:4px;display:inline-flex;align-items:center;gap:7px;font:var(--fw-med) 13px/1 var(--ff-ui);color:var(--brand)}
+  .mode .go svg{width:14px;height:14px;transition:transform 150ms var(--ease)}
+  @media (hover:hover) and (pointer:fine){.mode:hover .go svg{transform:translateX(3px)}}
+
+  /* ---- planos ---- */
+  .plan-switch{display:flex;justify-content:center;margin-top:28px}
+  .seg2{display:inline-flex;gap:3px;padding:4px;border-radius:var(--r-pill);background:var(--surface-2);border:1px solid var(--line)}
+  .seg2 button{height:36px;padding:0 18px;border:0;border-radius:var(--r-pill);background:transparent;cursor:pointer;color:var(--muted);
+    font:var(--fw-med) 13px/1 var(--ff-ui);display:inline-flex;align-items:center;gap:8px;transition:color 150ms var(--ease),background-color 150ms var(--ease)}
+  .seg2 button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
+  .seg2 .save{font:var(--fw-reg) 10.5px/1 var(--ff-mono);color:var(--pos);background:var(--pos-soft);padding:3px 7px;border-radius:var(--r-pill)}
+  .plans{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin:28px auto 0;max-width:880px}
+  .plan{position:relative;display:flex;flex-direction:column;padding:28px;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--line);box-shadow:var(--hi)}
+  .plan.pro{border-color:var(--brand-line);box-shadow:var(--glow),var(--hi)}
+  .plan.pro::before{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(520px 260px at 90% 0%,color-mix(in srgb,var(--brand) 12%,transparent),transparent 70%)}
+  .plan>*{position:relative;z-index:1}
+  .plan .pt{display:flex;align-items:center;gap:10px}
+  .plan .pt b{font:var(--fw-med) 15px/1 var(--ff-display);color:var(--ink);letter-spacing:-.01em}
+  .badge{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:var(--r-pill);background:var(--brand);color:var(--brand-ink);
+    font:var(--fw-med) 10.5px/1 var(--ff-mono);letter-spacing:.04em;text-transform:uppercase}
+  .plan .price{margin:18px 0 2px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .plan .price b{font:var(--fw-light) clamp(36px,5vw,46px)/1 var(--ff-display);color:var(--ink);letter-spacing:-.04em}
+  .plan .price b small{font:var(--fw-reg) .3em/1 var(--ff-mono);color:var(--muted);letter-spacing:0;margin-right:.3em;vertical-align:.9em}
+  .plan .per{font:var(--fw-reg) 13px/1.3 var(--ff-ui);color:var(--muted)}
+  .plan .sub2{margin:4px 0 0;min-height:18px;font:var(--fw-reg) 12.5px/1.4 var(--ff-mono);color:var(--muted)}
+  .plan .pcta{margin:22px 0 4px}
+  .plan .pcta .btn{width:100%}
+  .plan ul{list-style:none;margin:22px 0 0;padding:22px 0 0;border-top:1px solid var(--line);display:grid;gap:12px}
+  .plan li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:11px;align-items:start;font-size:14px;line-height:1.4;color:var(--text)}
+  .plan li svg{width:19px;height:19px;margin-top:1px;color:var(--brand)}
+  .plan li em{font-style:normal;color:var(--muted)}
+  .plan .lead-in{font:var(--fw-reg) 12.5px/1.5 var(--ff-ui);color:var(--muted)}
+  .vital{margin:22px auto 0;max-width:880px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between;
+    padding:16px 20px;border-radius:var(--r-md);border:1px dashed var(--line-2);background:var(--surface-2)}
+  .vital p{margin:0;font-size:13.5px;color:var(--text)}
+  .vital p b{color:var(--ink);font-weight:var(--fw-med)}
+  .vital .tag{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand)}
+
   /* ================= larguras maiores ================= */
+  @media (min-width:560px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (min-width:760px){.plans{grid-template-columns:1fr 1fr}}
   @media (min-width:768px){
     .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
     .t-lim{grid-column:1 / -1}
@@ -385,6 +436,7 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
     .sim{padding:30px}
   }
   @media (min-width:1024px){
+    .modes{grid-template-columns:repeat(4,minmax(0,1fr))}
     .split-sec{grid-template-columns:minmax(0,.92fr) minmax(0,1fr);gap:72px}
     .bento{grid-template-columns:repeat(3,minmax(0,1fr))}
     .t-lim{grid-column:span 2;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:28px;align-items:center}
@@ -426,16 +478,16 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
 
 <header class="nav" id="nav">
   <div class="wrap">
-    <a class="logo" href="#top" aria-label="Orçamento do Casal, início da página">
+    <a class="logo" href="#top" aria-label="Orçamento, início da página">
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8.2" cy="12" r="5.2"/><circle cx="15.8" cy="12" r="5.2"/><path d="M12 8.45a5.2 5.2 0 0 1 0 7.1a5.2 5.2 0 0 1 0-7.1z" fill="currentColor" stroke="none"/></svg></span>
-      <b>Orçamento do Casal</b>
+      <b>Orçamento</b>
     </a>
     <nav aria-label="Seções">
       <ul class="links">
-        <li><a href="#rateio">Rateio</a></li>
+        <li><a href="#modos">Modos</a></li>
         <li><a href="#recursos">Recursos</a></li>
+        <li><a href="#planos">Planos</a></li>
         <li><a href="#demo">Ao vivo</a></li>
-        <li><a href="#duvidas">Dúvidas</a></li>
       </ul>
     </nav>
     <button class="theme" type="button" data-theme-toggle aria-label="Alternar tema claro ou escuro">
@@ -452,14 +504,14 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
   <!-- ===== herói ===== -->
   <section class="hero" id="top" data-enter aria-labelledby="hero-h">
     <div class="wrap hero-copy">
-      <p class="eyebrow"><i aria-hidden="true"></i>Finanças a dois</p>
-      <h1 id="hero-h"><span class="ln"><span>O orçamento do casal,</span></span><span class="ln"><span><em>claro para os dois.</em></span></span></h1>
-      <p class="lead">Entradas, contas, limites e metas num só painel. A conta conjunta é dividida pela renda de cada um, e o mês inteiro cabe numa tela.</p>
+      <p class="eyebrow"><i aria-hidden="true"></i>Pra você, o casal e a família</p>
+      <h1 id="hero-h"><span class="ln"><span>O dinheiro da casa,</span></span><span class="ln"><span><em>claro pra todo mundo.</em></span></span></h1>
+      <p class="lead">Um orçamento que cresce com a sua vida: comece sozinho, junte o casal, inclua a família toda ou acompanhe a mesada dos filhos. Rateio pela renda, limites, metas e importação de extrato — tudo numa tela.</p>
       <div class="cta">
         <a class="btn primary lg" href="app.html?demo">Abrir a demonstração<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         <a class="btn ghost lg" href="login.html">Já usamos: entrar</a>
       </div>
-      <p class="fine">Casal de exemplo, valores fictícios</p>
+      <p class="fine">Exemplos e valores fictícios · nada é salvo na demonstração</p>
     </div>
 
     <div class="wrap hero-stage"><div class="stage-in">
@@ -547,6 +599,43 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
     </div></div>
   </section>
 
+  <!-- ===== modos ===== -->
+  <section class="sec" id="modos" aria-labelledby="modos-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow"><i aria-hidden="true"></i>Quatro jeitos de usar</p>
+        <h2 id="modos-h">Um app que <em>acompanha a sua casa.</em></h2>
+        <p class="sub">O mesmo painel, do solteiro à família grande. Escolha o modo que é a sua vida hoje — e mude quando ela mudar. Toque num card para abrir a demonstração.</p>
+      </div>
+      <div class="modes">
+        <a class="mode" href="app.html?demo=individual">
+          <span class="mic c5" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+          <h3>Individual</h3>
+          <p>Só o seu dinheiro: entradas, contas, limites e metas, sem ninguém junto. Simples e direto.</p>
+          <span class="go">Ver a demonstração<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="mode" href="app.html?demo=casal">
+          <span class="mic" style="background:var(--brand-soft);color:var(--brand)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-8-4.9-8-10.6A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.9c0 5.7-8 10.6-8 10.6Z"/></svg></span>
+          <h3>Casal</h3>
+          <p>A conta da casa dividida pela renda de cada um. Cada um vê o seu, o do outro e o de vocês dois.</p>
+          <span class="go">Ver a demonstração<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="mode" href="app.html?demo=familia">
+          <span class="mic c2" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="9" r="2.6"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 19a4.5 4.5 0 0 1 9 0M12.5 19a4.5 4.5 0 0 1 9 0"/></svg></span>
+          <h3>Família</h3>
+          <p>Todo mundo na mesma conta, com um responsável que vê tudo e decide o que cada um enxerga.</p>
+          <span class="go">Ver a demonstração<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="mode" href="app.html?demo=filhos">
+          <span class="mic c6" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><path d="M6.5 20a5.5 5.5 0 0 1 11 0"/><path d="m18.5 3.5 1 2 2 .4-1.4 1.5.3 2-1.9-1-1.9 1 .3-2L15.5 5.9l2-.4z"/></svg></span>
+          <h3>Filhos</h3>
+          <p>A mesada vira tarefas: o responsável marca o que foi feito e a criança vê quanto ganhou e guardou.</p>
+          <span class="go">Ver a demonstração<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== rateio (momento interativo) ===== -->
   <section class="sec" id="rateio" aria-labelledby="rateio-h">
     <div class="wrap split-sec">
@@ -584,7 +673,7 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
   <section class="sec" id="recursos" aria-labelledby="rec-h">
     <div class="wrap">
       <div class="sec-head">
-        <h2 id="rec-h">O que o mês do casal pede, <em>num lugar só.</em></h2>
+        <h2 id="rec-h">O que o mês pede, <em>num lugar só.</em></h2>
       </div>
 
       <div class="bento">
@@ -630,18 +719,18 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
 
         <article class="tile t-pdf">
           <div>
-            <h3>Fatura do cartão em PDF</h3>
-            <p>Envie a fatura e cada compra vira um lançamento. Você confere e importa de uma vez.</p>
+            <h3>Importar extrato</h3>
+            <p>Suba o extrato da conta ou a fatura do cartão em CSV, OFX ou PDF. Cada linha vira um lançamento, já com entrada ou saída e categoria — você confere e importa de uma vez. Sem conectar banco.</p>
           </div>
           <div class="frag" aria-hidden="true">
             <div class="file">
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h6"/></svg></span>
-              <span><b>fatura-cartao.pdf</b><small>3 compras encontradas</small></span>
+              <span><b>extrato-conta.ofx</b><small>8 lançamentos encontrados</small></span>
             </div>
             <ul class="tx imp">
-              <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span class="n">Supermercado</span><span class="s">Alimentação</span></span><span class="v">R$ 312,40</span></li>
-              <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span class="n">Posto de combustível</span><span class="s">Transporte</span></span><span class="v">R$ 180,00</span></li>
-              <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span class="n">Farmácia</span><span class="s">Saúde</span></span><span class="v">R$ 64,90</span></li>
+              <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span class="n">Salário</span><span class="s">Entrada · Renda</span></span><span class="v pos">+ R$ 8.600,00</span></li>
+              <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span class="n">Supermercado</span><span class="s">Saída · Alimentação</span></span><span class="v">R$ 432,90</span></li>
+              <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span><span class="n">Farmácia</span><span class="s">Saída · Saúde</span></span><span class="v">R$ 64,90</span></li>
             </ul>
           </div>
         </article>
@@ -679,13 +768,71 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
     </div>
   </section>
 
+  <!-- ===== planos ===== -->
+  <section class="sec" id="planos" aria-labelledby="planos-h">
+    <div class="wrap">
+      <div class="sec-head center">
+        <p class="eyebrow"><i aria-hidden="true"></i>Planos</p>
+        <h2 id="planos-h">Comece de graça. <em>Evolua quando a casa pedir.</em></h2>
+        <p class="sub">O essencial pra você e pro casal é grátis, pra sempre. O plano Pro abre a família, os filhos e a importação de extrato — num preço só.</p>
+      </div>
+
+      <div class="plan-switch">
+        <div class="seg2" role="group" aria-label="Escolher cobrança">
+          <button type="button" data-bill="mensal" aria-pressed="true">Mensal</button>
+          <button type="button" data-bill="anual" aria-pressed="false">Anual <span class="save">-33%</span></button>
+        </div>
+      </div>
+
+      <div class="plans">
+        <article class="plan">
+          <div class="pt"><b>Grátis</b></div>
+          <div class="price"><b><small>R$</small>0</b><span class="per">pra sempre</span></div>
+          <p class="sub2">Pra você e pro casal, sem prazo.</p>
+          <div class="pcta"><a class="btn ghost" href="app.html?demo">Começar agora</a></div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Modos <b>Individual</b> e <b>Casal</b></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Rateio pela renda, limites e metas</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Contas fixas no automático</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Lançamento manual, <em>1 aparelho</em></li>
+          </ul>
+        </article>
+
+        <article class="plan pro">
+          <div class="pt"><b>Pro</b><span class="badge">Mais escolhido</span></div>
+          <div class="price"><b><small>R$</small><span id="proPrice">14,90</span></b><span class="per" id="proPer">por mês</span></div>
+          <p class="sub2" id="proSub">Cancele quando quiser.</p>
+          <div class="pcta"><a class="btn primary" href="app.html?demo">Assinar o Pro<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Tudo do Grátis, mais:</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Modos <b>Família</b> e <b>Filhos</b> (mesada por tarefas)</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><b>Importar extrato</b> — conta e cartão (CSV, OFX, PDF)</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Responsável que define <b>o que cada um vê</b></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Sincroniza entre aparelhos, backup e relatórios</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="vital">
+        <p><b>Oferta de lançamento:</b> leve o Pro <b>vitalício</b> por R$ 199, uma vez só — pra quem não quer pensar em assinatura.</p>
+        <span class="tag">vagas limitadas</span>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== demonstração ao vivo ===== -->
   <section class="sec" id="demo" aria-labelledby="demo-h">
     <div class="wrap">
       <div class="sec-head center">
         <p class="eyebrow"><i aria-hidden="true"></i>Ao vivo</p>
-        <h2 id="demo-h">Experimente o app com <em>Ana e Léo.</em></h2>
-        <p class="sub">É o app de verdade, com um casal de exemplo. Troque de tela, lance uma conta, marque como paga: nada fica salvo.</p>
+        <h2 id="demo-h">Experimente o app <em>de verdade.</em></h2>
+        <p class="sub">Começa com o casal Ana e Léo. Troque de tela, lance uma conta, marque como paga — e use o seletor no topo pra pular entre Individual, Casal, Família e Filhos. Nada fica salvo.</p>
+        <div class="cta" style="margin-top:22px">
+          <a class="btn ghost" href="app.html?demo=individual">Individual</a>
+          <a class="btn ghost" href="app.html?demo=casal">Casal</a>
+          <a class="btn ghost" href="app.html?demo=familia">Família</a>
+          <a class="btn ghost" href="app.html?demo=filhos">Filhos</a>
+        </div>
       </div>
       <div class="live" id="live">
         <div class="live-bar">
@@ -710,28 +857,32 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
       </div>
       <div class="qa">
         <details open>
-          <summary>Ana e Léo existem?<i aria-hidden="true"></i></summary>
-          <p>Não. São um casal de exemplo, com nomes e valores inventados, para mostrar o app funcionando. Na demonstração nada é salvo nem enviado.</p>
+          <summary>Qual modo eu escolho?<i aria-hidden="true"></i></summary>
+          <p>O que for a sua vida hoje: sozinho (Individual), a dois (Casal), a casa toda (Família) ou acompanhando a mesada dos filhos. É o mesmo app — dá pra trocar de modo quando a sua situação mudar.</p>
         </details>
         <details>
           <summary>Como o rateio é calculado?<i aria-hidden="true"></i></summary>
-          <p>O app soma as entradas de cada pessoa no mês. Se uma pessoa recebe 54% da renda da casa, ela cobre 54% das contas do casal; a outra, os 46% restantes.</p>
+          <p>O app soma as entradas de cada pessoa no mês. Se uma pessoa recebe 54% da renda da casa, ela cobre 54% das contas compartilhadas; o resto se divide na mesma proporção. Vale pro casal e pra família inteira.</p>
         </details>
         <details>
-          <summary>Cada um vê o quê?<i aria-hidden="true"></i></summary>
-          <p>O painel mostra o mês do casal inteiro e também filtra por pessoa: o que é da Ana, o que é do Léo e o que é dos dois.</p>
+          <summary>Na família, cada um vê o quê?<i aria-hidden="true"></i></summary>
+          <p>Tem um responsável (master) que vê tudo e decide, por pessoa, o que cada um enxerga: só as próprias coisas, a família toda, ou pessoas específicas. Os gastos compartilhados todo mundo vê.</p>
         </details>
         <details>
-          <summary>Quais faturas o leitor de PDF entende?<i aria-hidden="true"></i></summary>
-          <p>Hoje, a fatura do cartão Bradesco em PDF. As compras aparecem numa lista para conferir antes de importar.</p>
+          <summary>Como funciona importar o extrato?<i aria-hidden="true"></i></summary>
+          <p>Você sobe o extrato da conta ou a fatura do cartão em CSV, OFX ou PDF. O app lê cada lançamento — já separando entrada de saída e sugerindo a categoria — e mostra numa lista pra você conferir antes de gravar. Não conectamos ao seu banco; o arquivo é lido no próprio aparelho.</p>
+        </details>
+        <details>
+          <summary>Quanto custa?<i aria-hidden="true"></i></summary>
+          <p>Individual e Casal são grátis, pra sempre. O plano Pro (família, filhos, importar extrato, sincronizar e backup) sai por R$ 14,90/mês ou R$ 119/ano — e tem uma oferta de lançamento vitalícia por R$ 199, pagando uma vez.</p>
+        </details>
+        <details>
+          <summary>Ana e Léo existem?<i aria-hidden="true"></i></summary>
+          <p>Não. São um casal de exemplo, com nomes e valores inventados, só pra mostrar o app funcionando. As famílias e crianças das outras demonstrações também são fictícias, e nada é salvo nem enviado.</p>
         </details>
         <details>
           <summary>Precisa instalar alguma coisa?<i aria-hidden="true"></i></summary>
-          <p>Não. Funciona no navegador do celular e do computador, com tema claro e escuro.</p>
-        </details>
-        <details>
-          <summary>Como o casal entra?<i aria-hidden="true"></i></summary>
-          <p>Cada pessoa entra com CPF e PIN. No primeiro acesso, quem cria a conta define um código do casal, que a outra pessoa usa para entrar.</p>
+          <p>Não. Funciona no navegador do celular e do computador, com tema claro e escuro, e dá pra instalar como app se quiser.</p>
         </details>
       </div>
     </div>
@@ -741,10 +892,10 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
   <section class="close" aria-labelledby="close-h">
     <div class="wrap">
       <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8.2" cy="12" r="5.2"/><circle cx="15.8" cy="12" r="5.2"/><path d="M12 8.45a5.2 5.2 0 0 1 0 7.1a5.2 5.2 0 0 1 0-7.1z" fill="currentColor" stroke="none"/></svg></span>
-      <h2 class="big" id="close-h">O mês de vocês,<br><em>às claras.</em></h2>
+      <h2 class="big" id="close-h">O seu mês,<br><em>às claras.</em></h2>
       <div class="cta">
         <a class="btn primary lg" href="app.html?demo">Abrir a demonstração<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a class="btn ghost lg" href="login.html">Já usamos: entrar</a>
+        <a class="btn ghost lg" href="login.html">Já uso: entrar</a>
       </div>
     </div>
   </section>
@@ -752,10 +903,11 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
 
 <footer>
   <div class="wrap">
-    <p>Orçamento do Casal · nomes e valores desta página são fictícios</p>
+    <p>Orçamento · nomes e valores desta página são fictícios</p>
     <nav aria-label="Rodapé">
-      <a href="#rateio">Rateio</a>
+      <a href="#modos">Modos</a>
       <a href="#recursos">Recursos</a>
+      <a href="#planos">Planos</a>
       <a href="#demo">Ao vivo</a>
       <a href="login.html">Entrar</a>
     </nav>
@@ -835,6 +987,16 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
   }
   [rA,rB,rC].forEach(function(r){r.addEventListener('input',upd);});
   upd();
+
+  /* ---- planos: alterna mensal / anual ---- */
+  (function(){
+    var btns=document.querySelectorAll('.seg2 [data-bill]');if(!btns.length)return;
+    var price=$('proPrice'),per=$('proPer'),sub=$('proSub');
+    var data={mensal:['14,90','por mês','Cancele quando quiser.'],anual:['119','por ano','Equivale a R$ 9,90/mês · ~2 meses grátis']};
+    function set(b){var d=data[b];if(!d)return;price.textContent=d[0];per.textContent=d[1];sub.textContent=d[2];
+      Array.prototype.forEach.call(btns,function(x){x.setAttribute('aria-pressed',x.getAttribute('data-bill')===b);});}
+    Array.prototype.forEach.call(btns,function(x){x.addEventListener('click',function(){set(x.getAttribute('data-bill'));});});
+  })();
 
   /* ---- demonstração ao vivo: carrega o app só quando chega perto da tela ---- */
   var live=$('live'),frame=$('liveframe');
