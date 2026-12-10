@@ -157,7 +157,7 @@
   .fbar .mark svg{width:17px;height:17px}
   .fbar b{font:var(--fw-med) 14px/1 var(--ff-display);color:var(--ink);letter-spacing:-.01em}
   .fbar .sync{display:inline-flex;align-items:center;gap:6px;font:var(--fw-reg) 11px/1 var(--ff-mono);color:var(--muted)}
-  .fbar .sync i{width:6px;height:6px;border-radius:50%;background:var(--pos);animation:pulse 1.6s var(--ease) 1.4s 3}
+  .fbar .sync i{width:6px;height:6px;border-radius:50%;background:var(--pos);animation:pulse 2.4s var(--ease) 1.4s infinite}
   @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pos) 55%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
   .fbar .month{margin-left:auto;height:30px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--line);display:inline-flex;align-items:center;
     font:var(--fw-med) 12px/1 var(--ff-ui);color:var(--ink);text-transform:capitalize}
@@ -212,15 +212,21 @@
     h1 .ln:nth-child(3)>span{animation-delay:160ms}
     .rise{animation:fadeup 520ms var(--ease-enter) both}
     .rise.d1{animation-delay:380ms} .rise.d2{animation-delay:440ms} .rise.d3{animation-delay:500ms}
-    .frame{animation:settle 900ms var(--ease-enter) 200ms both}
-    .float{animation:settle 900ms var(--ease-enter) 420ms both}
+    .frame{animation:settle 900ms var(--ease-enter) 200ms both,bob 8s var(--ease) 1.2s infinite}
+    .float{animation:settle 900ms var(--ease-enter) 420ms both,bob2 6.5s var(--ease) 1.5s infinite}
     .grow{animation:grow 1000ms var(--ease-enter) 700ms both}
     .grow.g2{animation-delay:780ms} .grow.g3{animation-delay:860ms} .grow.g4{animation-delay:940ms}
+    /* depois da entrada, um movimento contínuo e discreto para a tela não parecer parada */
+    .shell::before{animation:glow 12s var(--ease) 1s infinite alternate}
   }
   @keyframes lineup{from{transform:translateY(105%)}to{transform:none}}
   @keyframes fadeup{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @keyframes settle{from{transform:scale(.98)}to{transform:none}}
   @keyframes grow{from{transform:scaleX(0)}to{transform:none}}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @keyframes bob2{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.014)}}
+  @keyframes glow{from{opacity:.82}to{opacity:1}}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
   /* ================= tablet ================= */
@@ -243,6 +249,8 @@
     .preview{padding:0;overflow:hidden}
     .ptx{display:block}
     .preview .frame{position:absolute;top:36px;bottom:0;left:56px;width:min(860px,calc(100% - 160px));max-width:none;margin:0;border-bottom:0;border-radius:22px 22px 0 0}
+    /* no desktop a janela é ancorada embaixo: em vez de subir/descer, ela "respira" a partir da base */
+    @media (prefers-reduced-motion:no-preference){.preview .frame{animation:settle 900ms var(--ease-enter) 200ms both,breathe 9s var(--ease) 1.2s infinite}}
     .copy{margin-top:clamp(28px,6vh,72px)}
     h1{font-size:clamp(38px,min(4.1vw,7.4vh),64px)}
     .top .theme{display:none}
