@@ -122,10 +122,12 @@
   function addContribution(store,id,amount){var list=(store.objectives||[]).map(function(o){return o.id===id?Object.assign({},o,{saved:Math.round(((+o.saved||0)+amount)*100)/100}):o;});return Object.assign({},store,{objectives:list});}
   function clearMonth(store,key){var e=Object.assign({},store.entries);delete e[key];return Object.assign({},store,{entries:e});}
 
+  // pessoas que entram no rateio (todas menos o compartilhado 'C'); família define mais
+  function pkeys(){return (typeof window!=='undefined'&&window.ORC_PKEYS&&window.ORC_PKEYS.length)?window.ORC_PKEYS:['M','I'];}
   // fração da renda da casa de cada pessoa (pote comum: rateio proporcional à renda)
-  function incomeFrac(list,who){var inM=0,inI=0;
-    list.forEach(function(e){if(e.kind==='in'){if(e.owner==='M')inM+=e.amount;else if(e.owner==='I')inI+=e.amount;}});
-    var base=inM+inI;if(base<=0)return 0.5;return who==='M'?inM/base:inI/base;}
+  function incomeFrac(list,who){var ks=pkeys(),inc={},base=0;
+    list.forEach(function(e){if(e.kind==='in'&&ks.indexOf(e.owner)>-1){inc[e.owner]=(inc[e.owner]||0)+e.amount;base+=e.amount;}});
+    if(base<=0)return 1/ks.length;return (inc[who]||0)/base;}
   function aggItems(items,extra){
     var income=0,expense=0,paid=0,ic=0,ec=0,oc=0;
     items.forEach(function(e){if(e.kind==='in'){income+=e.amount;ic++;}else{expense+=e.amount;ec++;if(e.paid)paid+=e.amount;else oc++;}});
@@ -139,20 +141,26 @@
     var sel=owner&&owner!=='all'?list.filter(function(e){return e.owner===owner;}):list.slice();
     return aggItems(sel,{mode:owner==='all'?'all':(owner==='C'?'shared':'person')});
   }
-  // distribuição da renda da casa entre o casal (quanto cada um recebe, em % proporcional)
-  function incomeSplit(list){var m=0,i=0,c=0;
-    list.forEach(function(e){if(e.kind==='in'){if(e.owner==='M')m+=e.amount;else if(e.owner==='I')i+=e.amount;else c+=e.amount;}});
-    var base=m+i;return {M:m,I:i,C:c,total:m+i+c,fracM:base>0?m/base:0.5,fracI:base>0?i/base:0.5,base:base};}
+  // distribuição da renda da casa entre as pessoas (quanto cada um recebe, em % proporcional)
+  function incomeSplit(list){var ks=pkeys(),per={},c=0,base=0;ks.forEach(function(k){per[k]=0;});
+    list.forEach(function(e){if(e.kind==='in'){if(ks.indexOf(e.owner)>-1){per[e.owner]+=e.amount;base+=e.amount;}else c+=e.amount;}});
+    var arr=ks.map(function(k){return {code:k,name:PEOPLE[k]?PEOPLE[k].name:k,income:per[k],frac:base>0?per[k]/base:1/ks.length};});
+    var o={per:arr,C:c,total:base+c,base:base};
+    o.M=per.M||0;o.I=per.I||0;o.fracM=base>0?(per.M||0)/base:0.5;o.fracI=base>0?(per.I||0)/base:0.5; // compat casal
+    return o;}
   function byCategory(sum,pal){var map={},own={};sum.items.forEach(function(e){if(e.kind!=='out')return;map[e.cat]=(map[e.cat]||0)+e.amount;
       var o=own[e.cat]||(own[e.cat]={M:0,I:0,C:0});o[e.owner]=(o[e.owner]||0)+e.amount;});
     var rows=Object.keys(map).map(function(k){return {name:k,amount:map[k],own:own[k]};});rows.sort(function(a,b){return b.amount-a.amount;});
     var max=rows.length?rows[0].amount:1;
-    return rows.map(function(r,i){var o=r.own||{M:0,I:0,C:0};var tot=r.amount||1;
-      var split=['M','I','C'].map(function(k){var v=o[k]||0;return {code:k,name:PEOPLE[k].name,amount:v,amountText:brl(v),frac:v/tot,pct:Math.round(v/tot*100)};});
+    var pk=pkeys().concat(['C']);
+    return rows.map(function(r,i){var o=r.own||{};var tot=r.amount||1;
+      var split=pk.map(function(k){var v=o[k]||0;return {code:k,name:PEOPLE[k]?PEOPLE[k].name:k,amount:v,amountText:brl(v),frac:v/tot,pct:Math.round(v/tot*100)};});
       return {name:r.name,amount:r.amount,amountText:brl(r.amount),
       shareText:pctText(sum.expense>0?(r.amount/sum.expense)*100:0),pct:Math.round((r.amount/max)*100),color:pal[i%pal.length],split:split};});}
-  function byPerson(sum,colors){var t={M:0,I:0,C:0};sum.items.forEach(function(e){if(e.kind==='out')t[e.owner]=(t[e.owner]||0)+e.amount;});
-    var all=t.M+t.I+t.C;return ['M','I','C'].map(function(k){var v=t[k]||0;return {code:k,name:PEOPLE[k].name,amount:v,amountText:brl(v),
+  function byPerson(sum,colors){var pk=pkeys().concat(['C']);var t={};pk.forEach(function(k){t[k]=0;});
+    sum.items.forEach(function(e){if(e.kind==='out')t[e.owner]=(t[e.owner]||0)+e.amount;});
+    var all=pk.reduce(function(a,k){return a+(t[k]||0);},0);
+    return pk.map(function(k){var v=t[k]||0;return {code:k,name:PEOPLE[k]?PEOPLE[k].name:k,amount:v,amountText:brl(v),
       pct:all>0?Math.round((v/all)*100):0,pctText:pctText(all>0?(v/all)*100:0),color:colors[k]};});}
   // fixo/variável: respeita marcação manual (e.fixo true/false); senão deduz de conta recorrente
   function isFixed(e){return e.fixo===true?true:(e.fixo===false?false:(!!e.recId||e.repeat==='fixo'));}
@@ -245,7 +253,7 @@
     buildEntries:buildEntries,withEntries:withEntries,togglePaid:togglePaid,updateEntry:updateEntry,removeEntry:removeEntry,
     copyMonth:copyMonth,setGoal:setGoal,clearMonth:clearMonth,categoriesInUse:categoriesInUse,
     setObjective:setObjective,removeObjective:removeObjective,addContribution:addContribution,
-    summarize:summarize,byCategory:byCategory,byPerson:byPerson,incomeFrac:incomeFrac,incomeSplit:incomeSplit,isFixed:isFixed,
+    summarize:summarize,byCategory:byCategory,byPerson:byPerson,incomeFrac:incomeFrac,incomeSplit:incomeSplit,pkeys:pkeys,isFixed:isFixed,
     upcoming:upcoming,series:series,goalRows:goalRows,verdict:verdict,fixedVariable:fixedVariable};
 })();
 </script>
@@ -259,20 +267,34 @@
   var on=!!mm;
   window.ORC_DEMO=on; if(!on)return;
   var modo=((mm[2]||'casal')).toLowerCase();
-  if(modo!=='individual'&&modo!=='casal')modo='casal';
+  if(['individual','casal','familia','família'].indexOf(modo)<0)modo='casal';
+  if(modo==='família')modo='familia';
   window.ORC_MODO=modo;
   var single=(modo==='individual');
+  var family=(modo==='familia');
   window.ORC_SINGLE=single;
+  window.ORC_FAMILY=family;
   var C=window.BudgetCore;
-  var meName=single?'Marina':'Ana';
-  document.title=single?'Demonstração · Orçamento individual':'Demonstração · Orçamento do Casal';
+  // família: pai, mãe, dois filhos e a avó (alguém "de fora" que mora junto)
+  if(family){
+    window.ORC_PKEYS=['M','I','P','L','V'];
+    C.PEOPLE.M={code:'M',name:'Paulo'};
+    C.PEOPLE.I={code:'I',name:'Rita'};
+    C.PEOPLE.P={code:'P',name:'Dudu'};
+    C.PEOPLE.L={code:'L',name:'Lívia'};
+    C.PEOPLE.V={code:'V',name:'Dona Alice'};
+    C.PEOPLE.C={code:'C',name:'Família'};
+  }
+  var meName=single?'Marina':(family?'Paulo':'Ana');
+  document.title=single?'Demonstração · Orçamento individual':(family?'Demonstração · Orçamento da Família':'Demonstração · Orçamento do Casal');
   if(single){C.PEOPLE.M.name='Marina';}
-  else{C.PEOPLE.M.name='Ana'; C.PEOPLE.I.name='Léo';}
+  else if(!family){C.PEOPLE.M.name='Ana'; C.PEOPLE.I.name='Léo';}
+  var demoSrc=single?'demo-individual.js':(family?'demo-familia.js':'demo.js');
   C.loadLocal=function(){return null;};
   C.saveLocal=function(s){return s;};
   C.saveRemote=function(){return Promise.resolve(true);};
   C.loadRemote=function(){return new Promise(function(res){
-    var sc=document.createElement('script');sc.src=(single?'demo-individual.js':'demo.js')+'?v=1';
+    var sc=document.createElement('script');sc.src=demoSrc+'?v=1';
     sc.onload=function(){try{res(window.orcDemoStore());}catch(e){res(null);}};
     sc.onerror=function(){res(null);};document.head.appendChild(sc);});};
   window.getTok=function(){return 'demo';};
@@ -363,9 +385,12 @@
   function v(n){return 'var('+n+')';}
   function soft(n){return 'color-mix(in srgb,'+v(n)+' 15%,transparent)';}
   var CATVARS=[1,2,3,4,5,6,7,8].map(function(i){return v('--cat-'+i);});
-  var PCOL={M:'--p-a',I:'--p-b',C:'--p-c'};
-  var PEOPLECOL={M:v('--p-a'),I:v('--p-b'),C:v('--p-c')};
-  var SHORT=(function(){var a=C.PEOPLE.M.name.charAt(0).toUpperCase(),b=C.PEOPLE.I.name.charAt(0).toUpperCase();return {M:a,I:b,C:a+b};})();
+  var PPAL=['--p-a','--p-b','--p-d','--p-e','--p-f','--p-g','--p-h'];
+  var PKEYS=(window.ORC_PKEYS&&window.ORC_PKEYS.length)?window.ORC_PKEYS.slice():['M','I'];
+  var PCOL=(function(){var m={C:'--p-c'};PKEYS.forEach(function(k,i){m[k]=PPAL[i%PPAL.length];});return m;})();
+  var PEOPLECOL=(function(){var m={};for(var k in PCOL)m[k]=v(PCOL[k]);return m;})();
+  var SHORT=(function(){var s={};PKEYS.forEach(function(k){s[k]=(C.PEOPLE[k]?C.PEOPLE[k].name:k).charAt(0).toUpperCase();});
+    s.C=window.ORC_FAMILY?'Fa':((s.M||'')+(s.I||''));return s;})();
   function pname(k){return C.PEOPLE[k]?C.PEOPLE[k].name:String(k||'');}
   function entIcon(e){var ic=(e.icon&&e.icon!=='tag'&&I[e.icon])?e.icon:cmeta(e.cat).icon;return I[ic]||I.tag;}
   function goalIcon(n){n=(n||'').toLowerCase();
@@ -381,7 +406,7 @@
     {id:'extrato',label:'Extrato',icon:'list'},
     {id:'envelopes',label:'Limites',icon:'env'},
     {id:'metas',label:'Metas',icon:'target'},
-    {id:'casal',label:'Casal',icon:'users'},
+    {id:'casal',label:window.ORC_FAMILY?'Família':'Casal',icon:'users'},
     {id:'relatorios',label:'Relatórios',icon:'chart'},
     {id:'ajustes',label:'Ajustes',icon:'settings'}
   ];
@@ -762,7 +787,7 @@
   function tabbar(){
     var items=window.ORC_SINGLE
       ?[['inicio','Início','grid'],['extrato','Extrato','list'],['metas','Metas','target']]
-      :[['inicio','Início','grid'],['extrato','Extrato','list'],['casal','Casal','users']];
+      :[['inicio','Início','grid'],['extrato','Extrato','list'],['casal',window.ORC_FAMILY?'Família':'Casal','users']];
     var moreOn=MORE.indexOf(S.screen)>-1&&(!window.ORC_SINGLE||S.screen!=='metas');
     return '<nav class="tabbar" aria-label="Navegação">'+items.map(function(n){
         return '<button class="tab" data-act="nav" data-v="'+n[0]+'"'+(S.screen===n[0]?' aria-current="page"':'')+'>'+I[n[2]]+'<span>'+n[1]+'</span></button>';}).join('')+
@@ -781,10 +806,12 @@
       '</div></header>';
   }
   function peopleFilter(){
-    var opts=[{c:'all',n:'Casal'},{c:'M',n:pname('M')},{c:'I',n:pname('I')},{c:'C',n:'Compartilhado'}];
+    var allName=window.ORC_FAMILY?'Família':'Casal';
+    var allGlyph=window.ORC_FAMILY?I.users:'♥';
+    var opts=[{c:'all',n:allName}].concat(PKEYS.map(function(k){return {c:k,n:pname(k)};})).concat([{c:'C',n:'Compartilhado'}]);
     return '<div class="people" role="group" aria-label="Filtrar por pessoa">'+opts.map(function(p){
       return '<button class="pchip" data-act="owner" data-v="'+p.c+'" aria-pressed="'+(S.owner===p.c)+'">'+
-        (p.c==='all'?'<i class="av" style="background:'+v('--brand')+';color:'+v('--brand-ink')+'">♥</i>':avatar(p.c))+esc(p.n)+'</button>';}).join('')+'</div>';
+        (p.c==='all'?'<i class="av" style="background:'+v('--brand')+';color:'+v('--brand-ink')+(window.ORC_FAMILY?';display:inline-flex;align-items:center;justify-content:center':'')+'">'+allGlyph+'</i>':avatar(p.c))+esc(p.n)+'</button>';}).join('')+'</div>';
   }
 
   /* ================= tela: INÍCIO ================= */
@@ -805,10 +832,10 @@
     var used=Math.round(sum.usedPct);var ringPct=Math.max(0,Math.min(100,used));
     var ringColor=sum.usedPct>100?v('--neg'):(sum.usedPct>85?v('--warn'):v('--brand'));
     var vd=C.verdict(sum);var vcol=vd.tone==='danger'?v('--neg'):vd.tone==='warn'?v('--warn'):vd.tone==='good'?v('--pos'):v('--muted');
-    var isPerson=S.owner==='M'||S.owner==='I';
+    var isPerson=S.owner!=='all'&&S.owner!=='C';
     var flowPct=Math.min(100,Math.round(sum.expense/Math.max(sum.income,sum.expense,1)*100));
     return '<section class="hero"><div class="hero-b">'+
-      '<div class="hero-main"><div class="lbl">'+esc(S.owner==='all'?(window.ORC_SINGLE?'Sua sobra no mês':'Sobra do casal'):'Saldo de '+pname(S.owner))+'</div>'+
+      '<div class="hero-main"><div class="lbl">'+esc(S.owner==='all'?(window.ORC_SINGLE?'Sua sobra no mês':(window.ORC_FAMILY?'Sobra da família':'Sobra do casal')):'Saldo de '+pname(S.owner))+'</div>'+
       heroAmount(sum.balance,sum.balance<0?v('--neg'):null)+
       '<div class="hero-note"><span>Entrou <b class="num">'+money(sum.income,{cents:false})+'</b></span><span>·</span><span>Saiu <b class="num">'+money(sum.expense,{cents:false})+'</b></span></div>'+
       '<div class="flow"><i style="width:'+flowPct+'%;background:'+ringColor+'"></i><i style="flex:1;background:'+v('--track')+'"></i></div>'+
@@ -828,21 +855,22 @@
   }
   // Compartilhado: o que importa é quanto sobra pra casa depois dos gastos de cada um e dos de casal
   function heroShared(sum){
-    var ml=list();var sM=C.summarize(ml,'M').balance,sI=C.summarize(ml,'I').balance;var all=C.summarize(ml,'all');
+    var ml=list();var all=C.summarize(ml,'all');
+    var casa=window.ORC_FAMILY?'família':'casal';
     function sg(x){return (x>0?'+ ':(x<0?'− ':''))+money(Math.abs(x));}
     function sc(x){return x<0?v('--neg'):(x>0?v('--pos'):v('--muted'));}
-    return '<section class="hero"><div class="hero-b">'+
-      '<div class="hero-main"><div class="lbl">Sobra do casal</div>'+heroAmount(all.balance,all.balance<0?v('--neg'):null)+
-      '<div class="sub">O que fica pra casa depois dos gastos de cada um e dos compartilhados.</div></div>'+
-      '<div class="hero-side"><div class="ledger">'+
-      '<div class="ledger-l"><span>'+avatar('M','sm')+'Sobra de '+esc(pname('M'))+'</span><b class="num" style="color:'+sc(sM)+'">'+sg(sM)+'</b></div>'+
-      '<div class="ledger-l"><span>'+avatar('I','sm')+'Sobra de '+esc(pname('I'))+'</span><b class="num" style="color:'+sc(sI)+'">'+sg(sI)+'</b></div>'+
+    var per=PKEYS.map(function(k){return {k:k,bal:C.summarize(ml,k).balance};});
+    var somaPessoas=per.reduce(function(a,p){return a+p.bal;},0);
+    var ledger=per.map(function(p){return '<div class="ledger-l"><span>'+avatar(p.k,'sm')+'Sobra de '+esc(pname(p.k))+'</span><b class="num" style="color:'+sc(p.bal)+'">'+sg(p.bal)+'</b></div>';}).join('')+
       '<div class="ledger-l"><span>'+avatar('C','sm')+'Gastos compartilhados</span><b class="num" style="color:'+v('--neg')+'">'+sg(-sum.expense)+'</b></div>'+
-      '<div class="ledger-l total"><span>= Sobra do casal</span><b class="num" style="color:'+(all.balance<0?v('--neg'):v('--ink'))+'">'+money(all.balance)+'</b></div>'+
-      '</div></div></div>'+
+      '<div class="ledger-l total"><span>= Sobra da '+casa+'</span><b class="num" style="color:'+(all.balance<0?v('--neg'):v('--ink'))+'">'+money(all.balance)+'</b></div>';
+    return '<section class="hero"><div class="hero-b">'+
+      '<div class="hero-main"><div class="lbl">Sobra da '+casa+'</div>'+heroAmount(all.balance,all.balance<0?v('--neg'):null)+
+      '<div class="sub">O que fica pra casa depois dos gastos de cada um e dos compartilhados.</div></div>'+
+      '<div class="hero-side"><div class="ledger">'+ledger+'</div></div></div>'+
       '<div class="metrics">'+
       metric('Renda da casa',C.brl(all.income,{cents:false}),'tudo que entrou',v('--pos'))+
-      metric('Sobras somadas',C.brl(sM+sI,{cents:false}),pname('M')+' + '+pname('I'),(sM+sI)<0?v('--neg'):null)+
+      metric('Sobras somadas',C.brl(somaPessoas,{cents:false}),'de cada um',somaPessoas<0?v('--neg'):null)+
       metric('Compartilhado',C.brl(sum.expense,{cents:false}),sum.expenseCount+(sum.expenseCount===1?' conta':' contas'))+
       metric('A pagar',C.brl(sum.open,{cents:false}),sum.openCount+(sum.openCount===1?' conta aberta':' contas abertas'),v('--warn'))+
       '</div></section>';
@@ -957,7 +985,7 @@
       '<div class="hero-note"><span><b class="num">'+money(res,{cents:false})+'</b> em reserva</span><span>·</span><span><b class="num">'+money(saved,{cents:false})+'</b> em metas</span></div></div>'+
       '<div class="row" style="gap:var(--s-4)"><div class="goal-ic" style="width:60px;height:60px;color:'+v('--brand')+'">'+I.shield+'</div>'+
       '<div><div style="font:var(--fw-bold) var(--fs-md)/1.2 var(--ff-ui);color:var(--ink)">'+(res>0?mesesRes.toFixed(1).replace('.',',')+' meses de reserva':'Sem reserva ainda')+'</div>'+
-      '<div class="sub" style="max-width:220px;margin-top:3px">'+(res>0?'Cobre '+(mesesRes>=6?'mais de meio ano':'parte')+' do '+(window.ORC_SINGLE?'seu ':'')+'custo de vida'+(window.ORC_SINGLE?'':' do casal')+'.':'A meta é juntar 6 meses de custo de vida.')+'</div></div></div>'+
+      '<div class="sub" style="max-width:220px;margin-top:3px">'+(res>0?'Cobre '+(mesesRes>=6?'mais de meio ano':'parte')+' do '+(window.ORC_SINGLE?'seu ':'')+'custo de vida'+(window.ORC_SINGLE?'':(window.ORC_FAMILY?' da família':' do casal'))+'.':'A meta é juntar 6 meses de custo de vida.')+'</div></div></div>'+
       '</div><div class="metrics">'+
       metric('Guardado',C.brl(saved,{cents:false}),target>0?Math.round(saved/target*100)+'% do alvo':'—',v('--pos'))+
       metric('Alvo total',C.brl(target,{cents:false}),objs.length+(objs.length===1?' objetivo':' objetivos'))+
@@ -988,7 +1016,57 @@
   }
 
   /* ================= tela: CASAL ================= */
+  function screenFamilia(){
+    var ml=list();var all=C.summarize(ml,'all');var sC=C.summarize(ml,'C');
+    var split=C.incomeSplit(ml);var shares=C.byPerson(all,PEOPLECOL);
+    var totOut=shares.reduce(function(a,p){return a+p.amount;},0)||1;
+    var per=PKEYS.map(function(k){var s=C.summarize(ml,k);var fr=(split.per.filter(function(x){return x.code===k;})[0]||{}).frac||0;
+      return {k:k,s:s,frac:fr,justo:sC.expense*fr};});
+    var h='<div class="stack">';
+    // visão geral da família
+    h+='<section class="hero"><div class="hero-b"><div class="hero-main" style="flex:1 1 100%">'+
+      '<div class="lbl">Divisão do mês · '+PKEYS.length+' pessoas</div>'+
+      '<div class="splitbar" style="margin-top:var(--s-4)">'+shares.filter(function(p){return p.amount>0;}).map(function(p){
+        return '<i style="width:'+(p.amount/totOut*100)+'%;background:'+p.color+'" '+tipAttr(p.name,p.amountText+' · '+p.pctText)+'>'+(p.amount/totOut>.1?p.pct+'%':'')+'</i>';}).join('')+'</div>'+
+      '<div class="flowkey">'+shares.filter(function(p){return p.amount>0;}).map(function(p){return '<span><i class="sq" style="background:'+p.color+'"></i>'+esc(p.name)+' <b class="num">'+money(p.amount,{cents:false})+'</b></span>';}).join('')+'</div>'+
+      '</div></div></section>';
+    // cada pessoa: renda x gasto x sobra
+    h+='<section class="card"><div class="card-h"><h2>Cada um no mês</h2><span class="sub">renda, gasto e sobra</span></div><div class="card-b" style="padding-top:var(--s-2)">'+
+      per.map(function(p){var bal=p.s.balance;
+        return '<div class="env" style="align-items:center">'+avatar(p.k,'lg')+
+        '<div class="env-m"><div class="env-t"><span class="n">'+esc(pname(p.k))+'</span>'+
+        '<span class="v num" style="color:'+(bal<0?v('--neg'):v('--pos'))+'">'+(bal<0?'− ':'+ ')+money(Math.abs(bal),{cents:false})+'</span></div>'+
+        '<div class="env-f"><span>entrou <b class="num">'+money(p.s.income,{cents:false})+'</b></span><span>gastou <b class="num">'+money(p.s.expense,{cents:false})+'</b></span></div></div></div>';}).join('')+
+      '</div></section>';
+    h+='<div class="g2">';
+    // rateio proporcional entre quem tem renda
+    h+='<section class="card"><div class="card-h"><h2>Rateio proporcional</h2></div><div class="card-b">'+
+      '<div class="sub" style="margin-bottom:var(--s-4)">Quem ganha mais, paga mais. Os '+money(sC.expense,{cents:false})+' compartilhados divididos na proporção da renda de cada um — quem não tem renda não entra no rateio.</div>'+
+      '<div class="ledger">'+
+      per.filter(function(p){return p.frac>0;}).map(function(p){
+        return '<div class="ledger-l"><span>'+avatar(p.k,'sm')+esc(pname(p.k))+' · '+Math.round(p.frac*100)+'% da renda</span><b class="num">'+money(p.justo)+'</b></div>';}).join('')+
+      '<div class="ledger-l total"><span>Total compartilhado</span><b class="num">'+money(sC.expense)+'</b></div>'+
+      '</div></div></section>';
+    // fecha o mês
+    h+='<section class="card"><div class="card-h"><h2>Fecha o mês assim</h2></div><div class="card-b"><div class="ledger">'+
+      per.map(function(p){return '<div class="ledger-l"><span>'+avatar(p.k,'sm')+'Sobra de '+esc(pname(p.k))+'</span><b class="num" style="color:'+(p.s.balance<0?v('--neg'):v('--pos'))+'">'+money(p.s.balance)+'</b></div>';}).join('')+
+      '<div class="ledger-l"><span>'+avatar('C','sm')+'Gastos compartilhados</span><b class="num" style="color:'+v('--neg')+'">− '+money(sC.expense)+'</b></div>'+
+      (sC.income>0?'<div class="ledger-l"><span>'+avatar('C','sm')+'Entradas da família</span><b class="num" style="color:'+v('--pos')+'">+ '+money(sC.income)+'</b></div>':'')+
+      '<div class="ledger-l total"><span>Sobra da família</span><b class="num" style="color:'+(all.balance<0?v('--neg'):v('--ink'))+'">'+money(all.balance)+'</b></div>'+
+      '</div></div></section>';
+    h+='</div>';
+    var cats=C.byCategory(all,CATVARS).slice(0,8);
+    h+='<section class="card"><div class="card-h"><h2>Quem gastou o quê</h2><span class="sub">por categoria</span></div><div class="card-b" style="padding-top:var(--s-2)">'+
+      (cats.length?cats.map(function(c){var parts=(c.split||[]).filter(function(x){return x.amount>0;});
+        return '<div class="env" style="align-items:center">'+catTile(c.name,'env-ic')+
+          '<div class="env-m"><div class="env-t"><span class="n">'+esc(c.name)+'</span><span class="v num">'+money(c.amount,{cents:false})+'</span></div>'+
+          '<div class="splitbar" style="height:8px;border-radius:999px">'+parts.map(function(x){return '<i style="width:'+(x.frac*100)+'%;background:'+PEOPLECOL[x.code]+'" '+tipAttr(x.name,x.amountText)+'></i>';}).join('')+'</div>'+
+          '<div class="env-f"><span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'+parts.map(function(x){return avatar(x.code,'sm')+' '+x.pct+'%';}).join('&nbsp;&nbsp;')+'</span></div></div></div>';}).join('')
+        :'<div class="sub">Sem saídas neste mês.</div>')+'</div></section>';
+    return h+'</div>';
+  }
   function screenCasal(){
+    if(window.ORC_FAMILY)return screenFamilia();
     var ml=list();var all=C.summarize(ml,'all');
     var sM=C.summarize(ml,'M'),sI=C.summarize(ml,'I'),sC=C.summarize(ml,'C');
     var split=C.incomeSplit(ml);var shares=C.byPerson(all,PEOPLECOL);
@@ -1066,7 +1144,7 @@
       var fl=sum.items.filter(function(e){return e.kind==='out'&&(S.fvSel==='fixo'?C.isFixed(e):!C.isFixed(e));}).sort(function(a,b){return b.amount-a.amount;});
       h+='<div class="subbox" style="margin-top:var(--s-4)">'+(fl.length?'<div class="txns">'+fl.map(function(e){return txnRow(e,keyNow(),true);}).join('')+'</div>':'<div class="card-b sub">Nenhum lançamento '+(S.fvSel==='fixo'?'fixo':'variável')+' neste mês.</div>')+'</div>';
     }
-    h+='<div class="sub" style="margin-top:var(--s-4)">Quanto maior o fixo, menos margem de manobra '+(window.ORC_SINGLE?'você tem':'o casal tem')+' num mês apertado. Toque em Fixo ou Variável para ver a lista.</div>'+
+    h+='<div class="sub" style="margin-top:var(--s-4)">Quanto maior o fixo, menos margem de manobra '+(window.ORC_SINGLE?'você tem':(window.ORC_FAMILY?'a família tem':'o casal tem'))+' num mês apertado. Toque em Fixo ou Variável para ver a lista.</div>'+
       '</div></section>';
     h+='<section class="card"><div class="card-h"><h2>Comparativo</h2><span class="sub">vs '+esc(dl.prevLabel)+'</span></div><div class="card-b" style="padding-top:var(--s-2)"><div class="ledger">'+
       (dl.rows.length?dl.rows.slice(0,6).map(function(r){var up=r.diff>0,col=up?v('--neg'):v('--pos');
@@ -1094,9 +1172,10 @@
       '<div class="f2"><div><label class="f" for="pa">PIN atual</label><input id="pa" class="in" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" data-field="pinatual" value="'+esc(S.pinForm.atual)+'" placeholder="••••"></div>'+
       '<div><label class="f" for="pn">Novo PIN</label><input id="pn" class="in" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" data-field="pinnova" value="'+esc(S.pinForm.nova)+'" placeholder="4 a 6 dígitos"></div></div>'+
       '<button class="btn btn-primary" data-act="changepin">'+I.lock+'Trocar PIN</button></div></section>';
-    if(adm&&!window.ORC_SINGLE)h+='<section class="card"><div class="card-h"><h2>Código do casal</h2><span class="sub">só você (admin)</span></div><div class="card-b stack">'+
-      '<div class="sub">A outra pessoa usa este código no primeiro acesso para cadastrar CPF e PIN. Diferencia maiúsculas de minúsculas — passe o código exato pra ela.</div>'+
-      '<div><label class="f" for="cod">Novo código do casal</label><input id="cod" class="in" data-field="codform" value="'+esc(S.codForm)+'" placeholder="segredo do casal" autocapitalize="off" autocorrect="off" spellcheck="false"></div>'+
+    var codTit=window.ORC_FAMILY?'Código da família':'Código do casal';
+    if(adm&&!window.ORC_SINGLE)h+='<section class="card"><div class="card-h"><h2>'+codTit+'</h2><span class="sub">só você (admin)</span></div><div class="card-b stack">'+
+      '<div class="sub">'+(window.ORC_FAMILY?'Cada pessoa da família usa este código no primeiro acesso':'A outra pessoa usa este código no primeiro acesso')+' para cadastrar CPF e PIN. Diferencia maiúsculas de minúsculas — passe o código exato.</div>'+
+      '<div><label class="f" for="cod">Novo '+codTit.toLowerCase()+'</label><input id="cod" class="in" data-field="codform" value="'+esc(S.codForm)+'" placeholder="'+(window.ORC_FAMILY?'segredo da família':'segredo do casal')+'" autocapitalize="off" autocorrect="off" spellcheck="false"></div>'+
       '<button class="btn btn-soft" data-act="savecod">'+I.key+'Salvar código</button></div></section>';
     h+='<section class="card"><div class="card-h"><h2>Backup e exportação</h2></div><div class="card-b stack">'+
       '<div class="sub">Baixe uma cópia de tudo — lançamentos, tetos, objetivos, contas fixas e reserva. Guarde o arquivo: dá pra restaurar depois.</div>'+
@@ -1123,8 +1202,8 @@
     b+='<div class="keypad">'+keys.map(function(k){return '<button data-act="key" data-v="'+k+'"'+(k===','||k==='←'?' class="util"':'')+' aria-label="'+(k==='←'?'Apagar':(k===','?'Vírgula':k))+'">'+k+'</button>';}).join('')+'</div>';
     b+='<div><label class="f" for="fdesc">Descrição</label><input id="fdesc" class="in" data-field="desc" value="'+esc(f.desc)+'" placeholder="Mercado, Uber, Condomínio…" autocomplete="off"></div>';
     if(window.ORC_SINGLE){/* individual: uma pessoa só, sem seletor de dono */}
-    else if(adm)b+='<div><label class="f">De quem é</label><div class="pickgrid">'+['C','M','I'].map(function(k){
-        return '<button class="pick" data-act="f-owner" data-v="'+k+'" aria-pressed="'+(f.owner===k)+'">'+avatar(k,'sm')+esc(k==='C'?'Dos dois':pname(k))+'</button>';}).join('')+'</div></div>';
+    else if(adm)b+='<div><label class="f">De quem é</label><div class="pickgrid">'+['C'].concat(PKEYS).map(function(k){
+        return '<button class="pick" data-act="f-owner" data-v="'+k+'" aria-pressed="'+(f.owner===k)+'">'+avatar(k,'sm')+esc(k==='C'?(window.ORC_FAMILY?'Da família':'Dos dois'):pname(k))+'</button>';}).join('')+'</div></div>';
     else b+='<div><label class="f">De quem é</label><div class="pick" aria-pressed="true" style="cursor:default;justify-content:flex-start;padding:0 var(--s-3)">'+avatar(f.owner,'sm')+esc(pname(f.owner))+'</div></div>';
     var cats=C.categoriesInUse(S.store);if(f.kind==='in'&&cats.indexOf('Renda')<0)cats=['Renda'].concat(cats);
     var custom=f.cat&&cats.indexOf(f.cat)<0;
@@ -1267,10 +1346,13 @@
   function demoNote(){
     var t=window.ORC_SINGLE
       ? '<b>Demonstração · modo individual.</b> Marina é uma pessoa fictícia. Clique à vontade: nada é salvo.'
+      : window.ORC_FAMILY
+      ? '<b>Demonstração · modo família.</b> Paulo, Rita, os filhos e a avó são fictícios. Clique à vontade: nada é salvo.'
       : '<b>Demonstração · modo casal.</b> Ana e Léo são um casal fictício. Clique à vontade: nada é salvo.';
     var seg='<div class="demo-seg" role="group" aria-label="Trocar de visão">'+
-      '<a href="app.html?demo" aria-pressed="'+(!window.ORC_SINGLE)+'">Casal</a>'+
-      '<a href="app.html?demo=individual" aria-pressed="'+(!!window.ORC_SINGLE)+'">Individual</a></div>';
+      '<a href="app.html?demo=individual" aria-pressed="'+(!!window.ORC_SINGLE)+'">Individual</a>'+
+      '<a href="app.html?demo" aria-pressed="'+(!window.ORC_SINGLE&&!window.ORC_FAMILY)+'">Casal</a>'+
+      '<a href="app.html?demo=familia" aria-pressed="'+(!!window.ORC_FAMILY)+'">Família</a></div>';
     return '<div class="demo-note" role="note"><span class="demo-dot" aria-hidden="true"></span>'+
       '<span class="demo-t">'+t+'</span>'+seg+
       '<a class="btn sm btn-soft" href="index.html?ver">Voltar à apresentação</a></div>';

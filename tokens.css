@@ -65,7 +65,12 @@
   /* ---- pessoas (identidade do casal) ---- */
   --p-a:#93ABD4;   /* pessoa A · azul empoeirado */
   --p-b:#E29C80;   /* pessoa B · terracota */
-  --p-c:#8FA68E;   /* conjunto · sálvia */
+  --p-c:#8FA68E;   /* conjunto/família · sálvia */
+  --p-d:#D9B773;   /* pessoa · ocre suave */
+  --p-e:#C796A6;   /* pessoa · rosa seco */
+  --p-f:#8CB8B0;   /* pessoa · verde-água */
+  --p-g:#A79BC2;   /* pessoa · lavanda cinza */
+  --p-h:#C2A98F;   /* pessoa · areia */
   --av-ink:#1C1C1C;
 
   /* ---- paleta de categorias (8 passos, ciclo) ---- */
@@ -114,6 +119,7 @@
   --info:#3D62A6; --info-soft:rgba(61,98,166,.10);
 
   --p-a:#3D62A6; --p-b:#B5573A; --p-c:#4E6B4D;
+  --p-d:#B08A3C; --p-e:#9E6076; --p-f:#4F7F77; --p-g:#6E5F94; --p-h:#8A6E4F;
   --av-ink:#FFFFFF;
   --cat-1:#4E7F4A; --cat-2:#3F64A8; --cat-3:#B4583A; --cat-4:#AE4A69;
   --cat-5:#2B8478; --cat-6:#946A12; --cat-7:#6B7A1F; --cat-8:#77746C;
