@@ -396,6 +396,18 @@
   var SHORT=(function(){var s={};PKEYS.forEach(function(k){s[k]=(C.PEOPLE[k]?C.PEOPLE[k].name:k).charAt(0).toUpperCase();});
     s.C=window.ORC_FAMILY?'Fa':((s.M||'')+(s.I||''));return s;})();
   function pname(k){return C.PEOPLE[k]?C.PEOPLE[k].name:String(k||'');}
+  /* ---- família: master, permissões e "ver como" (demonstração) ---- */
+  var FAM_MASTER='M'; // Paulo é o responsável master
+  function famMembers(){return PKEYS.filter(function(k){return k!==FAM_MASTER;});}
+  function famPerms(){if(!S.perms){S.perms={};famMembers().forEach(function(k){S.perms[k]={mode:(k==='I'?'all':'own'),some:[]};});}return S.perms;}
+  function famViewer(){return S.viewAs||FAM_MASTER;}
+  function famIsMaster(){return famViewer()===FAM_MASTER;}
+  function famVisOwners(){var vw=famViewer();if(vw===FAM_MASTER)return PKEYS.slice();
+    var p=famPerms()[vw]||{mode:'own',some:[]};
+    if(p.mode==='all')return PKEYS.slice();
+    if(p.mode==='some')return [vw].concat((p.some||[]).filter(function(x){return x!==vw&&PKEYS.indexOf(x)>-1;}));
+    return [vw];}
+  function famVisPeople(){return PKEYS.filter(function(k){return famVisOwners().indexOf(k)>-1;});}
   function entIcon(e){var ic=(e.icon&&e.icon!=='tag'&&I[e.icon])?e.icon:cmeta(e.cat).icon;return I[ic]||I.tag;}
   function goalIcon(n){n=(n||'').toLowerCase();
     if(/viag|trip|f[ée]rias|praia|turi|lua de mel/.test(n))return I.plane;
@@ -457,16 +469,18 @@
   function byDay(a,b){return (a.day||99)-(b.day||99);}
 
   /* ---------- permissões ---------- */
-  function defaultOwner(){if(window.ORC_SINGLE)return 'M';if(S.me&&S.me.role==='member')return S.me.person;return (S.owner==='M'||S.owner==='I'||S.owner==='C')?S.owner:'C';}
-  function isAdmin(){return S.me?S.me.role==='admin':true;}
-  function myPerson(){return S.me?S.me.person:null;}
+  function defaultOwner(){if(window.ORC_SINGLE)return 'M';if(window.ORC_FAMILY&&!famIsMaster())return famViewer();if(S.me&&S.me.role==='member')return S.me.person;return (S.owner==='M'||S.owner==='I'||S.owner==='C')?S.owner:'C';}
+  function isAdmin(){if(window.ORC_FAMILY)return famIsMaster();return S.me?S.me.role==='admin':true;}
+  function myPerson(){if(window.ORC_FAMILY&&!famIsMaster())return famViewer();return S.me?S.me.person:null;}
   function canEdit(e){return isAdmin()||(!!e&&e.owner===myPerson());}
   function canWriteOwner(owner){return isAdmin()||owner===myPerson();}
   function blankForm(){return {kind:'out',desc:'',value:'',day:'',group:'casa',owner:defaultOwner(),cat:'',catNew:false,repeat:'none',parcels:'2',months:'3',method:'',fixo:false};}
 
   /* ---------- ciclo de vida ---------- */
   function keyNow(){return C.keyOf(S.y,S.m);}
-  function list(){return S.store.entries[keyNow()]||[];}
+  function list(){var arr=S.store.entries[keyNow()]||[];
+    if(window.ORC_FAMILY&&!famIsMaster()){var vis=famVisOwners();arr=arr.filter(function(e){return e.owner==='C'||vis.indexOf(e.owner)>-1;});}
+    return arr;}
   function isLate(e){return e.kind==='out'&&!e.paid&&e.day>0&&S.y===REAL.y&&S.m===REAL.m&&e.day<REAL.d;}
   function daysLeft(){var dias=new Date(S.y,S.m,0).getDate();var k=keyNow(),rk=realKey();if(k<rk)return 0;if(k>rk)return dias;return Math.max(1,dias-REAL.d+1);}
 
@@ -812,7 +826,8 @@
   function peopleFilter(){
     var allName=window.ORC_FAMILY?'Família':'Casal';
     var allGlyph=window.ORC_FAMILY?I.users:'♥';
-    var opts=[{c:'all',n:allName}].concat(PKEYS.map(function(k){return {c:k,n:pname(k)};})).concat([{c:'C',n:'Compartilhado'}]);
+    var plist=window.ORC_FAMILY?famVisPeople():PKEYS;
+    var opts=(plist.length>1?[{c:'all',n:allName}]:[]).concat(plist.map(function(k){return {c:k,n:pname(k)};})).concat([{c:'C',n:'Compartilhado'}]);
     return '<div class="people" role="group" aria-label="Filtrar por pessoa">'+opts.map(function(p){
       return '<button class="pchip" data-act="owner" data-v="'+p.c+'" aria-pressed="'+(S.owner===p.c)+'">'+
         (p.c==='all'?'<i class="av" style="background:'+v('--brand')+';color:'+v('--brand-ink')+(window.ORC_FAMILY?';display:inline-flex;align-items:center;justify-content:center':'')+'">'+allGlyph+'</i>':avatar(p.c))+esc(p.n)+'</button>';}).join('')+'</div>';
@@ -1022,14 +1037,16 @@
   /* ================= tela: CASAL ================= */
   function screenFamilia(){
     var ml=list();var all=C.summarize(ml,'all');var sC=C.summarize(ml,'C');
-    var split=C.incomeSplit(ml);var shares=C.byPerson(all,PEOPLECOL);
+    var visP=famVisPeople();
+    var split=C.incomeSplit(ml);var shares=C.byPerson(all,PEOPLECOL).filter(function(p){return p.code==='C'||visP.indexOf(p.code)>-1;});
     var totOut=shares.reduce(function(a,p){return a+p.amount;},0)||1;
-    var per=PKEYS.map(function(k){var s=C.summarize(ml,k);var fr=(split.per.filter(function(x){return x.code===k;})[0]||{}).frac||0;
+    var per=visP.map(function(k){var s=C.summarize(ml,k);var fr=(split.per.filter(function(x){return x.code===k;})[0]||{}).frac||0;
       return {k:k,s:s,frac:fr,justo:sC.expense*fr};});
     var h='<div class="stack">';
+    if(!famIsMaster())h+='<div class="alert info" style="margin-bottom:0">'+I.lock+'<span>Você está vendo como <b>'+esc(pname(famViewer()))+'</b>. '+(visP.length>1?'Dá pra ver '+visP.length+' pessoas da família, conforme o que o responsável liberou.':'Você vê só as suas coisas e os gastos compartilhados.')+'</span></div>';
     // visão geral da família
     h+='<section class="hero"><div class="hero-b"><div class="hero-main" style="flex:1 1 100%">'+
-      '<div class="lbl">Divisão do mês · '+PKEYS.length+' pessoas</div>'+
+      '<div class="lbl">Divisão do mês · '+visP.length+(visP.length===1?' pessoa':' pessoas')+'</div>'+
       '<div class="splitbar" style="margin-top:var(--s-4)">'+shares.filter(function(p){return p.amount>0;}).map(function(p){
         return '<i style="width:'+(p.amount/totOut*100)+'%;background:'+p.color+'" '+tipAttr(p.name,p.amountText+' · '+p.pctText)+'>'+(p.amount/totOut>.1?p.pct+'%':'')+'</i>';}).join('')+'</div>'+
       '<div class="flowkey">'+shares.filter(function(p){return p.amount>0;}).map(function(p){return '<span><i class="sq" style="background:'+p.color+'"></i>'+esc(p.name)+' <b class="num">'+money(p.amount,{cents:false})+'</b></span>';}).join('')+'</div>'+
@@ -1042,6 +1059,8 @@
         '<span class="v num" style="color:'+(bal<0?v('--neg'):v('--pos'))+'">'+(bal<0?'− ':'+ ')+money(Math.abs(bal),{cents:false})+'</span></div>'+
         '<div class="env-f"><span>entrou <b class="num">'+money(p.s.income,{cents:false})+'</b></span><span>gastou <b class="num">'+money(p.s.expense,{cents:false})+'</b></span></div></div></div>';}).join('')+
       '</div></section>';
+    // rateio e fechamento só pro master (precisa da renda de todo mundo pra fazer sentido)
+    if(famIsMaster()){
     h+='<div class="g2">';
     // rateio proporcional entre quem tem renda
     h+='<section class="card"><div class="card-h"><h2>Rateio proporcional</h2></div><div class="card-b">'+
@@ -1059,6 +1078,7 @@
       '<div class="ledger-l total"><span>Sobra da família</span><b class="num" style="color:'+(all.balance<0?v('--neg'):v('--ink'))+'">'+money(all.balance)+'</b></div>'+
       '</div></div></section>';
     h+='</div>';
+    }
     var cats=C.byCategory(all,CATVARS).slice(0,8);
     h+='<section class="card"><div class="card-h"><h2>Quem gastou o quê</h2><span class="sub">por categoria</span></div><div class="card-b" style="padding-top:var(--s-2)">'+
       (cats.length?cats.map(function(c){var parts=(c.split||[]).filter(function(x){return x.amount>0;});
@@ -1181,6 +1201,7 @@
       '<div class="sub">'+(window.ORC_FAMILY?'Cada pessoa da família usa este código no primeiro acesso':'A outra pessoa usa este código no primeiro acesso')+' para cadastrar CPF e PIN. Diferencia maiúsculas de minúsculas — passe o código exato.</div>'+
       '<div><label class="f" for="cod">Novo '+codTit.toLowerCase()+'</label><input id="cod" class="in" data-field="codform" value="'+esc(S.codForm)+'" placeholder="'+(window.ORC_FAMILY?'segredo da família':'segredo do casal')+'" autocapitalize="off" autocorrect="off" spellcheck="false"></div>'+
       '<button class="btn btn-soft" data-act="savecod">'+I.key+'Salvar código</button></div></section>';
+    if(window.ORC_FAMILY&&famIsMaster())h+=famPermPanel();
     h+='<section class="card"><div class="card-h"><h2>Backup e exportação</h2></div><div class="card-b stack">'+
       '<div class="sub">Baixe uma cópia de tudo — lançamentos, tetos, objetivos, contas fixas e reserva. Guarde o arquivo: dá pra restaurar depois.</div>'+
       '<div class="btnrow"><button class="btn sm btn-soft" data-act="backup">'+I.download+'Baixar backup (.json)</button>'+
@@ -1364,6 +1385,32 @@
       '<span class="demo-t">'+t+'</span>'+seg+
       '<a class="btn sm btn-soft" href="index.html?ver">Voltar à apresentação</a></div>';
   }
+  function famViewBar(){
+    var vw=famViewer();
+    var opts=[{c:FAM_MASTER,n:pname(FAM_MASTER)+' · master'}].concat(famMembers().map(function(k){return {c:k,n:pname(k)};}));
+    var desc=famIsMaster()
+      ? 'Como responsável, você vê tudo da família e decide o que cada um enxerga — ajuste em <b>Ajustes → Permissões da família</b>.'
+      : (function(){var p=famPerms()[vw]||{mode:'own',some:[]};
+          return p.mode==='all'?'Esta pessoa vê tudo da família.'
+            :p.mode==='some'?('Vê as próprias coisas e de: <b>'+(p.some.length?p.some.map(pname).join(', '):'ninguém ainda')+'</b>.')
+            :'Vê só as próprias coisas e os gastos compartilhados.';})();
+    return '<div class="famview"><div class="famview-seg" role="group" aria-label="Ver como">'+
+      '<span class="famview-l">Ver como</span>'+
+      opts.map(function(o){return '<button data-act="famview" data-v="'+o.c+'" aria-pressed="'+(vw===o.c)+'">'+avatar(o.c,'sm')+esc(o.n)+'</button>';}).join('')+
+      '</div><div class="famview-d sub">'+desc+'</div></div>';
+  }
+  function famPermPanel(){
+    var modes=[['own','Só as próprias'],['all','A família toda'],['some','Pessoas específicas']];
+    return '<section class="card"><div class="card-h"><h2>Permissões da família</h2><span class="sub">só o master</span></div><div class="card-b stack">'+
+      '<div class="sub">Defina o que cada pessoa pode ver. Todo mundo sempre vê os gastos compartilhados e as próprias coisas. Depois use o <b>Ver como</b> no topo pra conferir.</div>'+
+      famMembers().map(function(k){var p=famPerms()[k];
+        var seg='<div class="perm-seg" role="group" aria-label="O que '+esc(pname(k))+' vê">'+modes.map(function(m){
+          return '<button data-act="famperm" data-v="'+k+':'+m[0]+'" aria-pressed="'+(p.mode===m[0])+'">'+m[1]+'</button>';}).join('')+'</div>';
+        var chips=p.mode==='some'?'<div class="people" style="margin-top:var(--s-2)">'+PKEYS.filter(function(o){return o!==k;}).map(function(o){
+          var on=p.some.indexOf(o)>-1;return '<button class="pchip" data-act="fampermsome" data-v="'+k+':'+o+'" aria-pressed="'+on+'">'+avatar(o,'sm')+esc(pname(o))+'</button>';}).join('')+'</div>':'';
+        return '<div class="fam-perm"><div class="fam-perm-h">'+avatar(k,'sm')+'<b>'+esc(pname(k))+'</b></div>'+seg+chips+'</div>';}).join('')+
+      '</div></section>';
+  }
   function kidView(){
     var st=S.store.kid||{};
     var week=st.week||[];
@@ -1457,7 +1504,7 @@
     var mcls=S.sync==='load'?' pending':(enter?' enter':'');
     render._s=S.screen;render._sync=S.sync;
     document.getElementById('app').innerHTML='<div class="app">'+rail()+
-      '<div class="main'+mcls+'"><div class="wrap">'+topbar()+(window.ORC_DEMO?demoNote():'')+(showPeople?peopleFilter():'')+body+'</div></div></div>'+tabbar();
+      '<div class="main'+mcls+'"><div class="wrap">'+topbar()+(window.ORC_DEMO?demoNote():'')+(window.ORC_FAMILY?famViewBar():'')+(showPeople?peopleFilter():'')+body+'</div></div></div>'+tabbar();
     renderSheet();hideTip();
     try{localStorage.setItem(window.ORC_DEMO?'orc-tela-demo':'orc-tela',S.screen);}catch(e){}
   }
@@ -1475,6 +1522,9 @@
       case 'more':openSheet('mais');break;
       case 'owner':S.owner=val;S.catSel=null;S.envSel=null;S.fvSel=null;render();break;
       case 'kidrole':S.kidRole=val;render();break;
+      case 'famview':{S.viewAs=val;var vp=famVisPeople();S.owner=(famIsMaster()||vp.length>1)?'all':(vp[0]||'all');S.catSel=null;S.envSel=null;render();break;}
+      case 'famperm':{var fp=val.split(':');var pr=famPerms()[fp[0]];if(pr){pr.mode=fp[1];if(fp[1]!=='some')pr.some=[];}render();break;}
+      case 'fampermsome':{var fs2=val.split(':');var pr2=famPerms()[fs2[0]];if(pr2){var ix=pr2.some.indexOf(fs2[1]);if(ix>-1)pr2.some.splice(ix,1);else pr2.some.push(fs2[1]);}render();break;}
       case 'kidtask':{if(S.kidRole!=='resp')break;var kw=(S.store.kid&&S.store.kid.week)||[];for(var ki=0;ki<kw.length;ki++){if(kw[ki].id===val){kw[ki].done=!kw[ki].done;break;}}render();break;}
       case 'prevm':shift(-1);break; case 'nextm':shift(1);break;
       case 'theme':S.theme=val||(S.theme==='dark'?'light':'dark');try{localStorage.setItem('orc-tema',S.theme);}catch(e){}applyTheme();render();break;

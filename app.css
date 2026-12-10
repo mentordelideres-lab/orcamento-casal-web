@@ -290,6 +290,9 @@ select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%
 .alert{display:flex;align-items:center;gap:var(--s-3);padding:13px var(--s-4);border-radius:var(--r-lg);border:1px solid var(--line);background:var(--surface);font-size:var(--fs-sm);flex-wrap:wrap}
 .alert.bad{border-color:var(--neg-soft);background:var(--neg-soft);color:var(--neg)}
 .alert.warn{border-color:var(--warn-soft);background:var(--warn-soft);color:var(--warn)}
+.alert.info{border-color:color-mix(in srgb,var(--info) 30%,transparent);background:var(--info-soft);color:var(--text)}
+.alert.info svg{color:var(--info);flex:none}
+.alert.info b{color:var(--ink)}
 .alert svg{width:18px;height:18px;flex:none}
 .alert b{white-space:nowrap}
 .alert>span{min-width:0;flex:1 1 auto;white-space:normal}
@@ -546,6 +549,25 @@ body{background:
 }
 /* demonstração dentro da apresentação: o aviso fica, o botão de voltar sai */
 .embed .demo-note .btn{display:none}
+
+/* ---- família: "ver como" + permissões ---- */
+.famview{display:flex;flex-direction:column;gap:8px;padding:12px var(--s-4);border-radius:var(--r-lg);
+  border:1px dashed var(--line);background:var(--surface)}
+.famview-seg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.famview-l{font-size:var(--fs-cap);color:var(--muted);margin-right:2px}
+.famview-seg button{display:inline-flex;align-items:center;gap:7px;appearance:none;cursor:pointer;
+  border:1px solid var(--line);background:var(--surface-2);color:var(--text);
+  font:var(--fw-med) var(--fs-cap)/1 var(--ff-ui);padding:6px 11px 6px 6px;border-radius:999px}
+.famview-seg button[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft);color:var(--ink)}
+.famview-seg .av{width:22px;height:22px;font-size:11px}
+.famview-d{margin:0}
+.fam-perm{padding:var(--s-3) 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:var(--s-2)}
+.fam-perm:last-child{border-bottom:0;padding-bottom:0}
+.fam-perm-h{display:flex;align-items:center;gap:8px;color:var(--ink)}
+.perm-seg{display:flex;flex-wrap:wrap;gap:8px}
+.perm-seg button{appearance:none;cursor:pointer;border:1px solid var(--line);background:var(--surface-2);color:var(--text);
+  font:var(--fw-med) var(--fs-cap)/1 var(--ff-ui);padding:9px 13px;border-radius:999px}
+.perm-seg button[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft);color:var(--ink)}
 
 /* ---- visão dos filhos (só leitura) ---- */
 .kidapp{display:block;min-height:100%}
