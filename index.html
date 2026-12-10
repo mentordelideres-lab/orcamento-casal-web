@@ -394,7 +394,7 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
     font:var(--fw-med) 13px/1 var(--ff-ui);display:inline-flex;align-items:center;gap:8px;transition:color 150ms var(--ease),background-color 150ms var(--ease)}
   .seg2 button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
   .seg2 .save{font:var(--fw-reg) 10.5px/1 var(--ff-mono);color:var(--pos);background:var(--pos-soft);padding:3px 7px;border-radius:var(--r-pill)}
-  .plans{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin:28px auto 0;max-width:880px}
+  .plans{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin:28px auto 0;max-width:1060px}
   .plan{position:relative;display:flex;flex-direction:column;padding:28px;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--line);box-shadow:var(--hi)}
   .plan.pro{border-color:var(--brand-line);box-shadow:var(--glow),var(--hi)}
   .plan.pro::before{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;
@@ -412,11 +412,11 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
   .plan .pcta{margin:22px 0 4px}
   .plan .pcta .btn{width:100%}
   .plan ul{list-style:none;margin:22px 0 0;padding:22px 0 0;border-top:1px solid var(--line);display:grid;gap:12px}
-  .plan li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:11px;align-items:start;font-size:14px;line-height:1.4;color:var(--text)}
-  .plan li svg{width:19px;height:19px;margin-top:1px;color:var(--brand)}
+  .plan li{position:relative;padding-left:31px;font-size:14px;line-height:1.4;color:var(--text)}
+  .plan li svg{position:absolute;left:0;top:1px;width:19px;height:19px;color:var(--brand)}
   .plan li em{font-style:normal;color:var(--muted)}
   .plan .lead-in{font:var(--fw-reg) 12.5px/1.5 var(--ff-ui);color:var(--muted)}
-  .vital{margin:22px auto 0;max-width:880px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between;
+  .vital{margin:22px auto 0;max-width:1060px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between;
     padding:16px 20px;border-radius:var(--r-md);border:1px dashed var(--line-2);background:var(--surface-2)}
   .vital p{margin:0;font-size:13.5px;color:var(--text)}
   .vital p b{color:var(--ink);font-weight:var(--fw-med)}
@@ -424,7 +424,8 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
 
   /* ================= larguras maiores ================= */
   @media (min-width:560px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media (min-width:760px){.plans{grid-template-columns:1fr 1fr}}
+  @media (min-width:640px){.plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (min-width:980px){.plans{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (min-width:768px){
     .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
     .t-lim{grid-column:1 / -1}
@@ -769,8 +770,8 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
     <div class="wrap">
       <div class="sec-head center">
         <p class="eyebrow"><i aria-hidden="true"></i>Planos</p>
-        <h2 id="planos-h">Comece de graça. <em>Evolua quando a casa pedir.</em></h2>
-        <p class="sub">O essencial pra você e pro casal é grátis, pra sempre. O plano Pro abre a família, os filhos e a importação de extrato — num preço só.</p>
+        <h2 id="planos-h">Experimente 7 dias. <em>Depois escolha o seu plano.</em></h2>
+        <p class="sub">Teste tudo por 7 dias, sem cartão. Depois é só escolher: sozinho, a dois ou a família inteira — com importar extrato em todos.</p>
       </div>
 
       <div class="plan-switch">
@@ -782,36 +783,48 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
 
       <div class="plans">
         <article class="plan">
-          <div class="pt"><b>Grátis</b></div>
-          <div class="price"><b><small>R$</small>0</b><span class="per">pra sempre</span></div>
-          <p class="sub2">Pra você e pro casal, sem prazo.</p>
-          <div class="pcta"><a class="btn ghost" href="app.html?demo">Começar agora</a></div>
+          <div class="pt"><b>Individual</b></div>
+          <div class="price"><b><small>R$</small><span class="val" data-m="14,90" data-a="119">14,90</span></b><span class="per">por mês</span></div>
+          <p class="sub2" data-m="Cancele quando quiser." data-a="R$ 9,90/mês · 2 meses grátis">Cancele quando quiser.</p>
+          <div class="pcta"><a class="btn ghost" href="app.html?demo=individual">Testar 7 dias grátis</a></div>
           <ul>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Modos <b>Individual</b> e <b>Casal</b></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Rateio pela renda, limites e metas</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Contas fixas no automático</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Lançamento manual, <em>1 aparelho</em></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Modo <b>Individual</b> — você sozinho</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Limites, metas e contas fixas no automático</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><b>Importar extrato</b> — conta e cartão</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Relatórios, backup e sincronização</li>
+          </ul>
+        </article>
+
+        <article class="plan">
+          <div class="pt"><b>Casal</b></div>
+          <div class="price"><b><small>R$</small><span class="val" data-m="19,90" data-a="159">19,90</span></b><span class="per">por mês</span></div>
+          <p class="sub2" data-m="+ Infantil avulso por R$ 9,90/mês" data-a="R$ 13,25/mês · 2 meses grátis">+ Infantil avulso por R$ 9,90/mês</p>
+          <div class="pcta"><a class="btn ghost" href="app.html?demo">Testar 7 dias grátis</a></div>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Tudo do Individual, mais:</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Modo <b>Casal</b>, a dois na mesma conta</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><b>Rateio pela renda</b> e metas conjuntas</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Módulo <b>Infantil</b> opcional (mesada por tarefas)</li>
           </ul>
         </article>
 
         <article class="plan pro">
-          <div class="pt"><b>Pro</b><span class="badge">Mais escolhido</span></div>
-          <div class="price"><b><small>R$</small><span id="proPrice">14,90</span></b><span class="per" id="proPer">por mês</span></div>
-          <p class="sub2" id="proSub">Cancele quando quiser.</p>
-          <div class="pcta"><a class="btn primary" href="app.html?demo">Assinar o Pro<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+          <div class="pt"><b>Família</b><span class="badge">Melhor valor</span></div>
+          <div class="price"><b><small>R$</small><span class="val" data-m="24,90" data-a="199">24,90</span></b><span class="per">por mês</span></div>
+          <p class="sub2" data-m="Infantil já incluso — sem avulso" data-a="R$ 16,58/mês · 2 meses grátis">Infantil já incluso — sem avulso</p>
+          <div class="pcta"><a class="btn primary" href="app.html?demo=familia">Testar 7 dias grátis<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
           <ul>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Tudo do Grátis, mais:</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Modos <b>Família</b> e <b>Filhos</b> (mesada por tarefas)</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><b>Importar extrato</b> — conta e cartão (CSV, OFX, PDF)</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Responsável que define <b>o que cada um vê</b></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Sincroniza entre aparelhos, backup e relatórios</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Tudo do Casal, mais:</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Modo <b>Família</b> — várias pessoas na casa</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Responsável define <b>o que cada um vê</b></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Módulo <b>Infantil já incluso</b>, sem pagar à parte</li>
           </ul>
         </article>
       </div>
 
       <div class="vital">
-        <p><b>Oferta de lançamento:</b> leve o Pro <b>vitalício</b> por R$ 199, uma vez só — pra quem não quer pensar em assinatura.</p>
-        <span class="tag">vagas limitadas</span>
+        <p><b>Conta na ponta do lápis:</b> Casal + Infantil avulso daria <b>R$ 29,90/mês</b>. A Família completa — que já traz o Infantil — sai por <b>R$ 24,90/mês</b>. Mais gente, menos por mês.</p>
+        <span class="tag">melhor custo</span>
       </div>
     </div>
   </section>
@@ -870,7 +883,7 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
         </details>
         <details>
           <summary>Quanto custa?<i aria-hidden="true"></i></summary>
-          <p>Individual e Casal são grátis, pra sempre. O plano Pro (família, filhos, importar extrato, sincronizar e backup) sai por R$ 14,90/mês ou R$ 119/ano — e tem uma oferta de lançamento vitalícia por R$ 199, pagando uma vez.</p>
+          <p>Você testa tudo por 7 dias, sem cartão. Depois: <b>Individual</b> R$ 14,90/mês (R$ 119/ano), <b>Casal</b> R$ 19,90/mês (R$ 159/ano) e <b>Família</b> R$ 24,90/mês (R$ 199/ano), com o módulo Infantil já incluso. O Infantil avulso (no Individual ou Casal) é R$ 9,90/mês — por isso a Família completa costuma sair mais em conta.</p>
         </details>
         <details>
           <summary>Ana e Léo existem?<i aria-hidden="true"></i></summary>
@@ -987,9 +1000,11 @@ try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.d
   /* ---- planos: alterna mensal / anual ---- */
   (function(){
     var btns=document.querySelectorAll('.seg2 [data-bill]');if(!btns.length)return;
-    var price=$('proPrice'),per=$('proPer'),sub=$('proSub');
-    var data={mensal:['14,90','por mês','Cancele quando quiser.'],anual:['119','por ano','Equivale a R$ 9,90/mês · ~2 meses grátis']};
-    function set(b){var d=data[b];if(!d)return;price.textContent=d[0];per.textContent=d[1];sub.textContent=d[2];
+    var vals=document.querySelectorAll('.plans [data-m]');
+    var pers=document.querySelectorAll('.plans .per');
+    function set(b){var a=b==='anual';
+      Array.prototype.forEach.call(vals,function(el){el.textContent=el.getAttribute(a?'data-a':'data-m');});
+      Array.prototype.forEach.call(pers,function(el){el.textContent=a?'por ano':'por mês';});
       Array.prototype.forEach.call(btns,function(x){x.setAttribute('aria-pressed',x.getAttribute('data-bill')===b);});}
     Array.prototype.forEach.call(btns,function(x){x.addEventListener('click',function(){set(x.getAttribute('data-bill'));});});
   })();
