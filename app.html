@@ -1365,38 +1365,79 @@
       '<a class="btn sm btn-soft" href="index.html?ver">Voltar à apresentação</a></div>';
   }
   function kidView(){
-    var items=list();
-    var sum=C.summarize(items,'all');
+    var st=S.store.kid||{};
+    var week=st.week||[];
+    if(S.kidRole!=='resp'&&S.kidRole!=='crianca')S.kidRole='crianca';
+    var resp=S.kidRole==='resp';
+    var nm=pname('M');
+    var possible=week.reduce(function(a,t){return a+(+t.value||0);},0);
+    var earnedWeek=week.filter(function(t){return t.done;}).reduce(function(a,t){return a+(+t.value||0);},0);
+    var doneCount=week.filter(function(t){return t.done;}).length;
+    var taskPct=possible>0?Math.round(earnedWeek/possible*100):0;
+    var mesada=(+st.earnedBase||0)+earnedWeek+(+st.presentes||0);
+    var spent=st.spent||[];
+    var gastou=spent.reduce(function(a,e){return a+(+e.amount||0);},0);
+    var guardado=+st.guardado||0;
+    var sobra=mesada-gastou-guardado;
     var objs=S.store.objectives||[];
-    var cof=items.filter(function(e){return e.kind==='out'&&e.cat==='Cofrinho';}).reduce(function(a,e){return a+e.amount;},0);
-    var gastos=Math.max(0,sum.expense-cof);
-    var entrou=sum.income, sobra=sum.balance;
     var cofTotal=S.store.reserve||0;
-    var pct=entrou>0?Math.min(100,Math.round(gastos/entrou*100)):0;
-    var gastosList=items.filter(function(e){return e.kind==='out'&&e.cat!=='Cofrinho';}).sort(function(a,b){return (b.day||0)-(a.day||0);});
-    var h='<div class="kid">';
+
+    var h='<div class="kid'+(resp?' kid-resp':'')+'">';
     h+=demoNote();
-    h+='<header class="kid-hi"><div class="kid-av">'+esc(pname('M').charAt(0))+'</div>'+
-      '<div><h1>Oi, '+esc(pname('M'))+'!</h1><p class="sub">Veja como está a sua mesada este mês. Quem cuida das contas da casa são seus pais — aqui você só acompanha as suas coisas.</p></div></header>';
+    // alternar quem está vendo
+    h+='<div class="kid-roleseg" role="group" aria-label="Quem está vendo">'+
+      '<span class="kid-roleseg-l">Ver como</span>'+
+      '<button data-act="kidrole" data-v="crianca" aria-pressed="'+(!resp)+'">'+I.heart+'Criança</button>'+
+      '<button data-act="kidrole" data-v="resp" aria-pressed="'+resp+'">'+I.users+'Responsável</button></div>';
+    // saudação muda conforme o papel
+    h+='<header class="kid-hi"><div class="kid-av">'+esc(nm.charAt(0))+'</div>'+
+      '<div><h1>'+(resp?'Tarefas da '+esc(nm):'Oi, '+esc(nm)+'!')+'</h1>'+
+      '<p class="sub">'+(resp
+        ? 'Marque o que a '+esc(nm)+' cumpriu esta semana. A mesada dela é a soma das tarefas feitas — ela vê o resultado, mas não mexe aqui.'
+        : 'A sua mesada cresce com as tarefas que você cumpre. Quem marca é o papai ou a mamãe; aqui você acompanha.')+'</p></div></header>';
+    // mesada do mês
     h+='<section class="card kid-mesada"><div class="card-b">'+
-      '<div class="lbl">Ainda dá pra usar este mês</div>'+
-      '<div class="kid-big num" style="color:'+(sobra<0?v('--neg'):v('--ink'))+'">'+money(Math.max(0,sobra))+'</div>'+
-      track(pct,pct>90?v('--warn'):v('--brand'))+
-      '<div class="kid-rowk"><span>Entrou <b class="num" style="color:'+v('--pos')+'">'+money(entrou,{cents:false})+'</b></span>'+
-      '<span>Gastou <b class="num">'+money(gastos,{cents:false})+'</b></span>'+
-      '<span>Guardou <b class="num">'+money(cof,{cents:false})+'</b></span></div>'+
+      '<div class="lbl">Mesada deste mês</div>'+
+      '<div class="kid-big num">'+money(mesada)+'</div>'+
+      '<div class="kid-chips">'+
+        '<span class="kid-chip">Tarefas <b class="num">'+money(earnedWeek,{cents:false})+'</b></span>'+
+        '<span class="kid-chip">Semanas antes <b class="num">'+money(+st.earnedBase||0,{cents:false})+'</b></span>'+
+        '<span class="kid-chip">Presente <b class="num">'+money(+st.presentes||0,{cents:false})+'</b></span>'+
+      '</div>'+
+      '<div class="kid-rowk"><span>Já usou <b class="num">'+money(gastou,{cents:false})+'</b></span>'+
+      '<span>Guardou <b class="num">'+money(guardado,{cents:false})+'</b></span>'+
+      '<span>Sobra <b class="num" style="color:'+(sobra<0?v('--neg'):v('--pos'))+'">'+money(Math.max(0,sobra),{cents:false})+'</b></span></div>'+
       '</div></section>';
+    // tarefas da semana (interativo no modo responsável)
+    h+='<section class="card"><div class="card-h"><h2>Tarefas da semana</h2>'+
+      '<span class="sub">'+money(earnedWeek,{cents:false})+' de '+money(possible,{cents:false})+' · '+doneCount+'/'+week.length+'</span></div>'+
+      '<div class="card-b" style="padding-top:var(--s-2)">'+
+      track(taskPct,v('--brand'))+
+      '<div class="kid-tasks">'+week.map(function(t){
+        var inner='<span class="kid-check'+(t.done?' on':'')+'">'+(t.done?I.check:'')+'</span>'+
+          '<span class="kid-task-n">'+esc(t.name)+'</span>'+
+          '<b class="kid-task-v num'+(t.done?' on':'')+'">'+money(+t.value||0,{cents:false})+'</b>';
+        return resp
+          ? '<button class="kid-task can'+(t.done?' done':'')+'" data-act="kidtask" data-v="'+esc(t.id)+'" aria-pressed="'+(!!t.done)+'">'+inner+'</button>'
+          : '<div class="kid-task'+(t.done?' done':'')+'">'+inner+'<span class="kid-task-s">'+(t.done?'feito':'a fazer')+'</span></div>';
+      }).join('')+'</div>'+
+      (resp?'<div class="sub" style="margin-top:var(--s-3)">Toque numa tarefa pra marcar ou desmarcar — a mesada atualiza na hora.</div>':'')+
+      '</div></section>';
+    // cofrinho / objetivos
     h+='<section class="card"><div class="card-h"><h2>Seu cofrinho</h2><span class="sub">já juntou '+money(cofTotal,{cents:false})+'</span></div><div class="card-b stack">'+
       (objs.length?objs.map(function(o){var falta=Math.max(0,o.target-o.saved);var pc=Math.min(100,Math.round(o.saved/(o.target||1)*100));var meses=o.monthly>0?Math.ceil(falta/o.monthly):0;
         return '<div class="kid-goal"><div class="kid-goal-t"><span class="n">'+esc(o.name)+'</span><span class="num">'+money(o.saved,{cents:false})+' <em>/ '+money(o.target,{cents:false})+'</em></span></div>'+
         track(pc,v('--brand'))+
-        '<div class="sub">'+(falta<=0?'Você conseguiu! 🎉':'Faltam <b>'+money(falta,{cents:false})+'</b>'+(meses?' · juntando '+money(o.monthly,{cents:false})+' por mês dá em ~'+meses+(meses>1?' meses':' mês'):''))+'</div></div>';}).join('')
+        '<div class="sub">'+(falta<=0?'Conseguiu! 🎉':'Faltam <b>'+money(falta,{cents:false})+'</b>'+(meses?' · juntando '+money(o.monthly,{cents:false})+' por mês dá em ~'+meses+(meses>1?' meses':' mês'):''))+'</div></div>';}).join('')
         :'<div class="sub">Nenhum objetivo ainda.</div>')+'</div></section>';
-    h+='<section class="card"><div class="card-h"><h2>No que você gastou</h2><span class="sub">'+gastosList.length+(gastosList.length===1?' coisa':' coisas')+'</span></div><div class="card-b" style="padding-top:var(--s-2)">'+
-      (gastosList.length?'<div class="kid-list">'+gastosList.map(function(e){
+    // no que gastou
+    h+='<section class="card"><div class="card-h"><h2>No que '+(resp?'ela gastou':'você gastou')+'</h2><span class="sub">'+spent.length+(spent.length===1?' coisa':' coisas')+'</span></div><div class="card-b" style="padding-top:var(--s-2)">'+
+      (spent.length?'<div class="kid-list">'+spent.slice().sort(function(a,b){return (b.day||0)-(a.day||0);}).map(function(e){
         return '<div class="kid-item"><span class="n">'+esc(e.name)+'</span><span class="d sub">dia '+C.pad(e.day)+'</span><b class="num">− '+money(e.amount)+'</b></div>';}).join('')+'</div>'
-        :'<div class="sub">Você ainda não gastou nada este mês.</div>')+'</div></section>';
-    h+='<div class="kid-note">'+I.heart+'<span>Seus pais veem a conta da casa inteira pra poder te ajudar. Você vê só as <b>suas</b> coisas — a sua mesada e os seus objetivos.</span></div>';
+        :'<div class="sub">Nada gasto este mês.</div>')+'</div></section>';
+    h+='<div class="kid-note">'+I.heart+'<span>'+(resp
+      ? 'A '+esc(nm)+' vê só as coisas dela — mesada, tarefas e objetivos. As contas da casa e das outras pessoas ficam com você.'
+      : 'Seus pais veem a conta da casa inteira pra poder te ajudar. Você vê só as <b>suas</b> coisas — a sua mesada e os seus objetivos.')+'</span></div>';
     return h+'</div>';
   }
   function render(){
@@ -1433,6 +1474,8 @@
       case 'nav':S.sheet=null;go(val);render();break;
       case 'more':openSheet('mais');break;
       case 'owner':S.owner=val;S.catSel=null;S.envSel=null;S.fvSel=null;render();break;
+      case 'kidrole':S.kidRole=val;render();break;
+      case 'kidtask':{if(S.kidRole!=='resp')break;var kw=(S.store.kid&&S.store.kid.week)||[];for(var ki=0;ki<kw.length;ki++){if(kw[ki].id===val){kw[ki].done=!kw[ki].done;break;}}render();break;}
       case 'prevm':shift(-1);break; case 'nextm':shift(1);break;
       case 'theme':S.theme=val||(S.theme==='dark'?'light':'dark');try{localStorage.setItem('orc-tema',S.theme);}catch(e){}applyTheme();render();break;
       case 'logout':orcLogout();break;
