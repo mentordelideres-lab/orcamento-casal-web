@@ -536,7 +536,11 @@ body{background:
 .demo-t{flex:1 1 240px;min-width:0}
 .demo-dot{width:8px;height:8px;border-radius:50%;background:var(--info);box-shadow:0 0 0 4px var(--info-soft);flex:none}
 .demo-note .btn{flex:none}
+.demo-seg{display:inline-flex;flex:none;gap:2px;padding:3px;border-radius:999px;border:1px solid color-mix(in srgb,var(--info) 30%,transparent);background:color-mix(in srgb,var(--info) 8%,transparent)}
+.demo-seg a{appearance:none;text-decoration:none;font:var(--fw-med) var(--fs-cap)/1 var(--ff-ui);color:var(--text);padding:7px 13px;border-radius:999px;white-space:nowrap}
+.demo-seg a[aria-pressed="true"]{background:var(--surface-1);color:var(--ink);box-shadow:var(--shadow-1)}
 @media (max-width:640px){
+  .demo-seg{order:3}
   .demo-note{gap:8px 10px;padding:10px 12px;font-size:var(--fs-cap)}
   .demo-note .btn{height:34px;padding:0 12px;margin-left:18px}
 }

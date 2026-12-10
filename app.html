@@ -255,22 +255,30 @@
    Casal fictício (Ana e Léo) com dados gerados em demo.js.
    Nada é lido nem gravado na API, e nada fica salvo neste aparelho. */
 (function(){
-  var on=/(^|[?&])demo(=|&|$)/.test(location.search);
+  var mm=location.search.match(/(^|[?&])demo(?:=([^&]*))?(&|$)/);
+  var on=!!mm;
   window.ORC_DEMO=on; if(!on)return;
+  var modo=((mm[2]||'casal')).toLowerCase();
+  if(modo!=='individual'&&modo!=='casal')modo='casal';
+  window.ORC_MODO=modo;
+  var single=(modo==='individual');
+  window.ORC_SINGLE=single;
   var C=window.BudgetCore;
-  document.title='Demonstração · Orçamento do Casal';
-  C.PEOPLE.M.name='Ana'; C.PEOPLE.I.name='Léo';
+  var meName=single?'Marina':'Ana';
+  document.title=single?'Demonstração · Orçamento individual':'Demonstração · Orçamento do Casal';
+  if(single){C.PEOPLE.M.name='Marina';}
+  else{C.PEOPLE.M.name='Ana'; C.PEOPLE.I.name='Léo';}
   C.loadLocal=function(){return null;};
   C.saveLocal=function(s){return s;};
   C.saveRemote=function(){return Promise.resolve(true);};
   C.loadRemote=function(){return new Promise(function(res){
-    var sc=document.createElement('script');sc.src='demo.js?v=1';
+    var sc=document.createElement('script');sc.src=(single?'demo-individual.js':'demo.js')+'?v=1';
     sc.onload=function(){try{res(window.orcDemoStore());}catch(e){res(null);}};
     sc.onerror=function(){res(null);};document.head.appendChild(sc);});};
   window.getTok=function(){return 'demo';};
   window.afetch=function(u){
     var me=/\/api\/me(\?|$)/.test(String(u));
-    var body=me?{person:'M',role:'admin',nome:'Ana'}:{error:'Na demonstração isso fica desligado.'};
+    var body=me?{person:'M',role:'admin',nome:meName}:{error:'Na demonstração isso fica desligado.'};
     return Promise.resolve(new Response(JSON.stringify(body),{status:me?200:400,headers:{'content-type':'application/json'}}));
   };
   // dentro da apresentação (iframe), sair leva a página inteira de volta
@@ -384,8 +392,9 @@
   var now=new Date();
   var REAL={y:now.getFullYear(),m:now.getMonth()+1,d:now.getDate()};
   function realKey(){return C.keyOf(REAL.y,REAL.m);}
-  function initialScreen(){var h=(location.hash||'').replace('#','');if(SCREENS.indexOf(h)>-1)return h;
-    try{var sv=localStorage.getItem(window.ORC_DEMO?'orc-tela-demo':'orc-tela');if(SCREENS.indexOf(sv)>-1)return sv;}catch(e){}return 'inicio';}
+  function initialScreen(){var h=(location.hash||'').replace('#','');
+    if(SCREENS.indexOf(h)>-1&&!(window.ORC_SINGLE&&h==='casal'))return h;
+    try{var sv=localStorage.getItem(window.ORC_DEMO?'orc-tela-demo':'orc-tela');if(SCREENS.indexOf(sv)>-1&&!(window.ORC_SINGLE&&sv==='casal'))return sv;}catch(e){}return 'inicio';}
   var S={
     store:{entries:{},goals:{}}, sync:'load', me:null, y:REAL.y, m:REAL.m, owner:'all', screen:initialScreen(),
     theme:(function(){try{var t=localStorage.getItem('orc-tema');return (t==='light'||t==='dark')?t:'dark';}catch(e){return 'dark';}})(),
@@ -419,7 +428,7 @@
   function byDay(a,b){return (a.day||99)-(b.day||99);}
 
   /* ---------- permissões ---------- */
-  function defaultOwner(){if(S.me&&S.me.role==='member')return S.me.person;return (S.owner==='M'||S.owner==='I'||S.owner==='C')?S.owner:'C';}
+  function defaultOwner(){if(window.ORC_SINGLE)return 'M';if(S.me&&S.me.role==='member')return S.me.person;return (S.owner==='M'||S.owner==='I'||S.owner==='C')?S.owner:'C';}
   function isAdmin(){return S.me?S.me.role==='admin':true;}
   function myPerson(){return S.me?S.me.person:null;}
   function canEdit(e){return isAdmin()||(!!e&&e.owner===myPerson());}
@@ -459,7 +468,7 @@
   function applyTheme(){document.documentElement.setAttribute('data-theme',S.theme);
     var mt=document.querySelector('meta[name="theme-color"]');
     if(mt){try{var bg=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();if(bg)mt.setAttribute('content',bg);}catch(e){}}}
-  function go(screen){S.screen=screen;S.catSel=null;S.envSel=null;S.fvSel=null;
+  function go(screen){if(window.ORC_SINGLE&&screen==='casal')screen='inicio';S.screen=screen;S.catSel=null;S.envSel=null;S.fvSel=null;
     try{history.replaceState(null,'','#'+screen);}catch(e){}window.scrollTo(0,0);}
   function openSheet(name){S.sheet=name;render();}
   function closeSheet(){S.sheet=null;S.txnSel=null;S.editingId=null;S.editingKey=null;S.valCtx=null;render();}
@@ -678,7 +687,9 @@
       e.parcel?e.parcel.n+'/'+e.parcel.total:null,!isIn&&C.isFixed(e)?'fixo':null,e.group==='pj'?'PJ':null].filter(Boolean).join(' · ');
     return '<div class="txn" role="button" tabindex="0" data-act="txn" data-key="'+key+'" data-id="'+esc(e.id)+'">'+entTile(e)+
       '<div class="txn-m"><span class="txn-n'+(e.paid&&!isIn?' paid':'')+'">'+esc(e.name)+'</span>'+
-      '<span class="txn-s">'+avatar(e.owner,'sm')+'<span class="trunc">'+esc(pname(e.owner))+(meta?' · '+esc(meta):'')+(compact?'':' · '+esc(e.cat||''))+'</span></span></div>'+
+      '<span class="txn-s">'+(window.ORC_SINGLE
+        ?'<span class="trunc">'+esc([meta||'',compact?'':(e.cat||'')].filter(Boolean).join(' · ')||e.cat||'')+'</span>'
+        :avatar(e.owner,'sm')+'<span class="trunc">'+esc(pname(e.owner))+(meta?' · '+esc(meta):'')+(compact?'':' · '+esc(e.cat||''))+'</span>')+'</span></div>'+
       '<div class="txn-r"><span class="txn-v num" style="color:'+(isIn?v('--pos'):v('--ink'))+'">'+(isIn?'+':'−')+' '+esc(C.brl(e.amount).replace('R$ ',''))+'</span>'+tag+'</div></div>';
   }
   function envRow(g,act){
@@ -740,7 +751,7 @@
     var si=syncInfo();
     return '<nav class="rail" aria-label="Navegação">'+
       '<div class="brand"><div class="mark">'+I.logo+'</div><div class="brand-t"><b>Orçamento</b><span><i class="dot" style="background:'+si[1]+'"></i><em>'+esc(si[0])+'</em></span></div></div>'+
-      '<div class="rail-nav">'+NAV.map(function(n){
+      '<div class="rail-nav">'+NAV.filter(function(n){return !(window.ORC_SINGLE&&n.id==='casal');}).map(function(n){
         return '<button class="rail-item" data-act="nav" data-v="'+n.id+'"'+(S.screen===n.id?' aria-current="page"':'')+'>'+I[n.icon]+n.label+'</button>';}).join('')+'</div>'+
       '<div class="rail-foot">'+
       '<button class="btn btn-primary block" data-act="open-new">'+I.plus+'Lançar</button>'+
@@ -749,8 +760,10 @@
       '</div></nav>';
   }
   function tabbar(){
-    var items=[['inicio','Início','grid'],['extrato','Extrato','list'],['casal','Casal','users']];
-    var moreOn=MORE.indexOf(S.screen)>-1;
+    var items=window.ORC_SINGLE
+      ?[['inicio','Início','grid'],['extrato','Extrato','list'],['metas','Metas','target']]
+      :[['inicio','Início','grid'],['extrato','Extrato','list'],['casal','Casal','users']];
+    var moreOn=MORE.indexOf(S.screen)>-1&&(!window.ORC_SINGLE||S.screen!=='metas');
     return '<nav class="tabbar" aria-label="Navegação">'+items.map(function(n){
         return '<button class="tab" data-act="nav" data-v="'+n[0]+'"'+(S.screen===n[0]?' aria-current="page"':'')+'>'+I[n[2]]+'<span>'+n[1]+'</span></button>';}).join('')+
       '<button class="tab" data-act="more"'+(moreOn?' aria-current="page"':'')+'>'+I.more+'<span>Mais</span></button></nav>'+
@@ -795,7 +808,7 @@
     var isPerson=S.owner==='M'||S.owner==='I';
     var flowPct=Math.min(100,Math.round(sum.expense/Math.max(sum.income,sum.expense,1)*100));
     return '<section class="hero"><div class="hero-b">'+
-      '<div class="hero-main"><div class="lbl">'+esc(S.owner==='all'?'Sobra do casal':'Saldo de '+pname(S.owner))+'</div>'+
+      '<div class="hero-main"><div class="lbl">'+esc(S.owner==='all'?(window.ORC_SINGLE?'Sua sobra no mês':'Sobra do casal'):'Saldo de '+pname(S.owner))+'</div>'+
       heroAmount(sum.balance,sum.balance<0?v('--neg'):null)+
       '<div class="hero-note"><span>Entrou <b class="num">'+money(sum.income,{cents:false})+'</b></span><span>·</span><span>Saiu <b class="num">'+money(sum.expense,{cents:false})+'</b></span></div>'+
       '<div class="flow"><i style="width:'+flowPct+'%;background:'+ringColor+'"></i><i style="flex:1;background:'+v('--track')+'"></i></div>'+
@@ -873,7 +886,7 @@
       [['todos','Todos'],['abertos','Em aberto'],['pagos','Pagos'],['entradas','Entradas']].map(function(f){
         return '<button data-act="status" data-v="'+f[0]+'" aria-pressed="'+(S.filter.status===f[0])+'">'+f[1]+'</button>';}).join('')+'</div>'+
       '<span class="sub nw">'+items.length+' lançamento'+(items.length===1?'':'s')+' · '+money(outTot,{cents:false})+'</span></div>';
-    h+=peopleFilter();
+    if(!window.ORC_SINGLE)h+=peopleFilter();
     h+='<div class="chips">'+
       '<button class="chip" data-act="copyprev">'+I.copy+'Copiar de '+esc(prevName)+'</button>'+
       '<button class="chip" data-act="import">'+I.file+'Importar fatura (PDF)</button>'+
@@ -944,7 +957,7 @@
       '<div class="hero-note"><span><b class="num">'+money(res,{cents:false})+'</b> em reserva</span><span>·</span><span><b class="num">'+money(saved,{cents:false})+'</b> em metas</span></div></div>'+
       '<div class="row" style="gap:var(--s-4)"><div class="goal-ic" style="width:60px;height:60px;color:'+v('--brand')+'">'+I.shield+'</div>'+
       '<div><div style="font:var(--fw-bold) var(--fs-md)/1.2 var(--ff-ui);color:var(--ink)">'+(res>0?mesesRes.toFixed(1).replace('.',',')+' meses de reserva':'Sem reserva ainda')+'</div>'+
-      '<div class="sub" style="max-width:220px;margin-top:3px">'+(res>0?'Cobre '+(mesesRes>=6?'mais de meio ano':'parte')+' do custo de vida do casal.':'A meta é juntar 6 meses de custo de vida.')+'</div></div></div>'+
+      '<div class="sub" style="max-width:220px;margin-top:3px">'+(res>0?'Cobre '+(mesesRes>=6?'mais de meio ano':'parte')+' do '+(window.ORC_SINGLE?'seu ':'')+'custo de vida'+(window.ORC_SINGLE?'':' do casal')+'.':'A meta é juntar 6 meses de custo de vida.')+'</div></div></div>'+
       '</div><div class="metrics">'+
       metric('Guardado',C.brl(saved,{cents:false}),target>0?Math.round(saved/target*100)+'% do alvo':'—',v('--pos'))+
       metric('Alvo total',C.brl(target,{cents:false}),objs.length+(objs.length===1?' objetivo':' objetivos'))+
@@ -1027,7 +1040,7 @@
     // no Compartilhado o gráfico mês a mês mostra a casa inteira (entradas + saídas), não só o compartilhado
     var chartOwner=S.owner==='C'?'all':S.owner;var chartSum=S.owner==='C'?C.summarize(list(),'all'):sum;
     var sr=C.series(S.store,S.y,S.m,6,chartOwner);var fv=C.fixedVariable(sum);var dl=C.categoryDeltas(S.store,S.y,S.m,S.owner);
-    var h='<div class="stack">'+peopleFilter();
+    var h='<div class="stack">'+(window.ORC_SINGLE?'':peopleFilter());
     h+='<section class="card"><div class="card-h"><h2>Mês a mês</h2><span class="sub">média '+money(sr.avg,{cents:false})+
       (sr.rows.length>1?' · <b style="color:'+(sr.deltaPct>0?v('--neg'):v('--pos'))+'">'+(sr.deltaPct>=0?'+':'')+esc(C.pctText(sr.deltaPct))+'</b> vs '+esc(sr.prevLabel):'')+'</span></div><div class="card-b">'+
       '<div class="bars" style="grid-template-columns:repeat('+sr.rows.length+',minmax(0,1fr))">'+sr.rows.map(function(r){
@@ -1053,7 +1066,7 @@
       var fl=sum.items.filter(function(e){return e.kind==='out'&&(S.fvSel==='fixo'?C.isFixed(e):!C.isFixed(e));}).sort(function(a,b){return b.amount-a.amount;});
       h+='<div class="subbox" style="margin-top:var(--s-4)">'+(fl.length?'<div class="txns">'+fl.map(function(e){return txnRow(e,keyNow(),true);}).join('')+'</div>':'<div class="card-b sub">Nenhum lançamento '+(S.fvSel==='fixo'?'fixo':'variável')+' neste mês.</div>')+'</div>';
     }
-    h+='<div class="sub" style="margin-top:var(--s-4)">Quanto maior o fixo, menos margem de manobra o casal tem num mês apertado. Toque em Fixo ou Variável para ver a lista.</div>'+
+    h+='<div class="sub" style="margin-top:var(--s-4)">Quanto maior o fixo, menos margem de manobra '+(window.ORC_SINGLE?'você tem':'o casal tem')+' num mês apertado. Toque em Fixo ou Variável para ver a lista.</div>'+
       '</div></section>';
     h+='<section class="card"><div class="card-h"><h2>Comparativo</h2><span class="sub">vs '+esc(dl.prevLabel)+'</span></div><div class="card-b" style="padding-top:var(--s-2)"><div class="ledger">'+
       (dl.rows.length?dl.rows.slice(0,6).map(function(r){var up=r.diff>0,col=up?v('--neg'):v('--pos');
@@ -1081,7 +1094,7 @@
       '<div class="f2"><div><label class="f" for="pa">PIN atual</label><input id="pa" class="in" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" data-field="pinatual" value="'+esc(S.pinForm.atual)+'" placeholder="••••"></div>'+
       '<div><label class="f" for="pn">Novo PIN</label><input id="pn" class="in" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" data-field="pinnova" value="'+esc(S.pinForm.nova)+'" placeholder="4 a 6 dígitos"></div></div>'+
       '<button class="btn btn-primary" data-act="changepin">'+I.lock+'Trocar PIN</button></div></section>';
-    if(adm)h+='<section class="card"><div class="card-h"><h2>Código do casal</h2><span class="sub">só você (admin)</span></div><div class="card-b stack">'+
+    if(adm&&!window.ORC_SINGLE)h+='<section class="card"><div class="card-h"><h2>Código do casal</h2><span class="sub">só você (admin)</span></div><div class="card-b stack">'+
       '<div class="sub">A outra pessoa usa este código no primeiro acesso para cadastrar CPF e PIN. Diferencia maiúsculas de minúsculas — passe o código exato pra ela.</div>'+
       '<div><label class="f" for="cod">Novo código do casal</label><input id="cod" class="in" data-field="codform" value="'+esc(S.codForm)+'" placeholder="segredo do casal" autocapitalize="off" autocorrect="off" spellcheck="false"></div>'+
       '<button class="btn btn-soft" data-act="savecod">'+I.key+'Salvar código</button></div></section>';
@@ -1109,7 +1122,8 @@
       '<div class="hint">'+(f.kind==='in'?'quanto entrou':'quanto saiu')+'</div></div>';
     b+='<div class="keypad">'+keys.map(function(k){return '<button data-act="key" data-v="'+k+'"'+(k===','||k==='←'?' class="util"':'')+' aria-label="'+(k==='←'?'Apagar':(k===','?'Vírgula':k))+'">'+k+'</button>';}).join('')+'</div>';
     b+='<div><label class="f" for="fdesc">Descrição</label><input id="fdesc" class="in" data-field="desc" value="'+esc(f.desc)+'" placeholder="Mercado, Uber, Condomínio…" autocomplete="off"></div>';
-    if(adm)b+='<div><label class="f">De quem é</label><div class="pickgrid">'+['C','M','I'].map(function(k){
+    if(window.ORC_SINGLE){/* individual: uma pessoa só, sem seletor de dono */}
+    else if(adm)b+='<div><label class="f">De quem é</label><div class="pickgrid">'+['C','M','I'].map(function(k){
         return '<button class="pick" data-act="f-owner" data-v="'+k+'" aria-pressed="'+(f.owner===k)+'">'+avatar(k,'sm')+esc(k==='C'?'Dos dois':pname(k))+'</button>';}).join('')+'</div></div>';
     else b+='<div><label class="f">De quem é</label><div class="pick" aria-pressed="true" style="cursor:default;justify-content:flex-start;padding:0 var(--s-3)">'+avatar(f.owner,'sm')+esc(pname(f.owner))+'</div></div>';
     var cats=C.categoriesInUse(S.store);if(f.kind==='in'&&cats.indexOf('Renda')<0)cats=['Renda'].concat(cats);
@@ -1148,8 +1162,9 @@
     var isIn=e.kind==='in';var ed=canEdit(e);var km=+String(sel.key).slice(5,7);
     var b='<div class="detail-top">'+entTile(e,'env-ic')+'<div class="grow"><div style="font:var(--fw-bold) var(--fs-lg)/1.25 var(--ff-ui);color:var(--ink);overflow-wrap:anywhere">'+esc(e.name)+'</div><div class="sub">'+esc(e.cat||'')+'</div></div></div>';
     b+='<div class="detail-amt num" style="color:'+(isIn?v('--pos'):v('--ink'))+'">'+(isIn?'+ ':'')+money(e.amount)+'</div>';
-    var rows=[['Status',isIn?(e.paid?'recebido':'previsto'):(e.paid?'pago':(isLate(e)?'vencida':'a pagar'))],['De quem',pname(e.owner)],
-      ['Vence',e.day?'dia '+C.pad(e.day)+(km?' de '+C.MONTHS[km-1].toLowerCase():''):'sem data']];
+    var rows=[['Status',isIn?(e.paid?'recebido':'previsto'):(e.paid?'pago':(isLate(e)?'vencida':'a pagar'))]];
+    if(!window.ORC_SINGLE)rows.push(['De quem',pname(e.owner)]);
+    rows.push(['Vence',e.day?'dia '+C.pad(e.day)+(km?' de '+C.MONTHS[km-1].toLowerCase():''):'sem data']);
     if(e.method)rows.push(['Cartão / forma',e.method]);
     if(!isIn)rows.push(['Gasto de',e.group==='pj'?'Empresa · PJ':'Casa'],['Tipo',C.isFixed(e)?'fixo':'variável']);
     if(e.parcel)rows.push(['Parcela',e.parcel.n+' de '+e.parcel.total]);
@@ -1221,7 +1236,8 @@
     return sheetWrap('Importar fatura (PDF Bradesco)',b,true);
   }
   function sheetMais(){
-    var items=[['envelopes','Limites','env'],['metas','Metas','target'],['relatorios','Relatórios','chart'],['ajustes','Ajustes','settings']];
+    var items=[['envelopes','Limites','env'],['metas','Metas','target'],['relatorios','Relatórios','chart'],['ajustes','Ajustes','settings']]
+      .filter(function(n){return !(window.ORC_SINGLE&&n[0]==='metas');});
     var b='<div style="display:flex;flex-direction:column;gap:2px">'+items.map(function(n){
         return '<button class="mitem" data-act="nav" data-v="'+n[0]+'"'+(S.screen===n[0]?' aria-current="page"':'')+'>'+I[n[2]]+n[1]+'</button>';}).join('')+
       '<div class="hr" style="margin:var(--s-2) 0"></div>'+
@@ -1249,8 +1265,14 @@
     lastSheet=S.sheet;document.body.style.overflow='hidden';
   }
   function demoNote(){
+    var t=window.ORC_SINGLE
+      ? '<b>Demonstração · modo individual.</b> Marina é uma pessoa fictícia. Clique à vontade: nada é salvo.'
+      : '<b>Demonstração · modo casal.</b> Ana e Léo são um casal fictício. Clique à vontade: nada é salvo.';
+    var seg='<div class="demo-seg" role="group" aria-label="Trocar de visão">'+
+      '<a href="app.html?demo" aria-pressed="'+(!window.ORC_SINGLE)+'">Casal</a>'+
+      '<a href="app.html?demo=individual" aria-pressed="'+(!!window.ORC_SINGLE)+'">Individual</a></div>';
     return '<div class="demo-note" role="note"><span class="demo-dot" aria-hidden="true"></span>'+
-      '<span class="demo-t"><b>Demonstração.</b> Ana e Léo são um casal fictício. Clique à vontade: nada é salvo.</span>'+
+      '<span class="demo-t">'+t+'</span>'+seg+
       '<a class="btn sm btn-soft" href="index.html?ver">Voltar à apresentação</a></div>';
   }
   function render(){
@@ -1261,7 +1283,7 @@
       case 'relatorios':body=screenRelatorios();break; case 'ajustes':body=screenAjustes();break;
       default:body=screenInicio();
     }
-    var showPeople=S.screen==='inicio'||S.screen==='envelopes';
+    var showPeople=(S.screen==='inicio'||S.screen==='envelopes')&&!window.ORC_SINGLE;
     var enter=S.sync!=='load'&&(render._s!==S.screen||render._sync==='load');
     var mcls=S.sync==='load'?' pending':(enter?' enter':'');
     render._s=S.screen;render._sync=S.sync;
