@@ -755,10 +755,18 @@
       var ln=lines[i];
       if(/Lan[çc]amentos programados/i.test(ln)){prog=true;continue;}
       var mc=ln.match(/Final\s+\d+\s*\|\s*(.+)/i);
-      if(mc){prog=false;var nm=mc[1].toUpperCase();owner=nm.indexOf('ISABELLA')>-1?'I':(nm.indexOf('MATHEUS')>-1?'M':'C');continue;}
+      if(mc){prog=false;var nm=mc[1].toUpperCase();owner='C';
+        for(var z=0;z<PKEYS.length;z++){var pn=(C.PEOPLE[PKEYS[z]]&&C.PEOPLE[PKEYS[z]].name||'').toUpperCase().split(' ')[0];
+          if(pn&&pn.length>2&&nm.indexOf(pn)>-1){owner=PKEYS[z];break;}}
+        continue;}
       var md=ln.match(new RegExp('^(\\d{1,2})\\s+('+MESES+')$','i'));
       if(md){day=+md[1];continue;}
-      if(/^\d{1,2}$/.test(ln)&&i+1<lines.length&&new RegExp('^('+MESES+')$','i').test(lines[i+1])){day=+ln;i++;continue;}
+      // o Bradesco quebra a data em duas linhas (dia / mês) com a 1ª compra no meio:
+      // um número sozinho seguido de um mês nas próximas linhas é uma data.
+      if(/^\d{1,2}$/.test(ln)){var isDate=false;
+        for(var w=i+1;w<=i+2&&w<lines.length;w++){if(new RegExp('^('+MESES+')$','i').test(lines[w])){isDate=true;break;}}
+        if(isDate){day=+ln;continue;}}
+      if(new RegExp('^('+MESES+')$','i').test(ln))continue; // marcador de mês solto
       if(prog)continue;
       var mt=ln.match(/^(.+?)\s+(-?[\d.]+,\d{2})$/);
       if(mt){
