@@ -615,28 +615,136 @@
     S.sheet=null;S.valCtx=null;commit(st);toast(ctx.t==='aporte'?'Guardado':'Reserva atualizada');
   }
 
-  /* ---------- importador de PDF (Bradesco) ---------- */
-  function openImport(){S.imp={rows:[],card:'',month:keyNow(),busy:false,group:true};openSheet('import');}
-  async function handlePdf(file){
-    if(!file)return; if(!window.pdfjsLib){toast('Leitor de PDF não carregou');return;}
+  /* ---------- importador de extrato (conta / cartão · CSV, OFX, PDF) ---------- */
+  function openImport(tipo){S.imp={tipo:tipo||'cartao',rows:[],card:'',month:keyNow(),busy:false,group:(tipo!=='conta')};openSheet('import');}
+  function impMoney(s){s=String(s||'').trim();if(!s)return NaN;
+    var neg=/-/.test(s)||/(^|\s)D($|\s)/i.test(s)||/\(.*\d.*\)/.test(s);
+    var pos=/\+/.test(s)||/(^|\s)C($|\s)/i.test(s);
+    s=s.replace(/[^\d.,-]/g,'');if(!/\d/.test(s))return NaN;
+    var lc=s.lastIndexOf(','),ld=s.lastIndexOf('.');
+    if(lc>-1&&ld>-1){ if(lc>ld)s=s.replace(/\./g,'').replace(',','.'); else s=s.replace(/,/g,''); }
+    else if(lc>-1){ if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.'); else s=s.replace(/,/g,''); }
+    else if(ld>-1){ if(/\.\d{3}$/.test(s)&&!/\.\d{1,2}$/.test(s.replace(/\.\d{3}$/,'')))s=s.replace(/\./g,''); }
+    var n=parseFloat(s.replace(/(?!^)-/g,''));if(!isFinite(n))return NaN;n=Math.abs(n);
+    return (neg&&!pos)?-n:n;}
+  function impDay(s){s=String(s||'').trim();
+    var m=s.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(m)return +m[3];
+    m=s.match(/^(\d{4})(\d{2})(\d{2})/);if(m)return +m[3];
+    m=s.match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);if(m&&+m[1]>=1&&+m[1]<=31)return +m[1];
+    return 0;}
+  async function pdfLines(buf){
+    var pdf=await pdfjsLib.getDocument({data:buf}).promise;var lines=[];
+    for(var p=1;p<=pdf.numPages;p++){
+      var page=await pdf.getPage(p);var tc=await page.getTextContent();var rws={};
+      tc.items.forEach(function(it){var y=Math.round(it.transform[5]);(rws[y]=rws[y]||[]).push({x:it.transform[4],s:it.str});});
+      Object.keys(rws).map(Number).sort(function(a,b){return b-a;}).forEach(function(y){
+        var line=rws[y].sort(function(a,b){return a.x-b.x;}).map(function(o){return o.s;}).join(' ').replace(/\s+/g,' ').trim();
+        if(line)lines.push(line);});
+    }
+    return lines;}
+  async function handleFile(file){
+    if(!file)return;var name=(file.name||'').toLowerCase();
     S.imp.busy=true;renderSheet();
     try{
-      var buf=await file.arrayBuffer();
-      var pdf=await pdfjsLib.getDocument({data:buf}).promise;
-      var lines=[];
-      for(var p=1;p<=pdf.numPages;p++){
-        var page=await pdf.getPage(p);var tc=await page.getTextContent();
-        var rows={};
-        tc.items.forEach(function(it){var y=Math.round(it.transform[5]);(rows[y]=rows[y]||[]).push({x:it.transform[4],s:it.str});});
-        Object.keys(rows).map(Number).sort(function(a,b){return b-a;}).forEach(function(y){
-          var line=rows[y].sort(function(a,b){return a.x-b.x;}).map(function(o){return o.s;}).join(' ').replace(/\s+/g,' ').trim();
-          if(line)lines.push(line);
-        });
+      var parsed;
+      if(/\.pdf$/.test(name)||file.type==='application/pdf'){
+        if(!window.pdfjsLib){toast('Leitor de PDF não carregou — tente CSV ou OFX');S.imp.busy=false;renderSheet();return;}
+        var lines=await pdfLines(await file.arrayBuffer());
+        parsed=S.imp.tipo==='cartao'?parseBradesco(lines):{rows:[],card:''};
+        if(!parsed.rows.length)parsed=parsePdfGeneric(lines,S.imp.tipo);
+      }else{
+        var text=await file.text();
+        parsed=/<OFX|<STMTTRN|OFXHEADER/i.test(text)?parseOFX(text,S.imp.tipo):parseCSV(text,S.imp.tipo);
       }
-      var parsed=parseBradesco(lines);
-      if(!parsed.rows.length){toast('Não encontrei lançamentos nesse PDF');S.imp.busy=false;renderSheet();return;}
-      S.imp.rows=parsed.rows;S.imp.card=parsed.card||'';S.imp.busy=false;renderSheet();
-    }catch(e){console.error(e);toast('Não consegui ler o PDF (pode ser imagem/escaneado)');S.imp.busy=false;renderSheet();}
+      finishParse(parsed);
+    }catch(e){console.error(e);toast('Não consegui ler esse arquivo — tente CSV ou OFX');S.imp.busy=false;renderSheet();}
+  }
+  function finishParse(parsed){
+    if(!parsed||!parsed.rows.length){toast('Não encontrei lançamentos no arquivo');S.imp.busy=false;renderSheet();return;}
+    parsed.rows.forEach(function(r){if(!r.owner)r.owner=defaultOwner();if(r.include===undefined)r.include=true;
+      if(!r.kind)r.kind=(S.imp.tipo==='conta'&&r.amount>0)?'in':'out';r.amount=Math.abs(r.amount);});
+    S.imp.rows=parsed.rows;if(parsed.card&&!S.imp.card)S.imp.card=parsed.card;S.imp.busy=false;renderSheet();
+  }
+  function parseOFX(text,tipo){
+    var rows=[],card='';var mAcc=text.match(/<ACCTID>\s*([^\r\n<]+)/i);
+    if(mAcc){var a4=mAcc[1].trim().replace(/\D/g,'').slice(-4);if(a4)card='Final '+a4;}
+    function tag(blk,t){var x=blk.match(new RegExp('<'+t+'>\\s*([^\\r\\n<]+)','i'));return x?x[1].trim():'';}
+    var re=/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi,m;
+    while(m=re.exec(text)){
+      var blk=m[1];var amt=parseFloat(tag(blk,'TRNAMT').replace(',','.'));
+      if(!isFinite(amt)||amt===0)continue;
+      var desc=(tag(blk,'MEMO')||tag(blk,'NAME')||tag(blk,'TRNTYPE')||'Lançamento').replace(/\s+/g,' ').trim();
+      if(/saldo|pagamento recebido|pagto fatura|pagamento de fatura/i.test(desc))continue;
+      var kind;
+      if(tipo==='cartao'){if(amt>0&&/pagamento|pgto|estorno|cr[ée]dito/i.test(desc))continue;kind='out';}
+      else kind=amt>0?'in':'out';
+      rows.push({day:impDay(tag(blk,'DTPOSTED')),desc:desc,amount:Math.round(Math.abs(amt)*100)/100,kind:kind,owner:defaultOwner(),parcel:null,include:true});
+    }
+    return {rows:rows,card:card};
+  }
+  function parseCSV(text,tipo){
+    var raw=text.replace(/\r/g,'').split('\n').filter(function(l){return l.trim();});
+    if(!raw.length)return {rows:[]};
+    var delim=[';','\t',','].map(function(d){return [d,raw[0].split(d).length];}).sort(function(a,b){return b[1]-a[1];})[0][0];
+    function cells(l){return l.split(delim).map(function(c){return c.replace(/^"|"$/g,'').trim();});}
+    var head=cells(raw[0]).map(function(c){return c.toLowerCase();});
+    var hasHeader=head.some(function(c){return /data|date|hist|descr|lan[çc]|valor|amount|cr[ée]dito|d[ée]bito|saldo/.test(c);});
+    var idx={data:-1,desc:-1,valor:-1,deb:-1,cred:-1};
+    if(hasHeader)head.forEach(function(c,i){
+      if(idx.data<0&&/data|date/.test(c))idx.data=i;
+      if(idx.desc<0&&/hist|descr|lan[çc]|memo|estabelec|t[íi]tulo/.test(c))idx.desc=i;
+      if(idx.deb<0&&/d[ée]bito|debit/.test(c))idx.deb=i;
+      if(idx.cred<0&&/cr[ée]dito|credit/.test(c))idx.cred=i;
+      if(idx.valor<0&&/valor|amount|montante/.test(c))idx.valor=i;});
+    var start=hasHeader?1:0,rows=[];
+    for(var i=start;i<raw.length;i++){
+      var c=cells(raw[i]);if(c.length<2)continue;
+      var day=impDay(idx.data>=0?c[idx.data]:c[0]);
+      var valNum,descCell;
+      if(idx.deb>=0||idx.cred>=0){
+        var d=idx.deb>=0?impMoney(c[idx.deb]):NaN,cr=idx.cred>=0?impMoney(c[idx.cred]):NaN;
+        if(isFinite(d)&&Math.abs(d)>0)valNum=-Math.abs(d);else if(isFinite(cr)&&Math.abs(cr)>0)valNum=Math.abs(cr);else continue;
+        descCell=idx.desc>=0?c[idx.desc]:c.filter(function(x,j){return j!==idx.data&&j!==idx.deb&&j!==idx.cred;}).join(' ');
+      }else{
+        var vi=idx.valor>=0?idx.valor:c.length-1;valNum=impMoney(c[vi]);
+        if(!isFinite(valNum)||valNum===0)continue;
+        descCell=idx.desc>=0?c[idx.desc]:(c.slice(1,vi).join(' ')||c[1]||'Lançamento');
+      }
+      var desc=(descCell||'Lançamento').replace(/\s+/g,' ').trim();
+      if(/^saldo|saldo (anterior|do dia|final|em conta)|pagamento recebido/i.test(desc))continue;
+      var kind;
+      if(tipo==='cartao'){if(valNum>0&&/pagamento|pgto|estorno/i.test(desc))continue;kind='out';}
+      else kind=valNum>0?'in':'out';
+      var parcel=null,mp=desc.match(/\(\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*\)/);
+      if(mp){parcel={n:+mp[1],total:+mp[2]};desc=desc.replace(mp[0],'').trim();}
+      rows.push({day:day,desc:desc,amount:Math.round(Math.abs(valNum)*100)/100,kind:kind,owner:defaultOwner(),parcel:parcel,include:true});
+    }
+    return {rows:rows,card:''};
+  }
+  function parsePdfGeneric(lines,tipo){
+    var rows=[];
+    for(var i=0;i<lines.length;i++){
+      var ln=lines[i];
+      var md=ln.match(/(\d{1,2}[\/\-.]\d{1,2}(?:[\/\-.]\d{2,4})?)/);
+      var mv=ln.match(/(-?\s?R?\$?\s?[\d.]{1,12},\d{2})\s*([DC])?\s*$/);
+      if(!md||!mv)continue;
+      var val=impMoney(mv[1]+(mv[2]?(' '+mv[2]):''));
+      if(!isFinite(val)||val===0)continue;
+      var desc=ln.replace(md[1],'').replace(mv[0],'').replace(/\s+/g,' ').trim();
+      if(/saldo|pagamento recebido|pagto/i.test(desc))continue;
+      rows.push({day:impDay(md[1]),desc:desc||'Lançamento',amount:Math.abs(val),kind:(tipo==='conta'&&val>0)?'in':'out',owner:defaultOwner(),parcel:null,include:true});
+    }
+    return {rows:rows,card:''};
+  }
+  function impExample(tipo){
+    var ex;
+    if(tipo==='conta')ex=[['05','Salário',9800,'in'],['06','Pix recebido · reembolso',320,'in'],['07','Supermercado Pão de Açúcar',-432.9,'out'],['08','Posto Shell',-220,'out'],['10','Farmácia Pague Menos',-86.4,'out'],['12','Conta de luz',-198.7,'out'],['16','Restaurante',-74.5,'out'],['20','Pix enviado',-300,'out']];
+    else ex=[['03','Supermercado Extra',389.2],['05','Posto de gasolina',230],['07','Farmácia São João',64.9],['09','Netflix',55.9],['12','Livraria Cultura (2/3)',89.9],['16','Restaurante Madero',128],['22','Loja de roupas',259.9]];
+    S.imp.rows=ex.map(function(r){var desc=r[1],parcel=null,mp=desc.match(/\((\d+)\/(\d+)\)/);
+      if(mp){parcel={n:+mp[1],total:+mp[2]};desc=desc.replace(mp[0],'').trim();}
+      return {day:+r[0],desc:desc,amount:Math.abs(r[2]),kind:tipo==='conta'?r[3]:'out',owner:defaultOwner(),parcel:parcel,include:true};});
+    if(tipo==='cartao'&&!S.imp.card)S.imp.card='Visa';
+    renderSheet();
   }
   function parseBradesco(lines){
     var owner='C',card='',day=0,prog=false,rows=[];
@@ -668,23 +776,27 @@
     var rows=S.imp.rows.filter(function(r){return r.include;});
     if(!rows.length){toast('Nada selecionado');return;}
     if(!isAdmin()){var mp=myPerson();rows.forEach(function(r){r.owner=mp;});}
-    var month=S.imp.month||keyNow();var card=(S.imp.card||'Cartão').trim()||'Cartão';
+    var month=S.imp.month||keyNow();var card=(S.imp.card||'').trim();
     var built;S.sheet=null;
-    if(S.imp.group){
+    if(S.imp.tipo==='cartao'&&S.imp.group){
       // 1 lançamento por cartão (por pessoa, pois a fatura separa por titular)
+      var cardName=card||'Cartão';
       var byOwner={};rows.forEach(function(r){(byOwner[r.owner||'C']=byOwner[r.owner||'C']||[]).push(r);});
       var owners=Object.keys(byOwner);var multi=owners.length>1;
       built=owners.map(function(ow){
         var items=byOwner[ow].map(function(r){var c=C.classify(r.desc,'casa');
           return {desc:r.desc,amount:r.amount,day:r.day||0,owner:ow,cat:c.cat,icon:c.icon,parcel:r.parcel};});
         var total=items.reduce(function(a,it){return a+it.amount;},0);
-        var nm='Cartão '+card+(multi&&C.PEOPLE[ow]?(' · '+C.PEOPLE[ow].name):'');
+        var nm='Cartão '+cardName+(multi&&C.PEOPLE[ow]?(' · '+C.PEOPLE[ow].name):'');
         return {key:month,entry:{id:C.uid(),name:nm,kind:'out',amount:Math.round(total*100)/100,day:0,
-          owner:ow,group:'casa',cat:'Cartões',icon:'card',paid:false,method:card,repeat:'none',parcel:null,items:items}};});
+          owner:ow,group:'casa',cat:'Cartões',icon:'card',paid:false,method:cardName,repeat:'none',parcel:null,items:items}};});
       commit(C.withEntries(S.store,built));
       toast(built.length===1?'Cartão importado':built.length+' cartões importados');
     }else{
-      built=rows.map(function(r){var c=C.classify(r.desc,'casa');
+      built=rows.map(function(r){
+        if(r.kind==='in')return {key:month,entry:{id:C.uid(),name:r.desc,kind:'in',amount:r.amount,day:r.day||0,
+          owner:r.owner||'C',group:'in',cat:'Renda',icon:'wallet',paid:false,method:'',repeat:'none',parcel:null}};
+        var c=C.classify(r.desc,'casa');
         return {key:month,entry:{id:C.uid(),name:r.desc+(r.parcel?(' ('+r.parcel.n+'/'+r.parcel.total+')'):''),
           kind:'out',amount:r.amount,day:r.day||0,owner:r.owner||'C',group:'casa',cat:c.cat,icon:c.icon,paid:false,
           method:card,repeat:'none',parcel:r.parcel}};});
@@ -692,8 +804,11 @@
       toast(built.length+' lançamentos importados');
     }
   }
+  function impSelHtml(){var sel=S.imp.rows.filter(function(r){return r.include;});
+    var ins=sel.filter(function(r){return r.kind==='in';}),outs=sel.filter(function(r){return r.kind!=='in';});
+    return ins.length?(sel.length+' sel. · <b class="num" style="color:'+v('--pos')+'">+'+money(sumAmt(ins),{cents:false})+'</b> / <b class="num" style="color:'+v('--neg')+'">−'+money(sumAmt(outs),{cents:false})+'</b>'):(sel.length+' selecionados · <b class="ink num">'+money(sumAmt(sel))+'</b>');}
   function updImpSummary(){var sel=S.imp.rows.filter(function(r){return r.include;});
-    var a=document.getElementById('impsel');if(a)a.innerHTML=sel.length+' selecionados · <b class="ink num">'+money(sumAmt(sel))+'</b>';
+    var a=document.getElementById('impsel');if(a)a.innerHTML=impSelHtml();
     var b=document.getElementById('impdo');if(b)b.innerHTML=I.check+'Importar '+sel.length+(sel.length===1?' lançamento':' lançamentos');
     var c=document.querySelector('[data-act="impall"]');if(c)c.checked=sel.length===S.imp.rows.length;}
 
@@ -936,7 +1051,8 @@
     if(!window.ORC_SINGLE)h+=peopleFilter();
     h+='<div class="chips">'+
       '<button class="chip" data-act="copyprev">'+I.copy+'Copiar de '+esc(prevName)+'</button>'+
-      '<button class="chip" data-act="import">'+I.file+'Importar fatura (PDF)</button>'+
+      '<button class="chip" data-act="import" data-v="conta">'+I.wallet+'Importar conta</button>'+
+      '<button class="chip" data-act="import" data-v="cartao">'+I.card+'Importar cartão</button>'+
       '<button class="chip" data-act="csvmonth">'+I.download+'Exportar CSV</button>'+
       (isAdmin()?'<button class="chip" data-act="clearmonth">'+I.trash+'Limpar mês</button>':'')+'</div>';
     if(!items.length){
@@ -1256,7 +1372,7 @@
     }
     b+='<div class="result" id="resultline">'+resultText()+'</div>';
     b+='<button class="btn btn-primary block" data-act="save">'+I.check+(editing?'Salvar alterações':'Salvar lançamento')+'</button>';
-    if(!editing)b+='<button class="btn btn-ghost block" data-act="import">'+I.file+'Importar fatura do cartão (PDF)</button>';
+    if(!editing)b+='<button class="btn btn-ghost block" data-act="import" data-v="cartao">'+I.file+'Importar extrato (conta ou cartão)</button>';
     return sheetWrap(editing?'Editar lançamento':(f.kind==='in'?'Nova entrada':'Nova despesa'),b);
   }
   function sheetTxn(){
@@ -1319,25 +1435,36 @@
   }
   function sheetImport(){
     var rows=S.imp.rows;var sel=rows.filter(function(r){return r.include;});var b;
+    var tipo=S.imp.tipo||'cartao';var isConta=tipo==='conta';
+    var owners=isAdmin()?PKEYS.concat(['C']):[myPerson()];
     if(!rows.length){
-      b='<div class="sub">Selecione o PDF da fatura (Visa ou Amex do Bradesco). Eu leio cada compra, detecto parcelas e de quem é — você confere antes de gravar.</div>'+
-        '<label class="btn btn-soft block" style="cursor:pointer">'+I.upload+(S.imp.busy?'Lendo o PDF…':'Escolher PDF')+'<input type="file" accept="application/pdf" data-act="impfile" hidden></label>';
+      b='<div class="seg" style="margin-bottom:var(--s-4)" role="tablist">'+
+          '<button data-act="imptipo" data-v="conta" aria-pressed="'+isConta+'">Conta</button>'+
+          '<button data-act="imptipo" data-v="cartao" aria-pressed="'+(!isConta)+'">Cartão</button>'+
+        '</div>'+
+        '<div class="sub">'+(isConta
+          ?'Suba o extrato da sua <b>conta</b> (CSV ou OFX do internet banking, ou PDF). Eu separo entradas e saídas, você confere e grava — nada de senha de banco.'
+          :'Suba a <b>fatura do cartão</b> (CSV, OFX ou PDF). Eu leio cada compra, detecto parcelas e de quem é — você confere antes de gravar.')+'</div>'+
+        '<label class="btn btn-soft block" style="cursor:pointer">'+I.upload+(S.imp.busy?'Lendo o arquivo…':'Escolher arquivo (CSV · OFX · PDF)')+'<input type="file" accept=".csv,.ofx,.txt,text/csv,application/pdf" data-act="impfile" hidden></label>'+
+        '<div class="btnrow" style="margin-top:var(--s-2)"><button class="btn sm btn-ghost" data-act="impexample">'+I.receipt+'Ver com um exemplo</button></div>'+
+        '<div class="sub" style="margin-top:var(--s-3);font-size:.78rem">Dica: CSV e OFX saem prontos do internet banking e são bem mais confiáveis que PDF. Nenhum dado sai do seu aparelho.</div>';
     }else{
       b='<div class="f2"><div><label class="f" for="imm">Lançar no mês</label><input id="imm" class="in" data-field="impmonth" value="'+esc(S.imp.month)+'" placeholder="2026-11"></div>'+
-        '<div><label class="f" for="imc">Cartão / forma</label><input id="imc" class="in" data-field="impcard" value="'+esc(S.imp.card)+'" placeholder="Visa"></div></div>'+
-        '<label class="checkrow"><input type="checkbox" class="check" data-act="impgroup"'+(S.imp.group?' checked':'')+'>Juntar num lançamento por cartão (recomendado — deixa a lista limpa)</label>'+
+        '<div><label class="f" for="imc">'+(isConta?'Conta / banco':'Cartão / forma')+'</label><input id="imc" class="in" data-field="impcard" value="'+esc(S.imp.card)+'" placeholder="'+(isConta?'Nubank':'Visa')+'"></div></div>'+
+        (isConta?'':'<label class="checkrow"><input type="checkbox" class="check" data-act="impgroup"'+(S.imp.group?' checked':'')+'>Juntar num lançamento por cartão (recomendado — deixa a lista limpa)</label>')+
         '<div class="row-b" style="flex-wrap:wrap"><label class="checkrow"><input type="checkbox" class="check" data-act="impall"'+(sel.length===rows.length?' checked':'')+'>Selecionar todos</label>'+
-        '<span class="sub nw" id="impsel">'+sel.length+' selecionados · <b class="ink num">'+money(sumAmt(sel))+'</b></span></div>'+
-        '<div class="tablewrap"><table class="imptable"><thead><tr><th></th><th>Dia</th><th>Descrição</th><th>Quem</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+
-        rows.map(function(r,i){return '<tr><td><input type="checkbox" class="check" data-act="imptoggle" data-i="'+i+'"'+(r.include?' checked':'')+' aria-label="Incluir"></td>'+
+        '<span class="sub nw" id="impsel">'+impSelHtml()+'</span></div>'+
+        '<div class="tablewrap"><table class="imptable"><thead><tr><th></th><th>Dia</th><th>Descrição</th>'+(isConta?'<th>Tipo</th>':'')+'<th>Quem</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+
+        rows.map(function(r,i){var isIn=r.kind==='in';return '<tr><td><input type="checkbox" class="check" data-act="imptoggle" data-i="'+i+'"'+(r.include?' checked':'')+' aria-label="Incluir"></td>'+
           '<td class="num">'+(r.day?C.pad(r.day):'—')+'</td>'+
-          '<td style="min-width:180px"><input type="text" class="in" data-act="impdesc" data-i="'+i+'" value="'+esc(r.desc)+'" aria-label="Descrição">'+(r.parcel?'<span class="sub"> '+r.parcel.n+'/'+r.parcel.total+'</span>':'')+'</td>'+
-          '<td>'+(isAdmin()?'<select class="in" data-act="impowner" data-i="'+i+'" aria-label="De quem">'+['M','I','C'].map(function(k){return '<option value="'+k+'"'+(r.owner===k?' selected':'')+'>'+esc(pname(k))+'</option>';}).join('')+'</select>':esc(pname(myPerson())))+'</td>'+
-          '<td class="num" style="text-align:right;white-space:nowrap">'+money(r.amount)+'</td></tr>';}).join('')+
+          '<td style="min-width:160px"><input type="text" class="in" data-act="impdesc" data-i="'+i+'" value="'+esc(r.desc)+'" aria-label="Descrição">'+(r.parcel?'<span class="sub"> '+r.parcel.n+'/'+r.parcel.total+'</span>':'')+'</td>'+
+          (isConta?'<td><button class="chip" data-act="impkind" data-i="'+i+'" style="height:28px;padding:0 10px;color:'+(isIn?v('--pos'):v('--neg'))+'" title="Tocar pra alternar entrada/saída">'+(isIn?'entrada':'saída')+'</button></td>':'')+
+          '<td>'+(isAdmin()?'<select class="in" data-act="impowner" data-i="'+i+'" aria-label="De quem">'+owners.map(function(k){return '<option value="'+k+'"'+(r.owner===k?' selected':'')+'>'+esc(pname(k))+'</option>';}).join('')+'</select>':esc(pname(myPerson())))+'</td>'+
+          '<td class="num" style="text-align:right;white-space:nowrap;color:'+(isConta&&isIn?v('--pos'):'')+'">'+(isConta&&isIn?'+':'')+money(r.amount)+'</td></tr>';}).join('')+
         '</tbody></table></div>'+
         '<div class="btnrow"><button class="btn btn-primary" id="impdo" data-act="impdo">'+I.check+'Importar '+sel.length+(sel.length===1?' lançamento':' lançamentos')+'</button><button class="btn btn-ghost" data-act="close-sheet">Cancelar</button></div>';
     }
-    return sheetWrap('Importar fatura (PDF Bradesco)',b,true);
+    return sheetWrap('Importar extrato · '+(isConta?'conta':'cartão'),b,true);
   }
   function sheetMais(){
     var items=[['envelopes','Limites','env'],['metas','Metas','target'],['relatorios','Relatórios','chart'],['ajustes','Ajustes','settings']]
@@ -1562,7 +1689,10 @@
       case 'clearmonth':if(window.confirm('Apagar TODOS os lançamentos de '+C.monthLabel(S.y,S.m)+'?')){commit(C.clearMonth(S.store,keyNow()));toast('Mês limpo');}break;
       case 'applyrec':{var ar=C.applyRecurring(S.store,keyNow(),canWriteOwner);if(ar.added>0){commit(ar.store);toast(ar.added+(ar.added>1?' contas fixas lançadas':' conta fixa lançada'));}else toast('Nada pendente');break;}
       case 'delrec':{var rr=(S.store.recurring||[]).filter(function(x){return x.id===val;})[0];if(rr&&window.confirm('Remover a conta fixa "'+rr.name+'"? Os lançamentos já feitos continuam.')){commit(C.removeRecurring(S.store,val));toast('Conta fixa removida');}break;}
-      case 'import':openImport();break;
+      case 'import':openImport(val||'cartao');break;
+      case 'imptipo':S.imp.tipo=val;S.imp.rows=[];S.imp.group=(val!=='conta');S.imp.card='';renderSheet();break;
+      case 'impexample':impExample(S.imp.tipo);break;
+      case 'impkind':{var ik=S.imp.rows[+el.getAttribute('data-i')];ik.kind=ik.kind==='in'?'out':'in';renderSheet();break;}
       case 'impdo':doImport();break;
       case 'teto-new':S.goalForm={cat:val||'',limit:'',editing:false,catNew:false};openSheet('teto');break;
       case 'teto-edit':S.goalForm={cat:val,limit:String((S.store.goals||{})[val]||'').replace('.',','),editing:true,catNew:false};openSheet('teto');break;
@@ -1607,7 +1737,7 @@
   }
   function onChange(ev){
     var el=ev.target;var a=el.getAttribute&&el.getAttribute('data-act');if(!a)return;
-    if(a==='impfile')handlePdf(el.files&&el.files[0]);
+    if(a==='impfile')handleFile(el.files&&el.files[0]);
     else if(a==='imptoggle'){S.imp.rows[+el.getAttribute('data-i')].include=el.checked;updImpSummary();}
     else if(a==='impall'){var ck=el.checked;S.imp.rows.forEach(function(r){r.include=ck;});renderSheet();}
     else if(a==='impowner')S.imp.rows[+el.getAttribute('data-i')].owner=el.value;
