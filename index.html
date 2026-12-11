@@ -63,6 +63,7 @@
 <script>document.documentElement.classList.add('m-enter');setTimeout(function(){document.documentElement.classList.add('m-enter-done')},700)</script>
 <script src="assets/backgrounds/backgrounds.js"></script>
 <script>document.documentElement.classList.add('mo-js');setTimeout(function(){document.documentElement.classList.add('mo-safe')},2500)</script>
+<script>(function(){try{if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('js-reveal');}}catch(e){}})();</script>
 <link rel="modulepreload" href="assets/moments/moments.js">
 <link rel="modulepreload" href="assets/moments/lib.js">
 <link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
@@ -88,7 +89,7 @@
 .device__dots{ display:flex; gap:6px; flex:none } .device__dots i{ width:9px; height:9px; border-radius:50%; background:color-mix(in oklab, var(--muted) 55%, transparent); }
 .device__url{ margin:0 auto; font:500 11.5px/1 var(--font-mono); letter-spacing:.02em; color:var(--muted);
   background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:5px 16px; }
-.device__shot{ display:block; width:100%; height:auto; transition:opacity .24s var(--ease,ease); }
+.device__shot{ display:block; width:100%; height:auto; transition:opacity .28s var(--ease,ease), transform .28s var(--ease,ease); }
 
 /* phone frame */
 .phone{ width:min(290px,76%); margin-inline:auto; padding:9px; border-radius:36px;
@@ -108,7 +109,7 @@
 .hero__lead{ color:color-mix(in oklab, var(--ink) 82%, var(--bg)); }
 .hero__note{ margin:var(--s-3) 0 0; font:500 13px/1 var(--font-mono); letter-spacing:.02em; color:var(--muted); }
 .hero--split .hero__text > h1{ text-box:trim-start cap alphabetic; }
-.hero--split .hero__media{ border:1px solid var(--line); }
+.hero--split .hero__media{ border:1px solid var(--line); overflow:clip; }
 main > section.hero.hero--split{ padding-block:106px 58px; }
 .hero--split > .wrap{ row-gap:0; }
 .ly-count{ font:600 20px/1 var(--font-display); letter-spacing:-.02em; color:var(--ink); font-variant-numeric:tabular-nums; }
@@ -168,6 +169,50 @@ main > section.hero.hero--split{ padding-block:106px 58px; }
 #faq .faq > :is(.faq__item, details){ padding-block:var(--s-4); }
 .faq-lead{ color:color-mix(in oklab, var(--ink) 78%, var(--bg)); }
 .body-dim{ color:color-mix(in oklab, var(--ink) 72%, var(--bg)); font-size:16px; }
+
+/* hero stat strip (desktop) — fills the space, counts up */
+.hero__stats{ display:none; }
+@media (min-width:640px){
+  .hero__stats{ display:flex; gap:var(--s-7); margin:var(--s-7) 0 0; padding:0; }
+  .hstat dd{ margin:0; font:600 30px/1 var(--font-display); letter-spacing:-.025em; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .hstat dt{ margin:8px 0 0; font:500 11.5px/1.2 var(--font-mono); letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+}
+
+/* hero image: subtle live parallax (desktop pointer only) */
+@media (prefers-reduced-motion: no-preference) and (hover:hover){
+  .hero--split .hero__media img{ transition:transform .4s var(--ease,ease); will-change:transform; }
+}
+
+/* reveal on scroll — blocks rise + fade in, staggered */
+@media (prefers-reduced-motion: no-preference){
+  .js-reveal [data-reveal] :is(.section-head, .t-lead, .swap__lead, .swap__list, .swap__read, .device, .phone, .facts > li, .body-dim, .seg-chip, .card, .faq-lead, .faq__item, .anchor-note, .close__word, .closing__cta .btn, .footer__col){
+    opacity:0; transform:translateY(22px);
+    transition:opacity .64s var(--ease,cubic-bezier(.22,.61,.36,1)), transform .64s var(--ease,cubic-bezier(.22,.61,.36,1));
+    transition-delay:var(--rd,0ms); }
+  .js-reveal [data-reveal].is-in :is(.section-head, .t-lead, .swap__lead, .swap__list, .swap__read, .device, .phone, .facts > li, .body-dim, .seg-chip, .card, .faq-lead, .faq__item, .anchor-note, .close__word, .closing__cta .btn, .footer__col){
+    opacity:1; transform:none; }
+}
+
+/* hover: lift the cards and primary button */
+@media (prefers-reduced-motion: no-preference) and (hover:hover){
+  .card.plan{ transition:transform .26s var(--ease,ease), box-shadow .26s var(--ease,ease), border-color .26s var(--ease,ease); }
+  .card.plan:hover{ transform:translateY(-6px); box-shadow:var(--sh-lg); }
+  #faq .faq__item{ transition:transform .22s var(--ease,ease); }
+  #faq .faq__item:hover{ transform:translateY(-3px); }
+  .btn.btn--primary{ transition:transform .2s var(--ease,ease), filter .2s var(--ease,ease); }
+  .btn.btn--primary:hover{ transform:translateY(-2px); }
+  .swap__tab{ transition:border-color .2s, background .2s, transform .2s; }
+  .swap__tab:hover{ transform:translateY(-2px); }
+}
+
+/* modos: auto-advance progress line on the active tab */
+.swap__tab{ position:relative; overflow:hidden; }
+.swap__tab.is-on::after{ content:""; position:absolute; left:0; bottom:0; height:2px; width:100%;
+  background:var(--accent); transform-origin:left; transform:scaleX(0); }
+@media (prefers-reduced-motion: no-preference){
+  .swap__tab.is-on.swap-run::after{ animation:swapfill 3800ms linear forwards; }
+}
+@keyframes swapfill{ from{ transform:scaleX(0) } to{ transform:scaleX(1) } }
 
 @media (max-width: 639px){
   .hero__media .device{ animation:none }
@@ -230,19 +275,20 @@ main > section.hero.hero--split{ padding-block:106px 58px; }
           <a class="btn btn--secondary" href="login.html">Entrar</a>
         </div>
         <p class="hero__note">7 dias grátis · sem cartão</p>
+        <dl class="hero__stats" aria-label="Exemplo de dezembro no modo casal">
+          <div class="hstat"><dd class="cu" data-count="6609" data-prefix="R$ ">R$ 0</dd><dt>sobra do mês</dt></div>
+          <div class="hstat"><dd class="cu" data-count="59" data-suffix="%">0%</dd><dt>da renda usada</dt></div>
+          <div class="hstat"><dd class="cu" data-count="21">0</dd><dt>lançamentos</dt></div>
+        </dl>
       </div>
       <div class="hero__media span-6 start-7" data-visual role="img" aria-label="App Lume mostrando o mês de dezembro do casal: sobra de R$ 6.609,57, entradas, saídas e limites por categoria">
         <img src="shots/casal.png" alt="" style="--ly-pos: 0% 0%" fetchpriority="high">
-        <div class="ly-float">
-          <div class="ly-float__row"><span class="ly-live">Dezembro</span><span>casal</span></div>
-          <div class="ly-float__title">Sobra <b class="ly-count" data-count="6609.57">R$ 0,00</b></div>
-        </div>
       </div>
     </div></div>
   </section>
 
   <!-- 2. MODOS · troca de telas reais -->
-  <section class="section" id="modos" aria-labelledby="modos-h">
+  <section class="section" id="modos" aria-labelledby="modos-h" data-reveal>
     <div class="wrap">
       <div class="grid">
         <div class="span-5">
@@ -279,7 +325,7 @@ main > section.hero.hero--split{ padding-block:106px 58px; }
   </section>
 
   <!-- 3. IMPORTAR -->
-  <section class="section" id="importar" aria-labelledby="importar-h">
+  <section class="section" id="importar" aria-labelledby="importar-h" data-reveal>
     <div class="wrap">
       <div class="grid">
         <div class="span-5">
@@ -310,7 +356,7 @@ main > section.hero.hero--split{ padding-block:106px 58px; }
   </section>
 
   <!-- 5. SEGURANÇA -->
-  <section class="section" id="seguranca" aria-labelledby="seg-h">
+  <section class="section" id="seguranca" aria-labelledby="seg-h" data-reveal>
     <div class="wrap">
       <div class="grid">
         <div class="span-5">
@@ -329,7 +375,7 @@ main > section.hero.hero--split{ padding-block:106px 58px; }
   </section>
 
   <!-- 6. PLANOS -->
-  <section class="section pricing" id="planos" aria-labelledby="planos-h">
+  <section class="section pricing" id="planos" aria-labelledby="planos-h" data-reveal>
     <div class="wrap">
       <div class="group">
         <div class="section-head"><h2 id="planos-h">Planos do Lume. <span class="muted">Teste 7 dias, sem cartão.</span></h2></div>
@@ -382,7 +428,7 @@ main > section.hero.hero--split{ padding-block:106px 58px; }
   </section>
 
   <!-- 7. FAQ -->
-  <section class="section" id="faq" aria-labelledby="faq-h">
+  <section class="section" id="faq" aria-labelledby="faq-h" data-reveal>
     <div class="wrap">
       <div class="grid">
         <div class="span-5"><div class="section-head"><h2 id="faq-h">Dúvidas sobre o app</h2></div>
@@ -400,7 +446,7 @@ main > section.hero.hero--split{ padding-block:106px 58px; }
   </section>
 </main>
 
-<footer class="footer closing" id="contact" aria-labelledby="close-h">
+<footer class="footer closing" id="contact" aria-labelledby="close-h" data-reveal>
   <div class="wrap">
     <div class="closing__cta close--word">
       <div class="section-head--split">
@@ -441,33 +487,72 @@ main > section.hero.hero--split{ padding-block:106px 58px; }
     try{localStorage.setItem('lume-tema',nx);}catch(e){}
   });})();
 
-/* ---- count up the hero "sobra" ---- */
-(function(){var el=document.querySelector('.ly-count');if(!el)return;
-  var target=parseFloat(el.getAttribute('data-count'))||0;
-  function fmt(v){return 'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmt(target);return;}
-  var t0=null,dur=1500;
-  function step(ts){if(!t0)t0=ts;var p=Math.min((ts-t0)/dur,1);var e=1-Math.pow(1-p,3);
-    el.textContent=fmt(target*e);if(p<1)requestAnimationFrame(step);}
-  requestAnimationFrame(step);})();
+var REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+var FINE = matchMedia('(hover:hover)').matches;
 
-/* ---- modos: swap the real screens ---- */
+/* ---- count up any .cu number ---- */
+(function(){var els=[].slice.call(document.querySelectorAll('.cu'));if(!els.length)return;
+  function fmt(el,v){var pre=el.getAttribute('data-prefix')||'',suf=el.getAttribute('data-suffix')||'';
+    return pre+Math.round(v).toLocaleString('pt-BR')+suf;}
+  els.forEach(function(el){
+    var target=parseFloat(el.getAttribute('data-count'))||0;
+    if(REDUCED){el.textContent=fmt(el,target);return;}
+    var t0=null,dur=1400;
+    function step(ts){if(!t0)t0=ts;var p=Math.min((ts-t0)/dur,1);var e=1-Math.pow(1-p,3);
+      el.textContent=fmt(el,target*e);if(p<1)requestAnimationFrame(step);}
+    requestAnimationFrame(step);
+  });})();
+
+/* ---- reveal sections on scroll (staggered) ---- */
+(function(){if(!document.documentElement.classList.contains('js-reveal'))return;
+  var SEL='.section-head, .t-lead, .swap__lead, .swap__list, .swap__read, .device, .phone, .facts > li, .body-dim, .seg-chip, .card, .faq-lead, .faq__item, .anchor-note, .close__word, .closing__cta .btn, .footer__col';
+  var groups=[].slice.call(document.querySelectorAll('[data-reveal]'));
+  if(!groups.length)return;
+  function reveal(g){
+    var kids=g.querySelectorAll(SEL);
+    for(var i=0;i<kids.length;i++){kids[i].style.setProperty('--rd',Math.min(i*70,430)+'ms');}
+    g.classList.add('is-in');
+  }
+  if(!('IntersectionObserver' in window)){groups.forEach(reveal);return;}
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){if(e.isIntersecting){reveal(e.target);io.unobserve(e.target);}});
+  },{rootMargin:'0px 0px -12% 0px',threshold:0.08});
+  groups.forEach(function(g){io.observe(g);});
+  /* failsafe: never leave content hidden if an observer entry never fires */
+  setTimeout(function(){groups.forEach(function(g){if(!g.classList.contains('is-in'))reveal(g);});},8000);
+})();
+
+/* ---- hero: live pointer parallax on the screenshot ---- */
+(function(){var hero=document.querySelector('.hero--split');var img=hero&&hero.querySelector('.hero__media img');
+  if(!img||REDUCED||!FINE)return;
+  var base='scale(1.05)';img.style.transform=base;var raf=null,tx=0,ty=0;
+  hero.addEventListener('pointermove',function(e){
+    var r=hero.getBoundingClientRect();tx=((e.clientX-r.left)/r.width-0.5)*-12;ty=((e.clientY-r.top)/r.height-0.5)*-12;
+    if(!raf)raf=requestAnimationFrame(function(){img.style.transform='scale(1.05) translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px)';raf=null;});
+  });
+  hero.addEventListener('pointerleave',function(){img.style.transform=base;});
+})();
+
+/* ---- modos: swap the real screens (fade + slide + progress) ---- */
 (function(){var tabs=[].slice.call(document.querySelectorAll('.swap__tab'));
   var img=document.getElementById('swap-shot');
   var rl=document.getElementById('swap-rl'),rv=document.getElementById('swap-rv');
   if(!img||!tabs.length)return;
   tabs.forEach(function(t){var s=t.getAttribute('data-src');if(s){var i=new Image();i.src=s;}});
   var cur=0;tabs.forEach(function(t,k){if(t.classList.contains('is-on'))cur=k;});
-  var timer=null;
-  function go(i){cur=(i+tabs.length)%tabs.length;
-    tabs.forEach(function(t,k){var on=k===cur;t.classList.toggle('is-on',on);if(on)t.setAttribute('aria-selected','true');else t.removeAttribute('aria-selected');});
-    var t=tabs[cur];img.style.opacity='0';
-    setTimeout(function(){img.src=t.getAttribute('data-src');img.style.opacity='1';},170);
+  var timer=null,auto=!REDUCED;
+  function go(i){cur=(i+tabs.length)%tabs.length;var t=tabs[cur];
+    tabs.forEach(function(tb,k){var on=k===cur;tb.classList.toggle('is-on',on);tb.classList.remove('swap-run');
+      if(on)tb.setAttribute('aria-selected','true');else tb.removeAttribute('aria-selected');});
+    if(auto){void t.offsetWidth;t.classList.add('swap-run');}
+    img.style.opacity='0';img.style.transform='translateY(10px)';
+    setTimeout(function(){img.src=t.getAttribute('data-src');img.style.opacity='1';img.style.transform='none';},170);
     if(rl)rl.textContent=t.getAttribute('data-rl')||'';
     if(rv)rv.textContent=t.getAttribute('data-rv')||'';}
-  function start(){if(timer)clearInterval(timer);timer=setInterval(function(){go(cur+1);},3800);}
+  function start(){if(timer)clearInterval(timer);if(auto){timer=setInterval(function(){go(cur+1);},3800);
+    var t=tabs[cur];void t.offsetWidth;t.classList.add('swap-run');}}
   tabs.forEach(function(t,k){t.addEventListener('click',function(e){e.preventDefault();go(k);start();});});
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)start();})();
+  start();})();
 </script>
 </body>
 </html>
