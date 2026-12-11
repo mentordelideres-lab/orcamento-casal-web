@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Orçamento do Casal</title>
+<title>Lume</title>
 <meta name="theme-color" content="#1C1C1C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Orçamento">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='116' fill='%238FA68E'/%3E%3Cg fill='none' stroke='%231C1C1C' stroke-width='30'%3E%3Ccircle cx='196' cy='256' r='104'/%3E%3Ccircle cx='316' cy='256' r='104'/%3E%3C/g%3E%3Cpath d='M256 171.1a104 104 0 0 1 0 169.8a104 104 0 0 1 0-169.8z' fill='%231C1C1C'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-title" content="Lume">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='116' fill='%232FCB8C'/%3E%3Ccircle cx='256' cy='256' r='150' fill='none' stroke='%230E1A14' stroke-width='36'/%3E%3Ccircle cx='256' cy='256' r='58' fill='%230E1A14'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="tokens.css?v=8">
+<link rel="stylesheet" href="tokens.css?v=9">
 <link rel="stylesheet" href="app.css?v=9">
 <script>try{var t=localStorage.getItem('orc-tema');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
@@ -290,7 +290,7 @@
     C.PEOPLE.C={code:'C',name:'Família'};
   }
   var meName=single?'Marina':(family?'Paulo':(kids?'Lívia':'Ana'));
-  document.title=single?'Demonstração · Orçamento individual':(family?'Demonstração · Orçamento da Família':(kids?'Demonstração · Visão dos filhos':'Demonstração · Orçamento do Casal'));
+  document.title=single?'Lume · demonstração individual':(family?'Lume · demonstração família':(kids?'Lume · visão dos filhos':'Lume · demonstração casal'));
   if(single){C.PEOPLE.M.name='Marina';}
   else if(!family&&!kids){C.PEOPLE.M.name='Ana'; C.PEOPLE.I.name='Léo';}
   var demoSrc=single?'demo-individual.js':(family?'demo-familia.js':(kids?'demo-filhos.js':'demo.js'));
@@ -916,7 +916,7 @@
   function rail(){
     var si=syncInfo();
     return '<nav class="rail" aria-label="Navegação">'+
-      '<div class="brand"><div class="mark">'+I.logo+'</div><div class="brand-t"><b>Orçamento</b><span><i class="dot" style="background:'+si[1]+'"></i><em>'+esc(si[0])+'</em></span></div></div>'+
+      '<div class="brand"><div class="mark">'+I.logo+'</div><div class="brand-t"><b>Lume</b><span><i class="dot" style="background:'+si[1]+'"></i><em>'+esc(si[0])+'</em></span></div></div>'+
       '<div class="rail-nav">'+NAV.filter(function(n){return !(window.ORC_SINGLE&&n.id==='casal');}).map(function(n){
         return '<button class="rail-item" data-act="nav" data-v="'+n.id+'"'+(S.screen===n.id?' aria-current="page"':'')+'>'+I[n.icon]+n.label+'</button>';}).join('')+'</div>'+
       '<div class="rail-foot">'+
