@@ -41,7 +41,7 @@ export const KIND = { nac: 'Nacional', est: 'Estadual', mun: 'Municipal', meu: '
 export const kindText = h => h.kind === 'est' ? `Feriado em ${h.where}` : h.kind === 'mun' ? `Feriado em ${h.where}` : h.kind === 'meu' ? 'Incluído por você' : h.kind === 'fac' ? 'Ponto facultativo' : 'Feriado nacional';
 
 let all; // a lista de cidades só é baixada quando alguém vai escolher uma
-export const cities = () => all ||= fetch('data/cidades.json').then(r => { if (!r.ok) throw new Error('rede'); return r.json(); }).then(L => L.map(([id, name, uf, rules]) => ({ id: String(id), name, uf, rules, k: plain(name) }))).catch(e => { all = null; throw e; });
+export const cities = () => all ||= fetch(new URL('../data/cidades.json', import.meta.url)).then(r => { if (!r.ok) throw new Error('rede'); return r.json(); }).then(L => L.map(([id, name, uf, rules]) => ({ id: String(id), name, uf, rules, k: plain(name) }))).catch(e => { all = null; throw e; });
 export const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’-]/g, ' ');
 export function findCity(L, q) {
   const m = plain(q.trim()).match(/^(.*?)[\s,/]*(?:\b([a-z]{2}))?$/), full = plain(q.trim()), uf = m?.[2]?.toUpperCase();

@@ -16,19 +16,25 @@
 <link rel="stylesheet" href="venda.css">
 </head>
 <body>
-<header class="topo"><a class="marca" href="#inicio"><svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="1.6 2.6"/><circle cx="25.5" cy="8.5" r="6" fill="#FFC62E"/></svg>Realizário</a><nav aria-label="Página"><a href="#dentro">O que tem</a><a href="#preco">Preço</a><a href="#perguntas">Perguntas</a></nav><a class="btn linha" href="app/">Entrar</a></header>
+<header class="topo"><a class="marca" href="#inicio"><svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="1.6 2.6"/><circle cx="25.5" cy="8.5" r="6" fill="#FFC62E"/></svg>Realizário</a><nav aria-label="Página"><a href="#folgas">Folgas</a><a href="#colar">Listas</a><a href="#metas">Metas</a><a href="#dinheiro">Dinheiro</a><a href="#preco">Preço</a><a href="#perguntas">Perguntas</a></nav><a class="btn linha" href="app/">Entrar</a></header>
 <main>
-<section class="hero" id="inicio"><div><h1>Veja 2027 inteiro antes de ele começar</h1><p>Metas, rotina, dinheiro, agenda e feriados no mesmo calendário. Você planeja o ano e o app diz o que cabe hoje.</p><div class="acoes"><a class="btn sol" href="app/?criar" data-cria>Testar <span data-dias>7</span> dias grátis</a><a class="btn linha" href="app/?exemplo">Ver um exemplo pronto</a></div><small>Sem cartão. Funciona no celular e no computador.</small></div>
-  <div class="telas"><img class="larga" src="img/ano.webp" width="1600" height="1000" alt="Tela Ano: um círculo com os 365 dias de 2027, feriados marcados e a lista do que vem por aí"><img class="fone" src="img/hoje.webp" width="585" height="1200" alt="Tela Hoje no celular, com o arco do ano, as horas do dia e o plano com as tarefas"></div></section>
+<section class="hero" id="inicio"><div class="ht"><h1>Veja 2027 inteiro antes de ele começar</h1><p>Metas, rotina, dinheiro, agenda e feriados no mesmo calendário. Comece aqui mesmo, sem criar conta.</p><div data-vivo="cidade"></div><div class="acoes"><a class="btn sol" href="app/?criar" data-cria><span>Testar <span data-dias>7</span> dias grátis</span></a><a class="lk" href="app/?exemplo">Ver um exemplo pronto</a></div></div><div class="hr" data-vivo="roda"><img src="img/ano.webp" width="1600" height="1000" alt="Tela Ano: um círculo com os 365 dias de 2027"></div></section>
 
-<section class="faixa pit" id="dentro"><div><h2>Metas que mudam conforme a área da vida</h2><p>Saúde se acompanha por semana. Dívida, por quanto falta. Relações, por quem você não vê há tempo. São 30 metas prontas para começar, e você cria as suas.</p></div><img loading="lazy" src="img/metas.webp" width="1600" height="1031" alt="Tela Metas: progresso por área e três metas em foco, com o próximo passo de cada uma"></section>
-<section class="faixa ceu vira"><div><h2>A semana avisa quando não cabe</h2><p>Suas tarefas entram nos espaços livres entre os compromissos. Se um dia encheu, arraste para outro ou deixe o app distribuir.</p></div><img loading="lazy" src="img/semana.webp" width="1600" height="1031" alt="Tela Semana: colunas dos dias com tarefas e compromissos, e o tempo livre de cada dia"></section>
-<section class="faixa ver"><div><h2>Seu dinheiro no mesmo plano</h2><p>Contas com vencimento, parcelas, limite por categoria e quanto o mês deve sobrar. O extrato do banco entra em OFX, CSV ou PDF, sem você informar senha nenhuma.</p></div><img loading="lazy" src="img/dinheiro.webp" width="1600" height="1031" alt="Tela Dinheiro: quanto saiu no mês, previsão de sobra e gastos por categoria"></section>
-<section class="faixa mar dupla"><div><h2>Falhar um dia não zera nada</h2><p>Cada hábito tem uma versão mínima para os dias ruins. A força dele cresce com a repetição e cai devagar.</p><p>No quadro de visão, você junta as fotos do ano que quer viver e escolhe uma palavra para guiar as decisões.</p></div><div class="fones"><img loading="lazy" class="fone" src="img/habitos.webp" width="585" height="1200" alt="Tela Hábitos: quadrados da semana para marcar cada hábito"><img loading="lazy" class="fone" src="img/visao.webp" width="585" height="1200" alt="Tela Visão: palavra do ano, Constância, e como a pessoa quer se sentir"></div></section>
+<section class="onda mar" id="folgas"><div class="larg"><h2>Suas folgas de 2027 já estão no calendário</h2><p class="ab">O app cruza os feriados com os fins de semana e mostra onde cada dia pedido rende mais.</p><div data-vivo="folgas"><p>Feriados nacionais, do seu estado e de 3.838 cidades.</p></div></div></section>
 
-<section class="traga"><div class="larg"><h2>Comece com o que você já tem</h2><p>Cole ou escolha um arquivo. Você confere tudo antes de salvar.</p><dl><div><dt>Agenda</dt><dd>Google, iPhone e Outlook, pelo arquivo .ics</dd></div><div><dt>Listas</dt><dd>Bloco de notas, conversa do WhatsApp, Todoist, Trello e Notion</dd></div><div><dt>Gastos</dt><dd>Extrato e fatura em OFX, CSV ou PDF, e planilhas do Excel</dd></div><div><dt>Feriados</dt><dd>Nacionais, do seu estado e de 3.838 cidades, com os dias que rendem mais folga</dd></div></dl></div></section>
+<section class="onda ceu" id="colar"><div class="larg"><h2>Cole a bagunça. Ela se arruma sozinha.</h2><p class="ab">Bloco de notas, conversa do WhatsApp, extrato. Escolha um exemplo ou cole a sua lista.</p><div data-vivo="colar"><p>Cada linha vai para tarefas, gastos, contas, prazos, metas ou hábitos.</p></div></div></section>
 
-<section class="preco" id="preco"><div class="larg"><h2>Um preço, tudo incluído</h2><p>Teste por <span data-dias>7</span> dias sem cartão. Se não assinar, nada é cobrado e seus dados continuam guardados.</p>
+<section class="onda pit" id="metas"><div class="larg"><h2>Uma meta de saúde não se mede como uma dívida</h2><p class="ab">Cada área tem o seu jeito de acompanhar. Toque, arraste e marque: é assim que funciona no app.</p><div data-vivo="metas"><p>São 30 metas prontas em 8 áreas da vida, e você cria as suas.</p></div></div></section>
+
+<section class="onda lil" id="semana"><div class="larg"><h2>A semana avisa quando não cabe</h2><p class="ab"><span class="mouse">Arraste uma tarefa para outro dia, ou clique nela para mandar ao dia mais livre.</span><span class="dedo">Toque em uma tarefa para mandar ao dia mais livre.</span></p><div data-vivo="semana"><img loading="lazy" src="img/semana.webp" width="1600" height="1031" alt="Tela Semana: colunas dos dias com tarefas e o tempo livre de cada um"></div></div></section>
+
+<section class="onda ver" id="dinheiro"><div class="larg"><h2>Quanto custa por dia o que você quer?</h2><p class="ab">Mexa no valor e veja de onde ele pode sair.</p><div data-vivo="dinheiro"><img loading="lazy" src="img/dinheiro.webp" width="1600" height="1031" alt="Tela Dinheiro: quanto saiu no mês e previsão de sobra"></div></div></section>
+
+<section class="onda roxo" id="telas"><div class="larg"><h2>Por dentro do app</h2><div data-vivo="telas"><img loading="lazy" src="img/metas.webp" width="1600" height="1031" alt="Tela Metas: progresso por área e metas em foco"></div></div></section>
+
+<section class="onda ros" id="seu"><div class="larg"><h2>O seu 2027 já começou</h2><div data-vivo="poster"><a class="btn escuro" href="app/?criar" data-cria>Criar minha conta</a></div></div></section>
+
+<section class="onda preco" id="preco"><div class="larg"><h2>Um preço, tudo incluído</h2><p>Teste por <span data-dias>7</span> dias sem cartão. Se não assinar, nada é cobrado e seus dados continuam guardados.</p>
   <div class="planos"><article class="bom"><h3>Anual</h3><p class="v"><b data-p="anual">R$ 119</b> por ano</p><p data-eq>Equivale a R$ 9,92 por mês</p><a class="btn escuro" href="app/?criar" data-cria>Testar grátis</a></article><article><h3>Mensal</h3><p class="v"><b data-p="mensal">R$ 19,90</b> por mês</p><p>Sem prazo mínimo</p><a class="btn escuro" href="app/?criar" data-cria>Testar grátis</a></article>
   <ul><li>Todas as telas e todas as metas prontas</li><li><span>Sua conta em até <span data-ap>3</span> aparelhos</span></li><li>Seus dados para baixar quando quiser</li><li>Ajuda de gente, dentro do app</li><li>7 dias para desistir da compra e receber tudo de volta</li></ul></div></div></section>
 
@@ -38,10 +44,12 @@
 <details><summary>Alguém vê o que eu escrevo?</summary><p>A equipe vê o seu cadastro, o uso e os pagamentos. O que você escreve no plano não aparece no nosso painel.</p></details>
 <details><summary>Posso dividir a conta com outra pessoa?</summary><p>A conta é individual, porque o plano é da sua vida. Ela funciona em até 3 aparelhos seus.</p></details>
 <details><summary>Como cancelo?</summary><p>Em Minha conta, dentro do app. Você continua usando até o fim do período que já pagou.</p></details></div></div></section>
-<section class="fim"><div class="larg"><h2>Seu ano cabe aqui</h2><a class="btn sol" href="app/?criar" data-cria>Começar agora</a></div></section>
+<section class="fim"><div class="larg"><h2>Janeiro passa rápido</h2><a class="btn sol" href="app/?criar" data-cria>Começar agora</a></div></section>
 </main>
+<div data-vivo="doca"></div>
 <footer><div class="larg"><b>Realizário</b><p data-vendedor></p><nav aria-label="Rodapé"><a href="termos.html">Termos de uso</a><a href="termos.html#privacidade">Privacidade</a><a href="app/">Entrar</a><a data-mail hidden></a></nav></div></footer>
 <script src="config.js"></script>
 <script type="module" src="venda.js"></script>
+<script type="module" src="vivo.js"></script>
 </body>
 </html>

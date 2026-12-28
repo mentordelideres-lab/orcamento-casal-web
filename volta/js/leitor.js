@@ -203,6 +203,26 @@ export function open(src, sheet = 0, over) { // junta leitura + palpite do desti
   return { R, kind, T, bank: src.bank, sheets: src.sheets.map(x => x.name) };
 }
 
+// ---------- separar anotação misturada, linha por linha ----------
+// Só regras, no aparelho: valor é gasto, "todo mês" é conta, "3x por semana" é hábito, "até 15/03" é prazo, data ou hora é tarefa.
+const MES_NOME = 'janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro', FIXO = /[\s,(–-]*(?:todo (?:m[eê]s|dia \d{1,2})|por m[eê]s|ao m[eê]s|mensal(?:mente)?|\/ ?m[eê]s|vence(?:ndo)? (?:todo )?dia \d{1,2})\)?/i;
+export function separa(text) {
+  const out = [];
+  for (const r of lines(text)) {
+    const t = r.t, p = plain(t), l = t.match(/^\s*(?:lista(?: d[eoa]s? [^:,]{2,24})?|comprar|compras|levar|mala)\s*:\s*(.+,.+)$/i);
+    if (l) { const g = cap(t.slice(0, t.indexOf(':')).replace(/^lista d[eoa]s? /i, '').trim()); l[1].split(/,\s*|\s+e\s+(?=[^,]+$)/).map(x => x.trim()).filter(Boolean).forEach(x => out.push({ to: 'lista', g: g === 'Lista' ? 'Minha lista' : g, t: cap(x), done: r.done, txt: true })); continue; }
+    const fixo = FIXO.test(t), sem = t.replace(FIXO, '').trim(), c = cashLine(fixo ? sem : dateLine(t, 'past').t), q = parseQuick(t), m = p.match(new RegExp(`\\b(?:ate|em|para|vence em)\\s+(?:o fim de\\s+)?(${MES_NOME})\\b`));
+    const add = (to, o = {}) => out.push({ ...r, to, ...o });
+    if (fixo && c) add('conta', { t: sem });
+    else if (/\b\d\s?(x|vezes)\s?(por|na|\/|a)\s?semana|\btod[oa]s? (o )?dias?\b|\btoda (manha|noite|semana)\b|\bdiariamente\b/.test(p)) add('habito');
+    else if (/^(?:minha )?metas?\b\s*[:–-]?|^(ler|estudar|assistir) \d+|^(juntar|guardar|economizar|investir)\b.*\d|^(aprender|emagrecer|perder \d|viajar|conhecer|correr (uma|\d+ ?km)|mudar de|trocar de|parar de|abrir (meu|minha|uma?)\b|comecar a|voltar a|quitar|sair das? divida)/.test(p)) add('meta', { t: cap(t.replace(/^(?:minha )?metas?\s*[:–-]?\s*/i, '')) || t });
+    else if (/\b(ate|vence|vencimento|validade|prazo|renovar|renovacao)\b/.test(p) && (q.date || m)) { const y = +today().slice(0, 4), i = m ? MES_NOME.split('|').indexOf(m[1]) : -1, last = k => ymd(k, i, new Date(k, i + 1, 0).getDate()), d = q.date || (last(y) < today() ? last(y + 1) : last(y)); const nome = cap(dateLine(t, 'next').t.replace(/[\s,–-]*\b(at[ée]|vence(?: em)?|validade|prazo)(?:\s+(?:o fim de\s+)?[\p{L}]+)?\s*$/iu, '').trim()) || t, val = cashLine(nome), tem = val && (val.sure || /\b(pagar|boleto|parcela|fatura|conta)\b/.test(p)); add('prazo', { t: tem ? val.t : nome, date: d, txt: false, ...(tem ? { v: val.v, ai: true } : {}) }); }
+    else if (c && (c.sure || dateLine(t, 'past').d || catOf(t) !== 'Outros') && !q.time) add('gasto');
+    else if (r.g) add('lista'); else add('tarefa');
+  }
+  return out;
+}
+
 // ---------- categorias de gasto ----------
 export const CATS = ['Mercado', 'Comer fora', 'Transporte', 'Casa e contas', 'Saúde', 'Compras', 'Assinaturas', 'Lazer e viagens', 'Educação', 'Pets', 'Pix e transferências', 'Outros'];
 const RULES = [
