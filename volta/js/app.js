@@ -25,6 +25,9 @@ import { Inicio, start } from './inicio.js';
 const NAV = [['hoje', 'Hoje', 'sol', Hoje], ['semana', 'Semana', 'semana', Semana], ['ano', 'Ano', 'ano', Ano], ['metas', 'Metas', 'meta', Metas], ['habitos', 'Hábitos', 'habito', Habitos], ['dinheiro', 'Dinheiro', 'dinheiro', Dinheiro], ['listas', 'Listas e prazos', 'lista', Listas], ['visao', 'Visão', 'visao', Visao], ['diario', 'Diário', 'diario', Diario]];
 const SHEETS = { zap: ZapSheet, avisos: AvisosSheet, dias: DiasSheet, limites: LimitesSheet, reserva: ReservaSheet, review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet };
 
+// Login, conta e ajuda só são baixados no site próprio.
+const Extra = {};
+if (window.REALIZARIO) Promise.all([import('./porta.js'), import('./ajuda.js')]).then(([p, a]) => { Object.assign(Extra, p, a); SHEETS.conta = a.ContaSheet; SHEETS.ajuda = a.AjudaSheet; ping(); });
 ui.date = today();
 const route = () => { const h = location.hash.slice(1), p = NAV.some(n => n[0] === h) ? h : 'hoje'; if (ui.page !== p) { ui.page = p; window.scrollTo(0, 0); } ping(); };
 ui.page = NAV.some(n => n[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'hoje';
@@ -53,17 +56,19 @@ function App() {
   const [, tick] = useState(0); useEffect(() => { const u = subscribe(() => tick(n => n + 1)); tick(n => n + 1); return u; }, []);
   const S = get(), sh = ui.sheet, Sh = sh && SHEETS[sh.name], T = ui.toast;
   const over = html`${Sh ? html`<${Sh} key=${sh.name + (sh.props?.id || '')} ...${sh.props}/>` : null}<div class="toasts" role="status" aria-live="polite">${T ? html`<div class="toast"><span>${T.text}</span>${T.undo ? html`<button onClick=${() => { T.undo(); closeToast(); }}>Desfazer</button>` : null}</div>` : null}</div><${Dropping}/>`;
+  if (env.mode === 'porta' && Extra.Porta) return html`<${Extra.Porta}/>${over}`;
   if (!env.ready) return html`<main class="load"><${Mark}/><p>${env.dead ? 'Não consegui abrir seus dados. Recarregue a página.' : env.stale ? 'Está demorando mais que o normal. Continuo tentando…' : 'Abrindo seu ano…'}</p>${env.stale || env.dead ? html`<button class="btn sun" onClick=${() => enterDemo(demoData(S.cfg.year))}>Ver um exemplo enquanto isso</button>` : null}</main>`;
-  if (S.fresh) return html`<${Status}/><${Inicio}/>${over}`;
+  const fx = Extra.Faixas ? html`<${Extra.Faixas}/>` : null;
+  if (S.fresh) return html`<${Status}/>${fx}<${Inicio}/>${over}`;
   const P = NAV.find(n => n[0] === ui.page)[3], link = ([h, t, i]) => html`<a href=${'#' + h} aria-current=${ui.page === h ? 'page' : null}><${Icon} n=${i} s=${22}/><span>${t}</span></a>`;
   return html`<a class="skip" href="#conteudo" onClick=${e => { e.preventDefault(); document.getElementById('conteudo').focus(); }}>Pular para o conteúdo</a>
-    <${Rail}><a class="brand" href="#hoje"><${Mark}/><span>${appName(S)} ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('trazer')}><${Icon} n="baixar" s=${22}/><span>Trazer de fora</span></button><button onClick=${() => openSheet('zap')}><${Icon} n="celular" s=${22}/><span>WhatsApp</span></button><button onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${22}/><span>Agendas</span></button><button onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${22}/><span>Feriados</span></button><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button></div><//>
-    <main id="conteudo" tabindex="-1"><${Status}/><div class="pg" key=${ui.page}><${P}/></div></main>
+    <${Rail}><a class="brand" href="#hoje"><${Mark}/><span>${appName(S)} ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('trazer')}><${Icon} n="baixar" s=${22}/><span>Trazer de fora</span></button><button onClick=${() => openSheet('zap')}><${Icon} n="celular" s=${22}/><span>WhatsApp</span></button><button onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${22}/><span>Agendas</span></button><button onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${22}/><span>Feriados</span></button><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button>${env.conta ? html`<button onClick=${() => openSheet('ajuda')}><${Icon} n="carta" s=${22}/><span>Ajuda</span></button><button onClick=${() => openSheet('conta')}><${Icon} n="pessoa" s=${22}/><span>Minha conta</span></button>` : null}</div><//>
+    <main id="conteudo" tabindex="-1"><${Status}/>${fx}<div class="pg" key=${ui.page}><${P}/></div></main>
     <nav class="tabs" aria-label="Principal">${NAV.slice(0, 2).map(link)}<button class="plus" aria-label="Anotar ou buscar" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${26}/></button>${link(NAV[3])}<button class=${cx(!['hoje', 'semana', 'metas'].includes(ui.page) && 'cur')} onClick=${() => openSheet('more')}><${Icon} n="menu" s=${22}/><span>Mais</span></button></nav>${over}`;
 }
 // Uma versão nova recarrega a página: devolve a pessoa ao mesmo lugar, com o que ela escrevia.
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ date: ui.date, sheet: ui.sheet, draft: ui.draft, start }));
 const go = d => { if (d?.date) ui.date = d.date; if (d?.start) Object.assign(start, d.start); if (d?.sheet && SHEETS[d.sheet.name]) { ui.sheet = d.sheet; ui.draft = d.draft || null; } const root = document.getElementById('app'); root.textContent = ''; render(html`<${App}/>`, root); boot(); };
+if (/[?&]exemplo\b/.test(location.search)) window.REALIZARIO ? enterDemo(demoData(get().cfg.year)) : setTimeout(() => { enterDemo(demoData(get().cfg.year)); ping(); }, 0);
 hot?.ready ? hot.ready(go) : go(hot?.data);
-if (/[?&]exemplo\b/.test(location.search)) setTimeout(() => { enterDemo(demoData(get().cfg.year)); ping(); }, 0);

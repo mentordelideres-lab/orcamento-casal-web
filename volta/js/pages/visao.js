@@ -22,12 +22,12 @@ const shrink = (file, max) => new Promise((ok, no) => { const u = URL.createObje
 const src = p => p.asset ? '/_blob/' + p.asset : p.data;
 
 function Photos() {
-  const S = get(), inp = useRef(), [busy, set] = useState(0), can = env.mode !== 'cloud' || !!env.assets;
+  const S = get(), inp = useRef(), [busy, set] = useState(0), can = env.mode !== 'cloud' || env.inteiro || !!env.assets;
   const add = async files => {
     for (const f of [...files].filter(f => f.type.startsWith('image/')).slice(0, 12)) {
       set(n => n + 1);
       try {
-        const cloud = env.mode === 'cloud', c = await shrink(f, cloud ? 1600 : 720), r = c.height / c.width; let p;
+        const cloud = env.mode === 'cloud' && !env.inteiro, c = await shrink(f, cloud ? 1600 : 720), r = c.height / c.width; let p;
         if (cloud) { const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .84)); p = { asset: (await env.assets.upload(b, { type: 'image/jpeg' })).id }; } else p = { data: c.toDataURL('image/jpeg', .72) };
         put('photos', uid(), { ...p, r, cap: '', at: Date.now() });
       } catch (e) { toast(e?.code === 'quota_or_state' ? 'O espaço de fotos acabou. Apague alguma para continuar.' : 'Não consegui abrir esta imagem. Tente JPG ou PNG.'); }

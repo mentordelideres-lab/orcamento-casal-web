@@ -18,7 +18,7 @@ export function Google({ compact }) {
   const S = get(), on = S.cfg.gcal?.on, off = S.cfg.gcal?.off || {}, demo = env.mode === 'demo';
   if (demo) return html`<p class="soft">No exemplo, os compromissos são inventados. No seu plano, este botão traz a sua Google Agenda.</p>`;
   if (!env.mcp && window.claude?.use && !env.asked) return html`<p class="soft" role="status">Preparando a conexão com o Google…</p>`;
-  if (!env.mcp) return html`<p class="soft">A conexão direta com o Google funciona com o app aberto no claude.ai, na sua conta. Aqui você pode usar o arquivo .ics.</p>`;
+  if (!env.mcp) return html`<p class="soft">${env.site ? 'Traga seus compromissos pelo arquivo .ics, que o Google, a Apple e o Outlook exportam.' : 'A conexão direta com o Google funciona com o app aberto no claude.ai, na sua conta. Aqui você pode usar o arquivo .ics.'}</p>`;
   if (g.st === 'loading') return html`<div class="linkup" role="status"><i></i><i></i><i></i><i></i><i></i><span>Lendo sua agenda…</span></div>`;
   if (!on || (g.st === 'error' && !g.at)) return html`${g.st === 'error' ? html`<p class="err" role="alert">${why(g.code)}</p>` : null}<button type="button" class=${cx('btn', compact && 'sun')} onClick=${connect}><${Icon} n="agendar" s=${18}/>${g.st === 'error' ? 'Tentar de novo' : 'Conectar Google Agenda'}</button>`;
   const cnt = {}; Object.values(g.evs).forEach(e => { cnt[e.cal] = (cnt[e.cal] || 0) + 1; });

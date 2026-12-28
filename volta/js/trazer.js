@@ -121,7 +121,7 @@ export function TrazerSheet({ to }) {
       <${Text} area wide rows=${7} label="Cole aqui" value=${f.text} onInput=${v => set({ text: v, err: '' })} placeholder=${'Livros para ler:\nTorto arado\nVidas secas\n\nou\n\n05/12 mercado 212,40\n06/12 farmácia 38,90'}/>
       ${env.sample && (f.text || '').trim().length > 20 ? html`<div class="row"><button type="button" class="btn sm ghost" onClick=${() => R0.sort(f.text)}><${Icon} n="ia" s=${16}/>Organizar com o Claude</button><small>Envia este texto para o Claude, na sua conta. Bom para conversa e anotação misturada.</small></div>` : null}
       ${f.err || R0.st.err || lost ? html`<p class="err" role="alert">${f.err || R0.st.err || 'A página recarregou e o arquivo se perdeu. Escolha de novo.'}</p>` : null}
-      <div>${HOW.map(([t, L]) => html`<details class="how" key=${t}><summary>${t}</summary><ol>${L.map(x => html`<li>${x}</li>`)}</ol></details>`)}</div>
+      <div>${HOW.filter(([t]) => env.sample || !env.site || !t.startsWith('Foto')).map(([t, L]) => html`<details class="how" key=${t}><summary>${t}</summary><ol>${L.map(x => html`<li>${x}</li>`)}</ol></details>`)}</div>
       <p class="soft">Texto, planilha e PDF são lidos aqui no seu aparelho. Só foto e PDF escaneado precisam do Claude, e o app avisa antes. Compromissos de agenda vêm por <button type="button" class="link in" onClick=${() => openSheet('agendas')}>Agendas</button>.</p><//>`;
   }
   // Leitura (só refaz quando muda o que importa).

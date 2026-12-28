@@ -1,0 +1,34 @@
+# Site do Realizário
+
+Página de venda, login, painel de quem administra e banco. O app em si fica em `volta/` e é o mesmo nas duas versões: ele só pede login quando existe `config.js`, que o site cria.
+
+- `index.html`, `venda.css`, `venda.js`, `termos.html`: página de venda e termos. Preço, dias de teste, perguntas e dados do vendedor vêm do painel. Os termos são rascunho e precisam de revisão jurídica.
+- `painel/`: painel de quem administra. Sem banco, ou com `?exemplo`, abre com dados inventados.
+- `servidor/banco.sql`: tabelas, regras e funções. Pode rodar de novo sem perder dados.
+- `montar.sh`: junta tudo em `site/pronto`, a pasta que vai para a hospedagem.
+
+## Colocar no ar
+
+1. Criar um projeto no Supabase só para o Realizário e rodar `servidor/banco.sql` no editor SQL.
+2. Em Authentication, preencher o endereço do site em Site URL e em Redirect URLs (`https://dominio/app/`), e ligar um serviço de envio de e-mails (SMTP). Manter a confirmação de e-mail ligada: é por ela que uma compra feita antes do cadastro encontra a conta certa.
+3. Montar com o endereço e a chave **publicável** do projeto (a secreta nunca vai para o site):
+
+```bash
+REALIZARIO_URL=https://xxxx.supabase.co REALIZARIO_CHAVE=sb_publishable_xxx bash site/montar.sh
+```
+
+4. Enviar `site/pronto` para a hospedagem. O arquivo `_headers` segue o formato do Cloudflare Pages e do Netlify.
+5. Criar a primeira conta no app e torná-la dona, no editor SQL:
+
+```sql
+insert into rz.donos select id from rz.contas where email = 'voce@exemplo.com';
+```
+
+6. No painel, em Preços e regras, preencher contato, dados de quem vende e links de pagamento.
+
+## Regras
+
+- O navegador só fala com as funções `public.*`. As tabelas ficam no esquema `rz`, sem acesso direto, e cada função confere quem está chamando.
+- O painel mostra cadastro, uso e pagamentos, nunca o conteúdo do plano. Quem tem a senha do banco consegue ver tudo.
+- Aviso automático de pagamento ainda não existe. A função `rz.registra_venda` está pronta para recebê-lo e não repete a mesma venda.
+- Dependem do Claude e não funcionam no site: ler foto ou print, organizar texto com o Claude e puxar o Google Agenda direto.

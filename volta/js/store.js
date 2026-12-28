@@ -67,7 +67,7 @@ const queue = new Map(); // "col/id" → { data, busy }
 const line = new Set(); let live = 0; // no máximo 6 gravações ao mesmo tempo: uma lista grande não atropela o banco
 async function flush(k) {
   const q = queue.get(k); if (!q || q.busy) return;
-  if (live >= 6) { line.add(k); return; }
+  if (live >= (env.lote || 6)) { line.add(k); return; }
   live++;
   q.busy = true; const [c, id] = k.split('/'), data = q.data; q.dirty = false;
   const ref = db.collection(base + c).doc(id), go = () => data === null ? ref.delete() : ref.set(data);
@@ -78,7 +78,7 @@ async function flush(k) {
   } catch (e) { env.failed.set(k, e?.code || 'erro'); if (e?.code === 'revoked') env.dead = true; }
   env.saving--; q.busy = false; live--;
   if (q.dirty) flush(k); else if (!env.failed.has(k)) queue.delete(k);
-  for (const n of line) { if (live >= 6) break; line.delete(n); flush(n); }
+  for (const n of line) { if (live >= (env.lote || 6)) break; line.delete(n); flush(n); }
   ping();
 }
 export const retry = () => { for (const k of [...env.failed.keys()]) { env.failed.delete(k); flush(k); } };
@@ -92,6 +92,7 @@ function persistLocal() {
 // ops: [[coleção, id, dados|null], ...]. Devolve a função que desfaz.
 export function write(ops, msg) {
   if (!env.ready) { toast('Ainda abrindo seus dados. Tente de novo em instantes.'); return () => {}; }
+  if (env.trava && env.mode === 'cloud') { env.trava(); return () => {}; }
   const back = ops.map(([c, id]) => [c, id, raw[c][id] ?? null]);
   raw = { ...raw }; for (const c of new Set(ops.map(o => o[0]))) raw[c] = { ...raw[c] };
   for (const [c, id, data] of ops) {
@@ -115,6 +116,7 @@ export function toast(text, o = {}) {
   tt = setTimeout(() => { ui.toast = null; ping(); }, o.undo ? 7000 : 3800);
 }
 export const closeToast = () => { ui.toast = null; ping(); };
+export const raio = (n, p) => setTimeout(() => openSheet(n, p));
 export const openSheet = (name, props = {}, draft = null) => { ui.back = document.activeElement; ui.sheet = { name, props }; ui.draft = draft; ping(); };
 export const closeSheet = () => { ui.sheet = null; ui.draft = null; ping(); const b = ui.back; setTimeout(() => b?.isConnected && b.focus?.({ preventScroll: true })); };
 
@@ -127,7 +129,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && st
 
 // ---------- exemplo ----------
 export function enterDemo(data) { keep = { raw, mode: env.mode, ready: env.ready }; env.wasFresh = S.fresh; raw = { ...blank(), ...data }; env.mode = 'demo'; env.ready = true; emit(); }
-export function leaveDemo() { if (!keep) return; raw = keep.raw; env.mode = keep.mode; env.ready = keep.ready; keep = null; emit(); }
+export function leaveDemo() { if (env.site && env.mode === 'demo' && !env.conta) return location.replace(location.pathname + '?criar'); if (!keep) return; raw = keep.raw; env.mode = keep.mode; env.ready = keep.ready; keep = null; emit(); }
 
 // ---------- backup ----------
 export const dump = () => ({ app: 'volta', v: 1, at: today(), data: raw });
@@ -145,6 +147,7 @@ function local() {
   env.mode = 'local'; env.ready = true; emit(); kick();
 }
 export async function boot() {
+  if (window.REALIZARIO) { if (env.mode === 'demo') { env.site = true; return; } return (await import('./conta.js')).abrir(); }
   const C = window.claude;
   if (!C?.use) return local();
   const opt = n => C.use(n).then(v => { env[n] = v; ping(); }).catch(() => {});
@@ -153,7 +156,10 @@ export async function boot() {
   let me = null;
   try { const [d, u] = await Promise.all([C.use('db'), C.use('user')]); db = d; me = d && u ? await u.id() : null; } catch (e) { /* segue local */ }
   if (!db || !me) { clearTimeout(slow); env.stale = false; return local(); }
-  base = `data/users/${me}/plan/`; env.cloud = true;
+  clearTimeout(slow); env.cloud = true; liga(db, `data/users/${me}/plan/`);
+}
+export function liga(d, b) {
+  db = d; base = b; const slow = setTimeout(() => { if (!env.opened) { env.stale = true; ping(); } }, 10000);
   const okd = new Set(), set = (c, v) => { if (env.mode === 'demo' && keep) keep.raw = { ...keep.raw, [c]: v }; else raw = { ...raw, [c]: v }; };
   const isReady = () => { if (env.mode === 'demo' && keep) { keep.ready = true; keep.mode = 'cloud'; } else { env.ready = true; env.mode = 'cloud'; } };
   for (const c of COLS) db.collection(base + c).onSnapshot(snap => {

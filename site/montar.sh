@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Junta página de venda, app e painel em site/pronto, a pasta que vai para a hospedagem.
+# Uso: REALIZARIO_URL=https://xxxx.supabase.co REALIZARIO_CHAVE=chave-publicavel bash site/montar.sh
+set -euo pipefail
+cd "$(dirname "$0")"; : "${REALIZARIO_URL:?falta o endereço do banco}" "${REALIZARIO_CHAVE:?falta a chave pública}"
+case "$REALIZARIO_CHAVE" in sb_secret_*|*service_role*) echo "Esta é a chave secreta. Use a chave publicável."; exit 1;; esac
+P=pronto; rm -rf "./$P"; mkdir -p $P/app $P/painel/base
+cp -r index.html termos.html venda.css venda.js img $P/; cp -r painel/. $P/painel/
+cp -r ../volta/{index.html,css,js,data} $P/app/; cp ../volta/js/{preact-htm,icons,rede}.js ../volta/css/app.css $P/painel/base/
+python3 - "$P" "$REALIZARIO_URL" "$REALIZARIO_CHAVE" <<'PY'
+import json, sys
+p, u, k = sys.argv[1:]
+open(p + '/config.js', 'w').write('window.REALIZARIO=' + json.dumps({'url': u.rstrip('/'), 'key': k}) + ';\n')
+f = p + '/app/index.html'; s = open(f).read(); m = '<script type="module" src="js/app.js">'; assert m in s; open(f, 'w').write(s.replace(m, '<script src="../config.js"></script>\n' + m))
+f = p + '/painel/index.html'; s = open(f).read(); m = '<script type="module"'; open(f, 'w').write(s.replace(m, '<script src="../config.js"></script>\n' + m))
+open(p + '/_headers', 'w').write(f"""/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' {u.rstrip('/')}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+/painel/*
+  X-Robots-Tag: noindex
+""")
+PY
+echo "Pronto em site/$P"
