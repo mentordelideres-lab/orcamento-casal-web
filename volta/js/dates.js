@@ -47,38 +47,58 @@ export function rel(s) {
   return n > -60 ? `há ${-n} dias` : `há ${Math.round(-n / 30.4)} meses`;
 }
 
-function easter(y) {
+export function easter(y) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
     f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
     i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
     n = h + l - 7 * m + 114;
   return ymd(y, Math.floor(n / 31) - 1, n % 31 + 1);
 }
-const memo = {};
+let memo = {}, extra = null, hidden = {}, rank = null;
+export const setLocal = (f, off, r) => { extra = f; hidden = off || {}; rank = r; memo = {}; };
+// kind: nac (nacional), est, mun, meu (a pessoa incluiu) e fac (ponto facultativo). Uma entrada por data.
+export function allHolidays(y) {
+  const E = easter(y), f = (m, d, name) => ({ date: ymd(y, m - 1, d), name, kind: 'nac', key: `nac:${m}-${d}` }), v = (n, name, kind = 'fac') => ({ date: addDays(E, n), name, kind, key: `${kind}:${n}` });
+  return [
+    f(1, 1, 'Ano Novo'), v(-48, 'Segunda de Carnaval'), v(-47, 'Carnaval'), v(-2, 'Sexta-feira Santa', 'nac'), f(4, 21, 'Tiradentes'), f(5, 1, 'Dia do Trabalho'), v(60, 'Corpus Christi'),
+    f(9, 7, 'Independência'), f(10, 12, 'Nossa Senhora Aparecida'), f(11, 2, 'Finados'), f(11, 15, 'Proclamação da República'), f(11, 20, 'Consciência Negra'), f(12, 25, 'Natal'), ...(extra ? extra(y) : []),
+  ].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : rank ? rank[a.kind] - rank[b.kind] : 0);
+}
 export function holidays(y) {
   if (memo[y]) return memo[y];
-  const E = easter(y), f = (m, d, name) => ({ date: ymd(y, m - 1, d), name, nat: true });
-  return memo[y] = [
-    f(1, 1, 'Ano Novo'),
-    { date: addDays(E, -47), name: 'Carnaval', nat: false },
-    { date: addDays(E, -2), name: 'Sexta-feira Santa', nat: true },
-    f(4, 21, 'Tiradentes'), f(5, 1, 'Dia do Trabalho'),
-    { date: addDays(E, 60), name: 'Corpus Christi', nat: false },
-    f(9, 7, 'Independência'), f(10, 12, 'Nossa Senhora Aparecida'), f(11, 2, 'Finados'),
-    f(11, 15, 'Proclamação da República'), f(11, 20, 'Consciência Negra'), f(12, 25, 'Natal'),
-  ].sort((a, b) => a.date < b.date ? -1 : 1);
+  const by = {};
+  for (const h of allHolidays(y)) if (!hidden[h.key] && !by[h.date]) by[h.date] = { ...h, nat: h.kind === 'nac' };
+  return memo[y] = Object.values(by).sort((a, b) => a.date < b.date ? -1 : 1);
 }
 export const holidayOn = s => holidays(+s.slice(0, 4)).find(h => h.date === s);
-// Feriados que viram fim de semana longo, com a emenda (dias a negociar) quando existe.
-export function longWeekends(y) {
-  return holidays(y).flatMap(h => {
-    const w = dow(h.date), mk = (a, b, bridge = []) => [{ ...h, start: addDays(h.date, a), end: addDays(h.date, b), bridge, days: b - a + 1 }];
-    if (h.name === 'Carnaval') return mk(-3, 1, [addDays(h.date, -1), addDays(h.date, 1)]);
-    if (w === 0) return mk(-2, 0);
-    if (w === 1) return mk(-3, 0, [addDays(h.date, -1)]);
-    if (w === 3) return mk(0, 3, [addDays(h.date, 1)]);
-    if (w === 4) return mk(0, 2);
-    return [];
+
+// ---------- folgas: onde cada dia pedido rende mais ----------
+// off(d) diz se o dia já é livre. Para cada feriado, vê a maior janela possível gastando 0 a 5 dias;
+// depois escolhe a combinação que soma mais dias livres com o saldo que a pessoa tem.
+export function folgas(y, saldo, { fac = true, from = ymd(y, 0, 1) } = {}) {
+  const hs = holidays(y).filter(h => fac || h.kind !== 'fac'), H = new Set(hs.map(h => h.date)), off = d => dow(d) > 4 || H.has(d) || (d.endsWith('-01-01') || d.endsWith('-12-25'));
+  const grow = (d, dir) => { let x = d; while (off(addDays(x, dir))) x = addDays(x, dir); return x; };
+  const win = h => {
+    const L = [grow(h.date, -1)], R = [grow(h.date, 1)];
+    for (let i = 1; i <= 5; i++) { L.push(grow(addDays(L[i - 1], -1), -1)); R.push(grow(addDays(R[i - 1], 1), 1)); }
+    const out = [];
+    for (let c = 0; c <= Math.min(5, saldo); c++) {
+      let best = null; for (let i = 0; i <= c; i++) { const w = { start: L[i], end: R[c - i], cost: c }; w.days = diff(w.start, w.end) + 1; if (!best || w.days > best.days) best = w; }
+      if (best.days >= 3 && best.days > 2 + c && best.end >= from) out.push(best); // só vale pedir folga que rende
+    }
+    return out;
+  };
+  const W = hs.map(h => ({ h, w: win(h) })).filter(x => x.w.length), mem = new Map();
+  const go = (i, left, last) => {
+    if (i === W.length) return { n: 0, l: [] };
+    const k = `${i}/${left}/${last}`; if (mem.has(k)) return mem.get(k);
+    let best = go(i + 1, left, last);
+    if (W[i].h.date > last) for (const w of W[i].w) if (w.cost <= left && w.start > last) { const r = go(i + 1, left - w.cost, w.end); if (r.n + w.days > best.n) best = { n: r.n + w.days, l: [{ ...w, h: W[i].h }, ...r.l] }; }
+    mem.set(k, best); return best;
+  };
+  return go(0, saldo, '').l.map(w => {
+    const ds = Array.from({ length: w.days }, (_, i) => addDays(w.start, i)), inn = hs.filter(h => h.date >= w.start && h.date <= w.end);
+    return { ...w, name: [...new Set(inn.map(h => h.name.replace('Segunda de ', '')))].join(' e '), hol: inn.map(h => h.date), bridge: ds.filter(d => !off(d)), ds };
   });
 }
 

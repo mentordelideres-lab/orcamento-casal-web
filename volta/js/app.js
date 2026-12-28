@@ -1,5 +1,5 @@
 import { render } from './preact-htm.js';
-import { html, useState, useEffect, Icon, IconBtn, cx } from './ui.js';
+import { html, useState, useEffect, useLayoutEffect, useRef, Icon, IconBtn, cx } from './ui.js';
 import { get, env, ui, subscribe, boot, openSheet, closeToast, leaveDemo, enterDemo, retry, ping } from './store.js';
 import { today } from './dates.js';
 import { demoData } from './demo.js';
@@ -14,10 +14,12 @@ import { Visao, PhotoSheet } from './pages/visao.js';
 import { Diario } from './pages/diario.js';
 import { AiPlan, AiSteps, AiWeek } from './ai.js';
 import { TaskSheet, EventSheet, QuickSheet, SettingsSheet, MoreSheet } from './sheets.js';
+import { AgendasSheet, FeriadosSheet, CalSheet, Dropping } from './conexoes.js';
+import { appName } from './nome.js';
 import { Inicio, start } from './inicio.js';
 
 const NAV = [['hoje', 'Hoje', 'sol', Hoje], ['semana', 'Semana', 'semana', Semana], ['ano', 'Ano', 'ano', Ano], ['metas', 'Metas', 'meta', Metas], ['habitos', 'Hábitos', 'habito', Habitos], ['dinheiro', 'Dinheiro', 'dinheiro', Dinheiro], ['listas', 'Listas e prazos', 'lista', Listas], ['visao', 'Visão', 'visao', Visao], ['diario', 'Diário', 'diario', Diario]];
-const SHEETS = { review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, more: MoreSheet };
+const SHEETS = { review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet };
 
 ui.date = today();
 const route = () => { const h = location.hash.slice(1), p = NAV.some(n => n[0] === h) ? h : 'hoje'; if (ui.page !== p) { ui.page = p; window.scrollTo(0, 0); } ping(); };
@@ -37,16 +39,22 @@ function Status() {
   if (f) return html`<div class="strip err" role="alert"><p>${env.failed.has('local') ? 'O navegador está sem espaço. Apague fotos ou faça um backup.' : `${f} ${f === 1 ? 'mudança não foi salva' : 'mudanças não foram salvas'}.`}</p>${env.mode === 'cloud' ? html`<button class="btn sm dark" onClick=${retry}>Tentar de novo</button>` : null}</div>`;
   return null;
 }
+// O marcador do menu desliza até a página atual.
+function Rail({ children }) {
+  const nav = useRef(), ind = useRef();
+  useLayoutEffect(() => { const put = () => { const a = nav.current?.querySelector('a[aria-current]'); if (a && ind.current) { ind.current.style.transform = `translateY(${a.offsetTop}px)`; ind.current.style.height = `${a.offsetHeight}px`; } }; put(); addEventListener('resize', put); return () => removeEventListener('resize', put); });
+  return html`<nav class="rail" ref=${nav} aria-label="Principal"><i class="ind" ref=${ind} aria-hidden="true"></i>${children}</nav>`;
+}
 function App() {
   const [, tick] = useState(0); useEffect(() => { const u = subscribe(() => tick(n => n + 1)); tick(n => n + 1); return u; }, []);
   const S = get(), sh = ui.sheet, Sh = sh && SHEETS[sh.name], T = ui.toast;
-  const over = html`${Sh ? html`<${Sh} key=${sh.name + (sh.props?.id || '')} ...${sh.props}/>` : null}<div class="toasts" role="status" aria-live="polite">${T ? html`<div class="toast"><span>${T.text}</span>${T.undo ? html`<button onClick=${() => { T.undo(); closeToast(); }}>Desfazer</button>` : null}</div>` : null}</div>`;
+  const over = html`${Sh ? html`<${Sh} key=${sh.name + (sh.props?.id || '')} ...${sh.props}/>` : null}<div class="toasts" role="status" aria-live="polite">${T ? html`<div class="toast"><span>${T.text}</span>${T.undo ? html`<button onClick=${() => { T.undo(); closeToast(); }}>Desfazer</button>` : null}</div>` : null}</div><${Dropping}/>`;
   if (!env.ready) return html`<main class="load"><${Mark}/><p>${env.dead ? 'Não consegui abrir seus dados. Recarregue a página.' : env.stale ? 'Está demorando mais que o normal. Continuo tentando…' : 'Abrindo seu ano…'}</p>${env.stale || env.dead ? html`<button class="btn sun" onClick=${() => enterDemo(demoData(S.cfg.year))}>Ver um exemplo enquanto isso</button>` : null}</main>`;
   if (S.fresh) return html`<${Status}/><${Inicio}/>${over}`;
   const P = NAV.find(n => n[0] === ui.page)[3], link = ([h, t, i]) => html`<a href=${'#' + h} aria-current=${ui.page === h ? 'page' : null}><${Icon} n=${i} s=${22}/><span>${t}</span></a>`;
   return html`<a class="skip" href="#conteudo" onClick=${e => { e.preventDefault(); document.getElementById('conteudo').focus(); }}>Pular para o conteúdo</a>
-    <nav class="rail" aria-label="Principal"><a class="brand" href="#hoje"><${Mark}/><span>Volta ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button></div></nav>
-    <main id="conteudo" tabindex="-1"><${Status}/><${P}/></main>
+    <${Rail}><a class="brand" href="#hoje"><${Mark}/><span>${appName(S)} ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${22}/><span>Agendas</span></button><button onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${22}/><span>Feriados</span></button><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button></div><//>
+    <main id="conteudo" tabindex="-1"><${Status}/><div class="pg" key=${ui.page}><${P}/></div></main>
     <nav class="tabs" aria-label="Principal">${NAV.slice(0, 2).map(link)}<button class="plus" aria-label="Anotar ou buscar" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${26}/></button>${link(NAV[3])}<button class=${cx(!['hoje', 'semana', 'metas'].includes(ui.page) && 'cur')} onClick=${() => openSheet('more')}><${Icon} n="menu" s=${22}/><span>Mais</span></button></nav>${over}`;
 }
 // Uma versão nova recarrega a página: devolve a pessoa ao mesmo lugar, com o que ela escrevia.

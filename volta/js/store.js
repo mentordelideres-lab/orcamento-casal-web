@@ -2,25 +2,35 @@
 //  nuvem  → banco privado do artifact (sincroniza entre aparelhos)
 //  local  → localStorage deste navegador
 //  exemplo→ só memória, nada é salvo
-import { today } from './dates.js';
+import { today, addDays, ymd, dow } from './dates.js';
 import { AREAS } from './model.js';
+import { useLocal } from './feriados.js';
+import { g, build, syncGoogle, mins, merge, icsOps } from './agenda.js';
 
-const COLS = ['settings', 'goals', 'habits', 'tasks', 'days', 'reviews', 'events', 'money', 'dreams', 'care', 'lists', 'vision', 'photos'];
+const COLS = ['settings', 'goals', 'habits', 'tasks', 'days', 'reviews', 'events', 'money', 'dreams', 'care', 'lists', 'vision', 'photos', 'agenda'];
 const KEY = 'volta:v1';
 const blank = () => Object.fromEntries(COLS.map(c => [c, {}]));
 const nowY = () => { const d = new Date(); return d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0); };
 
 let raw = blank(), keep = null, subs = new Set(), S;
-export const env = { mode: 'boot', ready: false, stale: false, dead: false, sample: null, assets: null, downloads: null, saving: 0, failed: new Map() };
+export const env = { mode: 'boot', ready: false, stale: false, dead: false, sample: null, assets: null, downloads: null, mcp: null, saving: 0, failed: new Map() };
 export const ui = { toast: null, sheet: null, draft: null };
 
+let calMemo = {};
+function calendar(cfg) { // compromissos de fora, por dia. Só refaz a conta quando algo mudou.
+  const n = today(), y0 = ymd(cfg.year, 0, 1), y1 = ymd(cfg.year, 11, 31), from = addDays(n < y0 ? n : y0, -10), to = n > y1 ? n : y1, goo = env.mode === 'demo' ? null : cfg.gcal?.on ? g.evs : null, off = cfg.gcal?.off || {}, key = [from, to, JSON.stringify(off), g.lists.length].join();
+  if (calMemo.key !== key || calMemo.docs !== raw.agenda || calMemo.goo !== goo) calMemo = { key, docs: raw.agenda, goo, out: build(raw.agenda, off, from, to, goo || {}) };
+  return calMemo.out;
+}
+let locMemo = '';
 function derive() {
   const L = c => Object.entries(raw[c]).map(([id, v]) => ({ id, ...v }));
-  const cfg = { name: '', year: nowY(), capWeek: 180, capWeekend: 240, areas: {}, word: '', ...(raw.settings.main || {}) };
+  const cfg = { name: '', year: nowY(), capWeek: 180, capWeekend: 240, areas: {}, word: '', places: [], holX: [], holOff: {}, fac: true, workA: '09:00', workB: '18:00', app: '', ...(raw.settings.main || {}) };
   const tasksBy = {}, tasksL = L('tasks');
   for (const t of tasksL) (tasksBy[t.date || 'none'] ||= []).push(t);
   for (const k in tasksBy) tasksBy[k].sort((a, b) => (a.done - b.done) || ((b.top ? 1 : 0) - (a.top ? 1 : 0)) || (a.time || '99').localeCompare(b.time || '99') || a.at - b.at);
-  const at = (a, b) => (a.at || 0) - (b.at || 0);
+  const lk = JSON.stringify([cfg.places, cfg.holX, cfg.holOff]); if (lk !== locMemo) { locMemo = lk; useLocal({ places: cfg.places, mine: cfg.holX, off: cfg.holOff }); }
+  const cal = calendar(cfg), at = (a, b) => (a.at || 0) - (b.at || 0);
   S = {
     cfg, fresh: !raw.settings.main?.onboarded, raw,
     areas: AREAS.map(a => ({ ...a, name: cfg.areas[a.id] || a.name })),
@@ -30,8 +40,19 @@ function derive() {
     eventsL: L('events').sort((a, b) => a.start < b.start ? -1 : 1),
     moneyL: L('money').filter(m => m.year === cfg.year).sort(at), dreamsL: L('dreams').sort(at),
     careL: L('care').sort((a, b) => a.due < b.due ? -1 : 1), listsL: L('lists').sort(at), photosL: L('photos').sort(at),
-    vision: raw.vision['y' + cfg.year] || {},
+    vision: raw.vision['y' + cfg.year] || {}, cal: cal.L, calBy: cal.by,
   };
+  // O que saiu daqui para a agenda e voltou por ela não aparece duas vezes.
+  const own = new Set([...S.eventsL.map(e => e.title + '|' + e.start), ...S.goalsL.map(x => `Prazo: ${x.title}|${x.due}`), ...S.careL.map(c => c.name + '|' + c.due)]), dup = e => own.has(e.t + '|' + e.s);
+  if (own.size && cal.L.some(dup)) { S.cal = cal.L.filter(e => !dup(e)); S.calBy = {}; for (const d in cal.by) { const l = cal.by[d].filter(e => !dup(e)); if (l.length) S.calBy[d] = l; } }
+  // Blocos de hora marcada do dia: [início, fim, item]. Vêm da agenda, dos eventos do ano e das tarefas com hora.
+  S.blocks = d => [
+    ...(S.calBy[d] || []).filter(e => e.h && e.s === d).map(e => [mins(e.h), Math.min(1440, mins(e.h) + Math.max(15, e.m)), { ...e, type: 'cal' }]),
+    ...S.eventsL.filter(e => e.time && e.start === d).map(e => [mins(e.time), Math.min(1440, mins(e.time) + 60), { id: e.id, t: e.title, color: '#fff', type: 'event' }]),
+    ...(tasksBy[d] || []).filter(t => t.time).map(t => [mins(t.time), Math.min(1440, mins(t.time) + (t.mins || 30)), { id: t.id, t: t.title, done: t.done, area: t.area, type: 'task' }]),
+  ].sort((a, b) => a[0] - b[0]);
+  // Compromisso fora do expediente come o tempo livre do dia. Dentro do expediente, não.
+  S.offMins = d => { const we = dow(d) > 4, a = mins(cfg.workA || '09:00'), b = mins(cfg.workB || '18:00'); return merge(S.blocks(d).filter(x => x[2].type !== 'task').map(x => [x[0], x[1]])).reduce((n, [x, y]) => n + (y - x) - (we ? 0 : Math.max(0, Math.min(y, b) - Math.max(x, a))), 0); };
 }
 derive();
 export const get = () => S;
@@ -90,6 +111,13 @@ export const closeToast = () => { ui.toast = null; ping(); };
 export const openSheet = (name, props = {}, draft = null) => { ui.back = document.activeElement; ui.sheet = { name, props }; ui.draft = draft; ping(); };
 export const closeSheet = () => { ui.sheet = null; ui.draft = null; ping(); const b = ui.back; setTimeout(() => b?.isConnected && b.focus?.({ preventScroll: true })); };
 
+// ---------- agenda de fora ----------
+export const agendaSync = fresh => { if (!env.mcp || env.mode === 'demo' || !S.cfg.gcal?.on) return; return syncGoogle(env.mcp, { year: S.cfg.year, off: S.cfg.gcal.off, fresh, onChange: emit }); };
+export function gcal(p) { return cfg({ gcal: { on: false, off: {}, ...(S.cfg.gcal || {}), ...p } }); }
+export function importIcs(name, evs) { const { ops, n } = icsOps(name, evs, raw.agenda); write(ops.map(([id, d]) => ['agenda', id, d]), n ? `${n} ${n === 1 ? 'compromisso trazido' : 'compromissos trazidos'} de ${name}.` : 'Esse arquivo não tem compromissos daqui para a frente.'); return n; }
+let started = false; const kick = () => { if (!started && env.ready && env.mcp && S.cfg.gcal?.on && env.mode !== 'demo') { started = true; agendaSync(); } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && started && Date.now() - g.at > 6e5) agendaSync(); });
+
 // ---------- exemplo ----------
 export function enterDemo(data) { keep = { raw, mode: env.mode, ready: env.ready }; env.wasFresh = S.fresh; raw = { ...blank(), ...data }; env.mode = 'demo'; env.ready = true; emit(); }
 export function leaveDemo() { if (!keep) return; raw = keep.raw; env.mode = keep.mode; env.ready = keep.ready; keep = null; emit(); }
@@ -107,13 +135,13 @@ export const wipe = () => write(COLS.flatMap(c => Object.keys(raw[c]).map(id => 
 // ---------- abertura ----------
 function local() {
   try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) raw = { ...blank(), ...j }; } catch (e) { /* começa vazio */ }
-  env.mode = 'local'; env.ready = true; emit();
+  env.mode = 'local'; env.ready = true; emit(); kick();
 }
 export async function boot() {
   const C = window.claude;
   if (!C?.use) return local();
   const opt = n => C.use(n).then(v => { env[n] = v; ping(); }).catch(() => {});
-  opt('sample'); opt('assets'); opt('downloads');
+  opt('sample'); opt('assets'); opt('downloads'); C.use('mcp').then(v => { env.mcp = v; }).catch(() => {}).then(() => { env.asked = true; kick(); ping(); });
   const slow = setTimeout(() => { env.stale = true; ping(); }, 10000);
   let me = null;
   try { const [d, u] = await Promise.all([C.use('db'), C.use('user')]); db = d; me = d && u ? await u.id() : null; } catch (e) { /* segue local */ }
@@ -128,6 +156,6 @@ export async function boot() {
     set(c, v);
     if (!snap.metadata.fromCache) okd.add(c);
     if (okd.size === COLS.length && !env.opened) { env.opened = true; clearTimeout(slow); env.stale = false; isReady(); }
-    emit();
+    emit(); kick();
   }, e => { clearTimeout(slow); env.dead = true; env.err = e?.code; ping(); });
 }

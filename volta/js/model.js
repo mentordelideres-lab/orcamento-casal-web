@@ -74,7 +74,7 @@ export function dayStat(S, d) {
 export const load = ts => ts.reduce((a, t) => a + (t.done ? 0 : t.mins || 30), 0);
 export const planned = ts => ts.reduce((a, t) => a + (t.mins || 30), 0);
 export const hm = m => m < 60 ? `${m}min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
-export const capFor = (S, d) => dow(d) > 4 ? S.cfg.capWeekend : S.cfg.capWeek;
+export const capFor = (S, d) => Math.max(0, (dow(d) > 4 ? S.cfg.capWeekend : S.cfg.capWeek) - (S.offMins?.(d) || 0));
 
 // ---------- metas ----------
 export function progress(g) {

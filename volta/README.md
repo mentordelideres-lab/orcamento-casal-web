@@ -12,7 +12,16 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 
 - `js/store.js`: dados. Dentro do Claude, ficam no banco privado do artifact. Fora dele, no `localStorage` do navegador.
 - `js/model.js`: áreas, modelos de metas, cálculo de força dos hábitos e do dinheiro.
-- `js/dates.js`: datas, feriados e leitura de frases como "dentista sexta 14h".
+- `js/dates.js`: datas, feriados nacionais, cálculo das folgas e leitura de frases como "dentista sexta 14h".
+- `js/feriados.js`: feriados estaduais, municipais e os que a pessoa inclui.
+- `js/agenda.js`: Google Agenda (pelo conector do Claude, só leitura) e arquivos `.ics`, com repetições.
+- `js/conexoes.js`: telas de agendas, cidade e feriados.
+- `js/fx.js`: movimento, arrastar, deslizar e comemorações. Tudo respeita "reduzir movimento" do aparelho.
+- `js/nome.js`: o nome do app, em um lugar só.
 - `js/pages/`: uma tela por arquivo. `css/app.css`: todo o visual.
 
 O app é separado do Orçamento do Casal e não usa o banco dele.
+
+## Feriados
+
+`data/cidades.json` traz os 5.570 municípios; 3.838 têm feriados municipais. É gerado por `tools/feriados.py` a partir de [joaopbini/feriados-brasil](https://github.com/joaopbini/feriados-brasil) (licença MIT, © autores do projeto), anos 2024 a 2026, que viram regras de data fixa ou de distância da Páscoa. Os feriados estaduais foram conferidos com a biblioteca [holidays](https://github.com/vacanza/holidays) (MIT). Decretos municipais mudam: confirme com a prefeitura.

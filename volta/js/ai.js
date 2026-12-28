@@ -20,7 +20,7 @@ function useAsk() {
   return [st, run, () => ctl.current?.abort()];
 }
 const Wait = ({ stop }) => html`<div class="wait" role="status"><div class="orb" aria-hidden="true"></div><p>Pensando no seu plano. Pode levar um minuto.</p><button type="button" class="btn sm ghost" onClick=${stop}>Parar</button></div>`;
-const Privacy = () => html`<p class="soft">O texto acima e o resumo do seu plano vão para o Claude, usando a sua conta. O diário e o dinheiro não são enviados.</p>`;
+const Privacy = () => html`<p class="soft">O texto acima e o resumo do seu plano vão para o Claude, usando a sua conta. O diário, o dinheiro e os compromissos da sua agenda não são enviados.</p>`;
 
 export function AiPlan() {
   const S = get(), y = S.cfg.year, [f, set] = useDraft(() => ({ text: '', got: null, off: {} })), [st, run, stop] = useAsk();
