@@ -18,7 +18,7 @@ function tap(e, h, d, ds) {
 export function Habitos() {
   const S = get(), ds = weekDays(ui.date), now = today(), hs = S.habitsL, thisW = ds.includes(now), [open, set] = useState(null), arch = S.habitsAll.filter(h => h.archived);
   const shift = n => { ui.date = addDays(ui.date, n); ping(); };
-  return html`<div class="page habitos"><section class="field mar"><div class="wrap head"><div><h1>Hábitos</h1><p class="sub">${thisW ? 'Esta semana' : range(ds[0], ds[6])}${hs.length ? html`: <b><${Num} v=${hs.reduce((a, h) => a + ds.filter(d => mark(S.days, h, d)).length, 0)}/></b> marcas` : ''}</p></div>
+  return html`<div class="page habitos"><section class="field mar"><div class="wrap head"><div><h1>Hábitos</h1><p class="sub">${thisW ? 'Esta semana' : range(ds[0], ds[6])}${hs.length ? html`: <b><${Num} v=${hs.reduce((a, h) => a + ds.filter(d => mark(S.days, h, d)).length, 0)}/></b> ${hs.reduce((a, h) => a + ds.filter(d => mark(S.days, h, d)).length, 0) === 1 ? 'marca' : 'marcas'}` : ''}</p></div>
       <div class="acts"><${IconBtn} n="esq" label="Semana anterior" onClick=${() => shift(-7)}/><${IconBtn} n="dir" label="Próxima semana" disabled=${thisW} onClick=${() => shift(7)}/><button class="btn dark" onClick=${() => openSheet('habit', {})}><${Icon} n="mais" s=${18}/>Novo hábito</button></div>
       ${hs.length ? html`<div class="hgrid"><div class="hr hd" aria-hidden="true"><span></span>${ds.map((d, i) => html`<span class=${d === now ? 'td' : ''}><small>${WD[i]}</small><b>${toDate(d).getDate()}</b></span>`)}</div>
         ${hs.map(h => html`<div class="hr"><button class="hn" onClick=${() => openSheet('habit', { id: h.id })}><b>${h.title}</b><small>${h.mode === 'times' ? `${weekCount(S.days, h, ds[0])} de ${h.per}` : habitPlan(h)}</small></button>
