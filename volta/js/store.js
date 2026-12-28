@@ -25,7 +25,7 @@ function calendar(cfg) { // compromissos de fora, por dia. Só refaz a conta qua
 let locMemo = '';
 function derive() {
   const L = c => Object.entries(raw[c]).map(([id, v]) => ({ id, ...v }));
-  const cfg = { name: '', year: nowY(), capWeek: 180, capWeekend: 240, areas: {}, word: '', places: [], holX: [], holOff: {}, fac: true, workA: '09:00', workB: '18:00', app: '', ...(raw.settings.main || {}) };
+  const cfg = { name: '', year: nowY(), capWeek: 180, capWeekend: 240, areas: {}, word: '', places: [], holX: [], holOff: {}, fac: true, workA: '09:00', workB: '18:00', ...(raw.settings.main || {}) };
   const tasksBy = {}, tasksL = L('tasks');
   for (const t of tasksL) (tasksBy[t.date || 'none'] ||= []).push(t);
   for (const k in tasksBy) tasksBy[k].sort((a, b) => (a.done - b.done) || ((b.top ? 1 : 0) - (a.top ? 1 : 0)) || (a.time || '99').localeCompare(b.time || '99') || a.at - b.at);

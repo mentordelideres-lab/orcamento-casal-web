@@ -25,7 +25,7 @@ export function Inicio() {
     write(ops); sunrise(); ui.page = 'hoje'; location.hash = 'hoje'; window.scrollTo(0, 0);
   };
   const steps = [
-    () => html`<div class="i0"><${Dial} tall=${640} sel=${diff(today(), ymd(y, 0, 1)) > 0 ? ymd(y, 0, 1) : today()} onPick=${() => {}}><h1>${appName(S)} ${y}</h1><p class="sub">Um ano é uma volta ao sol. Planeje a sua: metas, rotina, dinheiro e o que mais importa.</p>
+    () => html`<div class="i0"><${Dial} tall=${640} sel=${diff(today(), ymd(y, 0, 1)) > 0 ? ymd(y, 0, 1) : today()} onPick=${() => {}}><h1>${appName(S)} ${y}</h1><p class="sub">O calendário do que você vai realizar: metas, rotina, dinheiro e o que mais importa.</p>
       <form onSubmit=${e => { e.preventDefault(); set({ step: 1 }); }}><input id="nome" name="nome" autocomplete="given-name" aria-label="Seu nome" placeholder="Seu nome ou apelido" value=${s.name} onInput=${e => set({ name: e.target.value })}/><button class="btn sun">Começar</button></form><button class="link" onClick=${() => { enterDemo(demoData(y)); location.hash = 'hoje'; }}>Ver um exemplo preenchido</button><//></div>`,
     () => html`<h1>Comece pelo que já existe</h1><p class="sub">Sua cidade traz os feriados. Sua agenda traz os compromissos. O resto do ano se organiza em volta deles.</p>
       <div class="two3"><section><h2>Onde você vive</h2><${CityPick} dark/></section><section><h2>Sua agenda</h2><${Google} compact/>${icsCals(S.raw.agenda).map(c => html`<p class="got"><${Icon} n="ok" s=${18}/>${c.name}: ${c.n} compromissos</p>`)}<div class="row"><${FileButton} cls="btn line"><${Icon} n="celular" s=${18}/>Trazer arquivo do iPhone (.ics)<//></div><p class="sub sm">O app só lê, nunca muda a sua agenda. Dá para fazer isso depois, em Agendas.</p></section></div>`,

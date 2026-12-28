@@ -1,4 +1,6 @@
-# Volta
+# Realizário
+
+A pasta se chama `volta`, o nome de trabalho do projeto. As chaves internas de dados também, para não perder o que já foi salvo.
 
 Planejador anual pessoal: hoje, semana, ano, metas, hábitos, dinheiro, listas e prazos, visão e diário.
 

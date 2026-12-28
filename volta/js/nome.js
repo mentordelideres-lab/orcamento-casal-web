@@ -1,5 +1,4 @@
-// Nome do app em um lugar só. Para trocar de vez: mude APP aqui e o <title> do index.html.
-export const APP = 'Volta';
-export const NAMES = ['Volta', 'Volta ao Sol', 'Mais Um Sol', 'Um Ano Daqueles', 'Cabe no Ano', 'Vivendário', 'Realizário'];
-// Em Ajustes dá para experimentar um nome; ele fica em settings.app.
-export const appName = S => S.cfg.app || APP;
+// Nome do app em um lugar só. Para trocar: mude aqui e no <title> e na description do index.html.
+// As chaves internas ('volta:v1', backup, UID do .ics) não mudam: os dados já salvos dependem delas.
+export const APP = 'Realizário';
+export const appName = () => APP;
