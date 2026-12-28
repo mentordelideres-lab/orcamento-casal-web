@@ -18,6 +18,9 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/feriados.js`: feriados estaduais, municipais e os que a pessoa inclui.
 - `js/agenda.js`: Google Agenda (pelo conector do Claude, só leitura) e arquivos `.ics`, com repetições.
 - `js/conexoes.js`: telas de agendas, cidade e feriados.
+- `js/leitor.js`: entende o que vem de fora (texto colado, `.xlsx`, `.csv`, `.ofx`, quadro do Trello em `.json`) e sugere o destino. Lê tudo no aparelho, sem biblioteca externa.
+- `js/trazer.js`: tela de importação, com revisão antes de salvar, sem repetir o que já existe.
+- `js/gastos.js`: gastos de verdade por mês e categoria, comparados com o plano.
 - `js/fx.js`: movimento, arrastar, deslizar e comemorações. Tudo respeita "reduzir movimento" do aparelho.
 - `js/nome.js`: o nome do app, em um lugar só.
 - `js/pages/`: uma tela por arquivo. `css/app.css`: todo o visual.

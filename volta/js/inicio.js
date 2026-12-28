@@ -2,6 +2,7 @@ import { html, useState, Icon, cx, Dial, Text } from './ui.js';
 import { get, write, ui, ping, env, enterDemo } from './store.js';
 import { WheelSliders } from './pages/visao.js';
 import { CityPick, Google, FileButton } from './conexoes.js';
+import { TrazerBtn } from './trazer.js';
 import { icsCals } from './agenda.js';
 import { appName } from './nome.js';
 import { sunrise } from './fx.js';
@@ -11,6 +12,8 @@ import { demoData } from './demo.js';
 
 // Rascunho do começo: fica em memória e no snapshot da página.
 export const start = { step: 0, name: '', word: '', wheel: {}, goals: [], own: [], habits: [] };
+const pl = (n, a, b) => n ? `${n} ${n === 1 ? a : b}` : '';
+const got = S => [pl(S.listsL.reduce((a, l) => a + l.items.length, 0), 'item em listas', 'itens em listas'), pl(S.tasksL.length, 'tarefa', 'tarefas'), pl(Object.values(S.spend).reduce((a, m) => a + (m.rows?.length || 0), 0), 'lançamento de gastos', 'lançamentos de gastos'), pl(S.moneyL.length, 'conta no plano', 'contas no plano'), pl(S.careL.length, 'prazo', 'prazos'), pl(S.goalsL.length, 'meta', 'metas'), pl(S.habitsL.length, 'hábito', 'hábitos')].filter(Boolean);
 export function Inicio() {
   const S = get(), y = S.cfg.year, [, tick] = useState(0), set = p => { Object.assign(start, p); tick(n => n + 1); }, s = start, [own, setOwn] = useState('');
   const low = S.areas.map(a => ({ a, d: (s.wheel[a.id]?.want ?? 8) - (s.wheel[a.id]?.now ?? 5) })).sort((x, z) => z.d - x.d);
@@ -28,7 +31,7 @@ export function Inicio() {
     () => html`<div class="i0"><${Dial} tall=${640} sel=${diff(today(), ymd(y, 0, 1)) > 0 ? ymd(y, 0, 1) : today()} onPick=${() => {}}><h1>${appName(S)} ${y}</h1><p class="sub">O calendário do que você vai realizar: metas, rotina, dinheiro e o que mais importa.</p>
       <form onSubmit=${e => { e.preventDefault(); set({ step: 1 }); }}><input id="nome" name="nome" autocomplete="given-name" aria-label="Seu nome" placeholder="Seu nome ou apelido" value=${s.name} onInput=${e => set({ name: e.target.value })}/><button class="btn sun">Começar</button></form><button class="link" onClick=${() => { enterDemo(demoData(y)); location.hash = 'hoje'; }}>Ver um exemplo preenchido</button><//></div>`,
     () => html`<h1>Comece pelo que já existe</h1><p class="sub">Sua cidade traz os feriados. Sua agenda traz os compromissos. O resto do ano se organiza em volta deles.</p>
-      <div class="two3"><section><h2>Onde você vive</h2><${CityPick} dark/></section><section><h2>Sua agenda</h2><${Google} compact/>${icsCals(S.raw.agenda).map(c => html`<p class="got"><${Icon} n="ok" s=${18}/>${c.name}: ${c.n} compromissos</p>`)}<div class="row"><${FileButton} cls="btn line"><${Icon} n="celular" s=${18}/>Trazer arquivo do iPhone (.ics)<//></div><p class="sub sm">O app só lê, nunca muda a sua agenda. Dá para fazer isso depois, em Agendas.</p></section></div>`,
+      <div class="two3"><section><h2>Onde você vive</h2><${CityPick} dark/></section><section><h2>Sua agenda</h2><${Google} compact/>${icsCals(S.raw.agenda).map(c => html`<p class="got"><${Icon} n="ok" s=${18}/>${c.name}: ${c.n} compromissos</p>`)}<div class="row"><${FileButton} cls="btn line"><${Icon} n="celular" s=${18}/>Trazer arquivo do iPhone (.ics)<//></div><p class="sub sm">O app só lê, nunca muda a sua agenda. Dá para fazer isso depois, em Agendas.</p></section><section><h2>Suas listas e gastos</h2><p class="soft">Bloco de notas, planilha, extrato do banco, Todoist, Trello. Cole ou escolha o arquivo.</p><div class="row"><${TrazerBtn} cls="btn line">Trazer o que já tenho<//></div>${got(S).map(t => html`<p class="got"><${Icon} n="ok" s=${18}/>${t}</p>`)}</section></div>`,
     () => html`<h1>Se ${y} fosse uma palavra, qual seria?</h1><p class="sub">Ela ajuda nas decisões pequenas. Dá para trocar depois.</p><input class="bigword" name="palavra" autocomplete="off" aria-label="Palavra do ano" placeholder="Escreva aqui" value=${s.word} onInput=${e => set({ word: e.target.value })}/><div class="chips">${WORDS.map(w => html`<button class=${cx('chip', s.word === w && 'on')} onClick=${() => set({ word: w })}>${w}</button>`)}</div>`,
     () => html`<h1>Como está cada área da sua vida hoje?</h1><p class="sub">De 0 a 10, no instinto. As mais baixas aparecem primeiro no próximo passo.</p><${WheelSliders} only="now" w=${s.wheel} onChange=${(id, v) => set({ wheel: { ...s.wheel, [id]: v } })}/>`,
     () => html`<h1>O que você quer fazer acontecer?</h1><p class="sub">Escolha até cinco. As três primeiras entram em foco. Tudo pode ser editado.</p><form class="ownf" onSubmit=${e => { e.preventDefault(); addOwn(); }}><input name="minha-meta" autocomplete="off" aria-label="Escrever minha meta" placeholder="Escrever a minha…" value=${own} onInput=${e => setOwn(e.target.value)}/><button class="btn sun">Adicionar</button></form>

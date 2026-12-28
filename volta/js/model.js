@@ -101,9 +101,11 @@ export const num = (n, c = 1) => new Intl.NumberFormat('pt-BR', { maximumFractio
 export const parseNum = s => { if (typeof s === 'number') return s; const t = String(s || '').replace(/[^\d,.-]/g, ''); const v = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /\.\d{3}(\D|$)/.test(t) ? t.replace(/\./g, '') : t; return parseFloat(v) || 0; };
 export function cash(items) {
   const m = Array.from({ length: 12 }, () => ({ in: 0, out: 0 }));
-  for (const i of items) for (const k of i.months || []) if (m[k]) m[k][i.kind === 'in' ? 'in' : 'out'] += +i.amount || 0;
+  for (const i of items) for (const k of i.months || []) if (m[k]) m[k][i.kind === 'in' ? 'in' : 'out'] += +(i.vals?.[k] ?? i.amount) || 0;
   let acc = 0; return m.map(x => ({ ...x, net: x.in - x.out, acc: acc += x.in - x.out }));
 }
+// Gasto de verdade em um mês ('2027-03'): total que saiu, que entrou e por categoria.
+export function spent(doc) { const o = { in: 0, out: 0, cats: {}, n: 0 }; for (const r of doc?.rows || []) { o.n++; if (r.k === 'in') o.in += r.v; else { o.out += r.v; o.cats[r.c] = (o.cats[r.c] || 0) + r.v; } } return o; }
 export const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 export const MONEY_IDEAS = [
   { kind: 'in', name: '13º salário', months: [10, 11] }, { kind: 'in', name: 'Adicional de férias', months: [6] }, { kind: 'in', name: 'Restituição do IR', months: [5] },

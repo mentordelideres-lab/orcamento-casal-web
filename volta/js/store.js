@@ -7,7 +7,7 @@ import { AREAS } from './model.js';
 import { useLocal } from './feriados.js';
 import { g, build, syncGoogle, mins, merge, icsOps } from './agenda.js';
 
-const COLS = ['settings', 'goals', 'habits', 'tasks', 'days', 'reviews', 'events', 'money', 'dreams', 'care', 'lists', 'vision', 'photos', 'agenda'];
+const COLS = ['settings', 'goals', 'habits', 'tasks', 'days', 'reviews', 'events', 'money', 'dreams', 'care', 'lists', 'vision', 'photos', 'agenda', 'spend'];
 const KEY = 'volta:v1';
 const blank = () => Object.fromEntries(COLS.map(c => [c, {}]));
 const nowY = () => { const d = new Date(); return d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0); };
@@ -40,7 +40,7 @@ function derive() {
     eventsL: L('events').sort((a, b) => a.start < b.start ? -1 : 1),
     moneyL: L('money').filter(m => m.year === cfg.year).sort(at), dreamsL: L('dreams').sort(at),
     careL: L('care').sort((a, b) => a.due < b.due ? -1 : 1), listsL: L('lists').sort(at), photosL: L('photos').sort(at),
-    vision: raw.vision['y' + cfg.year] || {}, cal: cal.L, calBy: cal.by,
+    spend: raw.spend, vision: raw.vision['y' + cfg.year] || {}, cal: cal.L, calBy: cal.by,
   };
   // O que saiu daqui para a agenda e voltou por ela não aparece duas vezes.
   const own = new Set([...S.eventsL.map(e => e.title + '|' + e.start), ...S.goalsL.map(x => `Prazo: ${x.title}|${x.due}`), ...S.careL.map(c => c.name + '|' + c.due)]), dup = e => own.has(e.t + '|' + e.s);
@@ -63,8 +63,11 @@ export const subscribe = f => { subs.add(f); return () => subs.delete(f); };
 // ---------- gravação ----------
 let db = null, base = '';
 const queue = new Map(); // "col/id" → { data, busy }
+const line = new Set(); let live = 0; // no máximo 6 gravações ao mesmo tempo: uma lista grande não atropela o banco
 async function flush(k) {
   const q = queue.get(k); if (!q || q.busy) return;
+  if (live >= 6) { line.add(k); return; }
+  live++;
   q.busy = true; const [c, id] = k.split('/'), data = q.data; q.dirty = false;
   const ref = db.collection(base + c).doc(id), go = () => data === null ? ref.delete() : ref.set(data);
   env.saving++; ping();
@@ -72,26 +75,29 @@ async function flush(k) {
     await go().catch(async e => { if (e?.code !== 'unavailable') throw e; await new Promise(r => setTimeout(r, 900 + Math.random() * 900)); return go(); });
     env.failed.delete(k);
   } catch (e) { env.failed.set(k, e?.code || 'erro'); if (e?.code === 'revoked') env.dead = true; }
-  env.saving--; q.busy = false;
+  env.saving--; q.busy = false; live--;
   if (q.dirty) flush(k); else if (!env.failed.has(k)) queue.delete(k);
+  for (const n of line) { if (live >= 6) break; line.delete(n); flush(n); }
   ping();
 }
 export const retry = () => { for (const k of [...env.failed.keys()]) { env.failed.delete(k); flush(k); } };
 
 function persist(c, id, data) {
   if (env.mode === 'cloud') { const k = `${c}/${id}`, q = queue.get(k) || {}; q.data = data; q.dirty = true; queue.set(k, q); flush(k); }
+}
+function persistLocal() {
   if (env.mode === 'local') { try { localStorage.setItem(KEY, JSON.stringify(raw)); env.failed.delete('local'); } catch (e) { env.failed.set('local', 'cheio'); } }
 }
 // ops: [[coleção, id, dados|null], ...]. Devolve a função que desfaz.
 export function write(ops, msg) {
   if (!env.ready) { toast('Ainda abrindo seus dados. Tente de novo em instantes.'); return () => {}; }
   const back = ops.map(([c, id]) => [c, id, raw[c][id] ?? null]);
+  raw = { ...raw }; for (const c of new Set(ops.map(o => o[0]))) raw[c] = { ...raw[c] };
   for (const [c, id, data] of ops) {
-    raw = { ...raw, [c]: { ...raw[c] } };
     if (data === null) delete raw[c][id]; else { const { id: _, ...d } = data; raw[c][id] = JSON.parse(JSON.stringify(d)); }
     persist(c, id, data === null ? null : raw[c][id]);
   }
-  emit();
+  persistLocal(); emit();
   const undo = () => write(back);
   if (msg) toast(msg, { undo });
   return undo;

@@ -11,11 +11,6 @@ export async function connect() { gcal({ on: true }); await agendaSync(true); if
 export async function readFiles(files) {
   for (const f of [...files]) try { const { name, evs } = parseIcs(await f.text()); importIcs(name || f.name.replace(/\.(ics|ical|ifb)$/i, '').slice(0, 60) || 'Agenda', evs); } catch (e) { toast('Não reconheci este arquivo. Escolha um que termine em .ics.'); }
 }
-// Soltar um .ics em qualquer lugar da página já importa.
-let over = 0; const hasFile = e => [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file' && !i.type.startsWith('image/'));
-addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); clearTimeout(over); if (!ui.dropping) { ui.dropping = true; ping(); } over = setTimeout(() => { ui.dropping = false; ping(); }, 250); } });
-addEventListener('drop', e => { const F = [...(e.dataTransfer?.files || [])].filter(f => /\.(ics|ical)$/i.test(f.name) || f.type === 'text/calendar'); if (hasFile(e) || F.length) e.preventDefault(); if (F.length) readFiles(F); ui.dropping = false; ping(); });
-
 export function FileButton({ cls = 'btn', children }) {
   const r = useRef(); return html`<button type="button" class=${cls} onClick=${() => r.current.click()}>${children}</button><input ref=${r} type="file" name="agenda-ics" aria-label="Arquivo da agenda (.ics)" accept=".ics,.ical,text/calendar" multiple hidden onChange=${e => { readFiles(e.target.files); e.target.value = ''; }}/>`;
 }
@@ -103,4 +98,3 @@ export function Nudge() {
   const S = get(), c = S.cfg, noCal = !c.gcal?.on && !Object.keys(S.raw.agenda).length, noCity = !c.places.length; if (env.mode === 'demo' || c.nudge || (!noCal && !noCity)) return null;
   return html`<section class="nudge"><div><h2>${noCal ? 'Traga o que você já tem marcado' : 'Quais feriados valem para você?'}</h2><p>${noCal ? 'Conecte sua agenda e o ano se preenche sozinho.' : 'Diga sua cidade e os feriados locais entram no plano.'}</p></div><div class="row">${noCal ? html`<button class="btn dark" onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${18}/>Trazer minha agenda</button>` : null}${noCity ? html`<button class=${cx('btn', noCal ? 'ghost' : 'dark')} onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${18}/>Escolher minha cidade</button>` : null}<button class="mini" onClick=${() => cfg({ nudge: 1 })}>Agora não</button></div></section>`;
 }
-export const Dropping = () => ui.dropping ? html`<div class="dropall" aria-hidden="true"><${Icon} n="agendar" s=${54}/><b>Solte para trazer a agenda</b></div>` : null;
