@@ -37,4 +37,6 @@ insert into rz.donos select id from rz.contas where email = 'voce@exemplo.com';
 
 `vivo.js` monta as partes que a pessoa usa sem conta (roda do ano, folgas, separar uma lista, metas, semana, dinheiro) com os módulos do próprio app (`app/js/dates.js`, `feriados.js`, `ferias.js`, `leitor.js`, `jeitos.js`). Se uma regra mudar no app, muda aqui também. Sem JavaScript, cada parte mostra o texto ou a imagem que está no `index.html`.
 
+A página mostra quanto a pessoa pode ganhar, e o app mostra como. Nas férias aparece só o total de dias; as datas ficam no app. Da lista colada aparecem 5 itens, e das metas, 2 passos.
+
 As escolhas ficam só no aparelho, em `localStorage["rz:comeco"]` (cidade, metas, férias, valor a juntar, lista colada, nome). O primeiro acesso ao app (`volta/js/inicio.js`, `daPagina`) lê, confere campo por campo, preenche o começo e apaga. Vale por 30 dias e só no mesmo endereço. Os exemplos da página não entram.

@@ -16,6 +16,8 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/model.js`: áreas, modelos de metas, cálculo de força dos hábitos e do dinheiro.
 - `js/dates.js`: datas, feriados nacionais, cálculo das folgas e leitura de frases como "dentista sexta 14h".
 - `js/ferias.js`: sugestões de datas de férias (só conta de calendário, usado também na página de venda). Dias corridos seguem o art. 134 da CLT: até 3 partes, uma com 14 dias ou mais, as outras com 5 ou mais, e nenhuma começa nos dois dias antes de feriado ou folga. A tela fica em `js/descanso.js`.
+- `js/papel.js` e `js/fatura.js`: a fatura em PDF. `papel.js` acha vencimento, total, cartões, parcelas e o que é da próxima fatura, e só chama de fatura quando reconhece uma. `fatura.js` é a conferência: a soma das compras precisa bater com o total escrito. PDF de banco que não dá para separar não é despejado na tela.
+- Cada importação leva uma marca (`im`) nos itens, para poder ser apagada inteira em Trazer de fora.
 - `js/feriados.js`: feriados estaduais, municipais e os que a pessoa inclui.
 - `js/agenda.js`: Google Agenda (pelo conector do Claude, só leitura) e arquivos `.ics`, com repetições.
 - `js/conexoes.js`: telas de agendas, cidade e feriados.
