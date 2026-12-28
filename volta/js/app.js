@@ -1,3 +1,5 @@
+import { ZapSheet, AvisosSheet } from './zap.js';
+import { DiasSheet, LimitesSheet, ReservaSheet } from './contas.js';
 import { render } from './preact-htm.js';
 import { html, useState, useEffect, useLayoutEffect, useRef, Icon, IconBtn, cx } from './ui.js';
 import { get, env, ui, subscribe, boot, openSheet, closeToast, leaveDemo, enterDemo, retry, ping } from './store.js';
@@ -21,7 +23,7 @@ import { appName } from './nome.js';
 import { Inicio, start } from './inicio.js';
 
 const NAV = [['hoje', 'Hoje', 'sol', Hoje], ['semana', 'Semana', 'semana', Semana], ['ano', 'Ano', 'ano', Ano], ['metas', 'Metas', 'meta', Metas], ['habitos', 'Hábitos', 'habito', Habitos], ['dinheiro', 'Dinheiro', 'dinheiro', Dinheiro], ['listas', 'Listas e prazos', 'lista', Listas], ['visao', 'Visão', 'visao', Visao], ['diario', 'Diário', 'diario', Diario]];
-const SHEETS = { review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet };
+const SHEETS = { zap: ZapSheet, avisos: AvisosSheet, dias: DiasSheet, limites: LimitesSheet, reserva: ReservaSheet, review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet };
 
 ui.date = today();
 const route = () => { const h = location.hash.slice(1), p = NAV.some(n => n[0] === h) ? h : 'hoje'; if (ui.page !== p) { ui.page = p; window.scrollTo(0, 0); } ping(); };
@@ -55,7 +57,7 @@ function App() {
   if (S.fresh) return html`<${Status}/><${Inicio}/>${over}`;
   const P = NAV.find(n => n[0] === ui.page)[3], link = ([h, t, i]) => html`<a href=${'#' + h} aria-current=${ui.page === h ? 'page' : null}><${Icon} n=${i} s=${22}/><span>${t}</span></a>`;
   return html`<a class="skip" href="#conteudo" onClick=${e => { e.preventDefault(); document.getElementById('conteudo').focus(); }}>Pular para o conteúdo</a>
-    <${Rail}><a class="brand" href="#hoje"><${Mark}/><span>${appName(S)} ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('trazer')}><${Icon} n="baixar" s=${22}/><span>Trazer de fora</span></button><button onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${22}/><span>Agendas</span></button><button onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${22}/><span>Feriados</span></button><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button></div><//>
+    <${Rail}><a class="brand" href="#hoje"><${Mark}/><span>${appName(S)} ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('trazer')}><${Icon} n="baixar" s=${22}/><span>Trazer de fora</span></button><button onClick=${() => openSheet('zap')}><${Icon} n="celular" s=${22}/><span>WhatsApp</span></button><button onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${22}/><span>Agendas</span></button><button onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${22}/><span>Feriados</span></button><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button></div><//>
     <main id="conteudo" tabindex="-1"><${Status}/><div class="pg" key=${ui.page}><${P}/></div></main>
     <nav class="tabs" aria-label="Principal">${NAV.slice(0, 2).map(link)}<button class="plus" aria-label="Anotar ou buscar" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${26}/></button>${link(NAV[3])}<button class=${cx(!['hoje', 'semana', 'metas'].includes(ui.page) && 'cur')} onClick=${() => openSheet('more')}><${Icon} n="menu" s=${22}/><span>Mais</span></button></nav>${over}`;
 }

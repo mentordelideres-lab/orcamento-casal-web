@@ -18,9 +18,13 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/feriados.js`: feriados estaduais, municipais e os que a pessoa inclui.
 - `js/agenda.js`: Google Agenda (pelo conector do Claude, só leitura) e arquivos `.ics`, com repetições.
 - `js/conexoes.js`: telas de agendas, cidade e feriados.
-- `js/leitor.js`: entende o que vem de fora (texto colado, `.xlsx`, `.csv`, `.ofx`, quadro do Trello em `.json`) e sugere o destino. Lê tudo no aparelho, sem biblioteca externa.
+- `js/jeitos.js`: os tipos de meta de cada área e as metas prontas. `js/medidas.js`: como cada tipo é mostrado e preenchido (rotina, lista, pessoas, dívidas, limite de gasto, número).
+- `js/leitor.js`: entende o que vem de fora (texto colado, `.xlsx`, `.csv`, `.ofx`, `.zip`, quadro do Trello em `.json`) e sugere o destino, no próprio aparelho.
+- `js/papel.js`: PDF e foto. O texto do PDF é lido no aparelho com o [pdf.js](https://mozilla.github.io/pdf.js/) (`js/pdf`, Apache 2.0, carregado só quando precisa). Foto e PDF escaneado são lidos pelo Claude, quando a pessoa pede.
 - `js/trazer.js`: tela de importação, com revisão antes de salvar, sem repetir o que já existe.
 - `js/gastos.js`: gastos de verdade por mês e categoria, comparados com o plano.
+- `js/contas.js`: contas com vencimento, parcelas, limites, previsão do mês, reserva de emergência e planilha.
+- `js/zap.js`: mensagens prontas para o WhatsApp e avisos em `.ics`. Nada é enviado sozinho.
 - `js/fx.js`: movimento, arrastar, deslizar e comemorações. Tudo respeita "reduzir movimento" do aparelho.
 - `js/nome.js`: o nome do app, em um lugar só.
 - `js/pages/`: uma tela por arquivo. `css/app.css`: todo o visual.

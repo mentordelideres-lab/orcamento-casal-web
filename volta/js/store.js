@@ -3,7 +3,7 @@
 //  local  → localStorage deste navegador
 //  exemplo→ só memória, nada é salvo
 import { today, addDays, ymd, dow } from './dates.js';
-import { AREAS } from './model.js';
+import { AREAS, live as feed } from './model.js';
 import { useLocal } from './feriados.js';
 import { g, build, syncGoogle, mins, merge, icsOps } from './agenda.js';
 
@@ -42,9 +42,10 @@ function derive() {
     careL: L('care').sort((a, b) => a.due < b.due ? -1 : 1), listsL: L('lists').sort(at), photosL: L('photos').sort(at),
     spend: raw.spend, vision: raw.vision['y' + cfg.year] || {}, cal: cal.L, calBy: cal.by,
   };
+  S.goalsAll.forEach(g => feed(g, S)); S.goalsL = S.goalsAll.filter(g => g.year === cfg.year);
   // O que saiu daqui para a agenda e voltou por ela não aparece duas vezes.
-  const own = new Set([...S.eventsL.map(e => e.title + '|' + e.start), ...S.goalsL.map(x => `Prazo: ${x.title}|${x.due}`), ...S.careL.map(c => c.name + '|' + c.due)]), dup = e => own.has(e.t + '|' + e.s);
-  if (own.size && cal.L.some(dup)) { S.cal = cal.L.filter(e => !dup(e)); S.calBy = {}; for (const d in cal.by) { const l = cal.by[d].filter(e => !dup(e)); if (l.length) S.calBy[d] = l; } }
+  const own = new Set([...S.eventsL.map(e => e.title + '|' + e.start), ...S.goalsL.map(x => `Prazo: ${x.title}|${x.due}`), ...S.careL.map(c => c.name + '|' + c.due), ...tasksL.filter(t => t.date).map(t => t.title + '|' + t.date)]), payDay = Object.fromEntries(S.moneyL.filter(l => l.day).map(l => [`Pagar: ${l.name}`, l.day])), dup = e => own.has(e.t + '|' + e.s) || (payDay[e.t] && (+e.s.slice(8) === payDay[e.t] || +e.s.slice(8) >= 28));
+  if (cal.L.some(dup)) { S.cal = cal.L.filter(e => !dup(e)); S.calBy = {}; for (const d in cal.by) { const l = cal.by[d].filter(e => !dup(e)); if (l.length) S.calBy[d] = l; } }
   // Blocos de hora marcada do dia: [início, fim, item]. Vêm da agenda, dos eventos do ano e das tarefas com hora.
   S.blocks = d => [
     ...(S.calBy[d] || []).filter(e => e.h && e.s === d).map(e => [mins(e.h), Math.min(1440, mins(e.h) + Math.max(15, e.m)), { ...e, type: 'cal' }]),

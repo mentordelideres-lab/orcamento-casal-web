@@ -1,4 +1,4 @@
-// Lê o que a pessoa já tem em outro lugar: texto colado, planilha (.xlsx, .csv), extrato (.ofx) e quadro do Trello (.json).
+// Lê o que a pessoa já tem em outro lugar: texto colado, planilha (.xlsx, .csv), extrato (.ofx, .pdf) e quadro do Trello (.json).
 // Tudo acontece no aparelho. Entra arquivo ou texto, sai uma lista de itens prontos para revisar.
 import { today, ymd, addDays, iso, toDate, parseQuick, cap } from './dates.js';
 
@@ -99,8 +99,13 @@ export async function readFile(f) {
   const name = f.name.replace(/\.\w+$/, '').slice(0, 60), ext = f.name.match(/\.(\w+)$/)?.[1].toLowerCase() || '', buf = await f.arrayBuffer(), h = new Uint8Array(buf.slice(0, 4));
   if (f.size > 3e7) throw new Error('grande');
   if (h[0] === 0xd0 && h[1] === 0xcf) throw new Error('xls');
-  if (h[0] === 0x25 && h[1] === 0x50 && h[2] === 0x44) throw new Error('pdf');
-  if (h[0] === 0x50 && h[1] === 0x4b) { if (ext && ext !== 'xlsx' && ext !== 'xlsm') throw new Error(ext === 'numbers' || ext === 'ods' ? 'outra' : 'zip'); return { name, sheets: await xlsx(buf) }; }
+  if (h[0] === 0x25 && h[1] === 0x50 && h[2] === 0x44) return (await import('./papel.js')).pdf(buf, name);
+  if (h[0] === 0x50 && h[1] === 0x4b) {
+    if (ext === 'numbers' || ext === 'ods') throw new Error('outra'); if (ext === 'xlsx' || ext === 'xlsm') return { name, sheets: await xlsx(buf) };
+    const z = await unzip(buf); if (z.F['xl/workbook.xml']) return { name, sheets: await xlsx(buf) }; // conversa exportada do WhatsApp, tabela do Notion
+    const n = Object.keys(z.F).filter(k => /\.(csv|txt|md)$/i.test(k) && !/__MACOSX/.test(k)).sort((a, b) => /_all\.csv$/.test(b) - /_all\.csv$/.test(a) || /csv$/i.test(b) - /csv$/i.test(a))[0]; if (!n) throw new Error('zip');
+    const t = await z.text(n), rows = grid(t, /csv$/i.test(n)), nm = /_chat\.txt$/i.test(n) ? name : n.split('/').pop().replace(/\.\w+$/, '').replace(/\s[\da-f]{32}(_all)?$/, '').slice(0, 60); return rows ? { name: nm, sheets: [{ name: '', rows }] } : { name: nm, text: t };
+  }
   const t = decode(buf); if (t.includes('\u0000')) throw new Error('formato');
   if (ext === 'ofx' || /<OFX>/i.test(t.slice(0, 3000))) { const rows = ofx(t); if (rows.length < 2) throw new Error('vazio'); return { name, bank: true, sheets: [{ name: '', rows }] }; }
   if (ext === 'json' || /^\s*\{/.test(t)) { let j; try { j = JSON.parse(t); } catch (e) { throw new Error('formato'); } if (j.app === 'volta') return { backup: j }; if (Array.isArray(j.cards) && Array.isArray(j.lists)) return { name: j.name || name, sheets: [{ name: '', rows: trello(j) }] }; throw new Error('formato'); }
@@ -172,6 +177,7 @@ export function lines(text) {
   const raw = text.replace(/\r/g, '').split('\n').map(l => l.replace(/[\u200b\u200e\u200f\u2028]/g, '').replace(/^\s*\[?\d{1,2}\/\d{1,2}\/\d{2,4},?\s\d{1,2}:\d{2}(?::\d{2})?\]?\s*(?:-\s*)?[^:\d]{1,40}:\s+/, '')), BUL = /^\s*(?:[-–—•●▪◦*·‣+]|\d{1,3}[.)])\s+/, BOX = /^\s*(?:[-*]\s+)?(?:\[( |x|X)?\]|([☐□◻⬜🔲])|([☑✅✔✓🗹☒]))\uFE0F?\s*/u;
   const mk = raw.filter(l => l.trim() && (BUL.test(l) || BOX.test(l))).length, tot = raw.filter(l => l.trim()).length, out = []; let g = '', first = true;
   raw.forEach((l, i) => {
+    if (/^\s*(<m[íi]dia oculta>|<media omitted>|(imagem|áudio|vídeo|figurinha|documento|GIF) (ocultad[ao]|omitid[ao])|mensagem apagada|as mensagens e ligações são protegidas)/i.test(l)) return;
     if (!l.trim()) { first = true; return; }
     const b = l.match(BOX), bul = b || BUL.test(l), nextIs = raw.slice(i + 1).find(x => x.trim()), md = l.match(/^\s*#{1,6}\s+(.*)$/) || (!bul && l.match(/^\s*\*{1,2}([^*]+)\*{1,2}:?\s*$/)); let s = (b ? l.slice(b[0].length) : l.replace(BUL, '')).replace(/\s+/g, ' ').trim(), done = !!b && (/x/i.test(b[1] || '') || !!b[3]);
     const st = s.match(/^~{1,2}(.+?)~{1,2}$/); if (st) { s = st[1]; done = true; } s = s.replace(/^\*{1,2}(.+?)\*{1,2}$/, '$1');
@@ -186,6 +192,7 @@ export function lines(text) {
 export const KINDS = [['lista', 'Lista'], ['tarefa', 'Tarefas'], ['gasto', 'Gastos'], ['conta', 'Contas do ano'], ['prazo', 'Prazos'], ['meta', 'Metas'], ['habito', 'Hábitos']];
 const hint = s => { const p = plain(s); return /\b(metas?|objetivos?|goals?|resolucoes)\b/.test(p) ? 'meta' : /\bhabit/.test(p) ? 'habito' : /\b(vencimentos?|prazos?|documentos)\b/.test(p) ? 'prazo' : /\b(orcamento|contas? fixas?|contas|budget|custos? fixos?)\b/.test(p) ? 'conta' : /\b(gastos?|despesas|extrato|fatura)\b/.test(p) ? 'gasto' : /\b(tarefas?|afazeres|pendencias|to ?dos?|tasks?)\b/.test(p) ? 'tarefa' : ''; };
 export function open(src, sheet = 0, over) { // junta leitura + palpite do destino
+  if (src.recs) { const n = {}; src.recs.forEach(r => { n[r.to] = (n[r.to] || 0) + 1; }); const k = Object.keys(n); return { R: src.recs, kind: k.length > 1 ? 'misto' : k[0] || 'lista', mix: true }; }
   if (src.text != null) {
     const g = grid(src.text); if (g) return open({ ...src, text: null, sheets: [{ name: '', rows: g }] }, 0, over);
     const R = lines(src.text), n = R.length || 1, sure = R.filter(r => cashLine(r.t)?.sure).length / n, any = R.filter(r => { const c = cashLine(r.t); return c && (c.sure || Math.abs(c.v) >= 5); }).length / n, dat = R.filter(r => dateLine(r.t, 'past').d).length / n, qd = R.filter(r => parseQuick(r.t).date || parseQuick(r.t).time).length / n, h = hint((src.name || '') + ' ' + (R[0]?.g || ''));
@@ -218,10 +225,11 @@ export const areaOf = t => AREA.find(a => a[1].test(plain(t)))?.[0] || 'proposit
 // ---------- itens finais ----------
 // opt: { flip, list, rules }. Cada item: { K: destino, t, ... , off, why }.
 export function items(src, kind, opt = {}) {
+  if (kind === 'misto') return src.R.flatMap((r, i) => items({ ...src, R: [r] }, opt.to?.[i] || r.to, opt));
   const R = src.R, L = [], num = R.filter(r => r.v != null && !SKIP.test(plain(r.t))), neg = num.filter(r => r.v < 0).length, signed = src.bank || R.some(r => r.sg && r.v > 0 && src.T?.C.cr != null) || (neg > 0 && neg >= num.length * .25); // extrato: negativo sai. Fatura: positivo é gasto.
   for (const r of R) {
-    if (kind === 'lista') L.push({ K: kind, g: r.g || opt.list || 'Minha lista', t: r.t, done: r.done });
-    else if (kind === 'tarefa') { const q = r.txt || !r.date ? parseQuick(r.t) : { title: r.t }, d = r.date ? day(r.date, 'next', r.us) : q.date; L.push({ K: kind, t: q.title || r.t, date: d && d < today() && !r.done ? null : d || null, time: q.time || null, mins: q.mins || 30, done: r.done, late: !!(d && d < today() && !r.done), ...(r.done ? { off: true, why: 'já feita' } : {}) }); }
+    if (kind === 'lista') L.push({ K: kind, g: (typeof r.g === 'string' && r.g) || opt.list || 'Minha lista', t: r.t, done: r.done });
+    else if (kind === 'tarefa') { const q = r.ai ? { title: r.t, time: r.time, mins: r.mins } : r.txt || !r.date ? parseQuick(r.t) : { title: r.t }, d = r.date ? day(r.date, 'next', r.us) : q.date; L.push({ K: kind, t: q.title || r.t, date: d && d < today() && !r.done ? null : d || null, time: q.time || null, mins: q.mins || 30, done: r.done, late: !!(d && d < today() && !r.done), ...(r.done ? { off: true, why: 'já feita' } : {}) }); }
     else if (kind === 'gasto' || kind === 'conta') {
       let { t, v, k } = r, d = r.date ? day(r.date, 'past', r.us) : null, i;
       if (r.txt) { let x = kind === 'gasto' ? dateLine(t, 'past') : { t }, c = cashLine(x.t); if (!c) { L.push({ K: kind, t, v: 0, off: true, why: 'sem valor', dead: true }); continue; } if (kind === 'gasto' && !x.d) { const y = dateLine(c.t, 'past'); if (y.d) { x = y; c.t = y.t; } } t = c.t; v = c.v; d = x.d; }
@@ -230,7 +238,7 @@ export function items(src, kind, opt = {}) {
       i = k ? k === 'in' : signed ? v > 0 : r.txt ? isIn(plain(t)) : v < 0; if (opt.flip) i = !i; const skip = SKIP.test(plain(t));
       L.push({ K: kind, t: t.replace(/\s+/g, ' ').slice(0, 120), d: d || today(), v: Math.round(Math.abs(v) * 100) / 100, k: i ? 'in' : 'out', c: i ? 'Entrada' : opt.rules?.[plain(t)] || (r.cat ? cap(r.cat.toLowerCase()) : catOf(t)), nod: !d, ...(skip ? { off: true, why: 'não é gasto novo' } : d && d > today() ? { off: true, why: 'data futura' } : {}) });
     }
-    else if (kind === 'prazo') { const q = r.txt ? parseQuick(r.t) : null, x = r.txt ? dateLine(r.t, 'next') : null, d = r.date ? day(r.date, 'next', r.us) : x?.d || q?.date; L.push({ K: kind, t: x?.d ? x.t : q?.title || r.t, due: d || '', ...(d ? {} : { off: true, dead: true, why: 'sem data' }) }); }
+    else if (kind === 'prazo') { const q = r.txt ? parseQuick(r.t) : null, x = r.txt ? dateLine(r.t, 'next') : null, d = r.date ? day(r.date, 'next', r.us) : x?.d || q?.date; L.push({ K: kind, t: x?.d ? x.t : q?.title || r.t, due: d || '', ...(r.ai && r.v ? { v: r.v } : {}), ...(d ? {} : { off: true, dead: true, why: 'sem data' }) }); }
     else if (kind === 'meta') { const d = r.date ? day(r.date, 'next', r.us) : null; L.push({ K: kind, t: r.t, area: areaOf(r.t + ' ' + (r.cat || '')), due: d && d > today() ? d : '', done: r.done, ...(r.done ? { off: true, why: 'já concluída' } : {}) }); }
     else { const m = plain(r.t).match(/(\d)\s?(?:x|vezes)(?:\s?(?:por|na|\/)\s?semana)?/); L.push({ K: kind, t: m ? r.t.replace(/[\s,(–-]*\d\s?(?:x|vezes)(?:\s?(?:por|na|\/)\s?semana)?\)?/i, '').trim() || r.t : r.t, per: m ? Math.min(7, +m[1]) : 0, area: areaOf(r.t) }); }
   }
@@ -239,8 +247,9 @@ export function items(src, kind, opt = {}) {
 // ---------- gastos por mês, sem duplicar ----------
 const key = r => `${r.d}|${r.k}|${Math.round(r.v * 100)}|${plain(r.t)}`;
 export function spendOps(rows, have, uid) {
-  const n = {}, seen = {}, by = {}; let add = 0, dup = 0;
+  const n = {}, seen = {}, by = {}, hand = Object.values(have).flatMap(m => m.rows || []).filter(r => r.b || r.g), T = d => Date.parse(d) / 864e5; let add = 0, dup = 0;
   for (const m of Object.values(have)) for (const r of m.rows || []) n[key(r)] = (n[key(r)] || 0) + 1;
-  rows.forEach((r, j) => { const k = key(r); seen[k] = (seen[k] || 0) + 1; if (seen[k] <= (n[k] || 0)) { dup++; return; } add++; (by[r.d.slice(0, 7)] ||= []).push({ i: uid() + j, d: r.d, t: r.t, v: r.v, k: r.k, c: r.c }); });
+  rows.forEach((r, j) => { const k = key(r); seen[k] = (seen[k] || 0) + 1; if (seen[k] <= (n[k] || 0)) { dup++; return; } const h = r.k === 'out' ? hand.findIndex(x => Math.abs(x.v - r.v) < .02 && Math.abs(T(x.d) - T(r.d)) <= 6) : -1; if (h >= 0) { hand.splice(h, 1); dup++; return; } add++; // conta paga ou parcela que você já tinha anotado
+    (by[r.d.slice(0, 7)] ||= []).push({ i: uid() + j, d: r.d, t: r.t, v: r.v, k: r.k, c: r.c }); });
   return { add, dup, ops: Object.entries(by).map(([m, L]) => ['spend', m, { rows: [...(have[m]?.rows || []), ...L].sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0) }]) };
 }

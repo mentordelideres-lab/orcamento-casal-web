@@ -3,9 +3,10 @@ import { gaps, clock, hhm, mins } from '../agenda.js';
 import { kindText } from '../feriados.js';
 import { Nudge } from '../conexoes.js';
 import { swipe, buzz } from '../fx.js';
+import { bills, dueSoon, whenDue, pay } from '../contas.js';
 import { get, ui, ping, dayPatch, write, openSheet, toast } from '../store.js';
 import { today, addDays, diff, fmt, cap, ymd, yearDays, holidayOn, rel, parseQuick } from '../dates.js';
-import { habitDue, mark, weekCount, habitPlan, areaColor, MOODS, dayStat, hm, load, capFor, uid } from '../model.js';
+import { habitDue, mark, weekCount, habitPlan, areaColor, MOODS, dayStat, hm, load, capFor, uid, brl } from '../model.js';
 
 export function toggleHabit(h, d, v) {
   const S = get(), cur = mark(S.days, h, d), nv = v ?? (cur ? 0 : 1);
@@ -87,7 +88,7 @@ export function Hoje() {
   const S = get(), d = ui.date, now = today(), y = S.cfg.year, n = diff(ymd(y, 0, 1), d) + 1, N = yearDays(y), D = S.days[d] || {}, isT = d === now, fut = d > now;
   const ts = S.tasksBy[d] || [], hs = S.habitsL.filter(h => habitDue(h, d)), st = dayStat(S, d), cap_ = capFor(S, d), ld = load(ts);
   const late = isT ? S.tasksL.filter(t => t.date && t.date < now && !t.done && diff(t.date, now) < 60) : [];
-  const evs = S.eventsL.filter(e => e.start <= d && e.end >= d), hol = holidayOn(d), cals = S.calBy[d] || [], nowM = new Date().getHours() * 60 + new Date().getMinutes(), care = S.careL.filter(c => isT ? c.due <= addDays(d, 7) : c.due === d);
+  const evs = S.eventsL.filter(e => e.start <= d && e.end >= d), hol = holidayOn(d), cals = S.calBy[d] || [], nowM = new Date().getHours() * 60 + new Date().getMinutes(), care = S.careL.filter(c => isT ? c.due <= addDays(d, 7) : c.due === d), due = isT ? dueSoon(S) : bills(S, d.slice(0, 7)).filter(b => b.d === d && !b.pay);
   const pick = x => { ui.date = x; ping(); };
   const moveAll = (to, msg) => write(late.map(t => ['tasks', t.id, to === undefined ? null : { ...t, date: to }]), msg);
   return html`<div class="page hoje">
@@ -107,11 +108,12 @@ export function Hoje() {
         <section><div class="sh"><h2>Plano do dia</h2><span class=${cx('capn', ld > cap_ && 'over')}>${ts.length ? (ld > cap_ ? `${hm(ld)} planejadas. Cabem ${hm(cap_)}.` : ld ? `${hm(ld)} pela frente` : 'Tudo feito') : ''}</span></div>
           <${Flip} class="tasks">${ts.map(t => html`<${Task} key=${t.id} t=${t}/>`)}<//>
           <${AddLine} date=${d} placeholder=${ts.length ? 'Mais alguma coisa? Ex.: dentista sexta 14h' : 'O que faria este dia valer? Ex.: caminhar 30min'}/>${d >= now && ts.some(t => !t.done && !t.time) ? html`<button class="btn sm ghost fitb" onClick=${() => fitDay(d)}><${Icon} n="relogio" s=${16}/>Dar horário às tarefas</button>` : null}</section>
-        ${evs.length || hol || care.length || cals.length ? html`<section><div class="sh"><h2>Na agenda</h2><button class="btn sm ghost" onClick=${() => openSheet('agendas')}>Agendas</button></div><ul class="agenda">
+        ${evs.length || hol || care.length || due.length || cals.length ? html`<section><div class="sh"><h2>Na agenda</h2><button class="btn sm ghost" onClick=${() => openSheet('agendas')}>Agendas</button></div><ul class="agenda">
           ${hol ? html`<li><${Icon} n="bandeira"/><span>${hol.name}</span><small>${kindText(hol)}</small></li>` : null}
           ${cals.map(e => html`<li key=${e.id} class=${cx(isT && e.h && mins(e.h) + e.m < nowM && 'gone')} style=${{ '--c': e.color }}><i class="cd"></i><button class="tl" onClick=${() => openSheet('cal', { id: e.id })}>${e.t}</button><small>${e.h && e.s === d ? clock(mins(e.h)) + (e.m ? ` às ${clock((mins(e.h) + e.m) % 1440)}` : '') : e.e > e.s ? `até ${fmt.day(e.e)}` : 'dia todo'}</small></li>`)}
           ${evs.map(e => html`<li><${Icon} n=${e.kind === 'viagem' ? 'aviao' : e.kind === 'aniversario' ? 'bolo' : 'agendar'}/><button class="tl" onClick=${() => openSheet('event', { id: e.id })}>${e.title}</button><small>${e.time || (e.end > e.start ? `até ${fmt.day(e.end)}` : 'dia todo')}</small></li>`)}
-          ${care.map(c => html`<li class=${c.due < now ? 'late' : ''}><${Icon} n="relogio"/><button class="tl" onClick=${() => openSheet('care', { id: c.id })}>${c.name}</button><small>${c.due < now ? 'venceu ' : 'vence '}${rel(c.due)}</small></li>`)}</ul></section>` : null}
+          ${care.map(c => html`<li class=${c.due < now ? 'late' : ''}><${Icon} n="relogio"/><button class="tl" onClick=${() => openSheet('care', { id: c.id })}>${c.name}</button><small>${c.due < now ? 'venceu ' : 'vence '}${rel(c.due)}</small></li>`)}
+          ${due.map(b => html`<li key=${b.id + b.d} class=${cx('bl', b.late && 'late')}><${Icon} n="dinheiro"/><button class="tl" onClick=${() => openSheet('money', { id: b.id })}>${b.t}, ${brl(b.v)}<small>${whenDue(b.d)}</small></button><button class="btn sm ghost" onClick=${() => pay(b)}>Paguei</button></li>`)}</ul></section>` : null}
         <section><div class="sh"><h2>Hábitos</h2>${hs.length ? html`<span class="capn"><span class="ticks" aria-hidden="true">${hs.map((h, i) => html`<i class=${i < st.hd ? 'on' : ''}></i>`)}</span>${st.hd} de ${hs.length}</span>` : null}</div>
           ${hs.length ? html`<ul class="habs">${hs.map(h => { const m = mark(S.days, h, d); return html`<li key=${h.id} class=${cx(m && 'on')} onPointerDown=${e => swipe(e, { right: () => toggleHabit(h, d) })} style=${{ '--c': areaColor(h.area) }}>
             <${Check} on=${m > 0} half=${m === .5} label=${h.title} color=${areaColor(h.area)} onClick=${() => toggleHabit(h, d)}/>

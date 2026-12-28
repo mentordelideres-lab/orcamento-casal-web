@@ -1,4 +1,5 @@
 import { today, addDays, diff, dow, weekDays, weekStart, ymd, MONTHS } from './dates.js';
+export { TEMPLATES } from './jeitos.js';
 
 export const AREAS = [
   { id: 'saude', name: 'Saúde', icon: 'saude', ask: 'Corpo, sono, energia' },
@@ -16,30 +17,13 @@ export const MOODS = ['Difícil', 'Cansativo', 'Normal', 'Bom', 'Ótimo'];
 export const FEEL = ['leve', 'presente', 'em paz', 'com energia', 'criatividade', 'coragem', 'curiosidade', 'organização', 'liberdade', 'confiança', 'gratidão', 'em movimento', 'conexão', 'descanso', 'orgulho', 'foco'];
 export const WORDS = ['Presença', 'Coragem', 'Constância', 'Leveza', 'Construir', 'Cuidar', 'Simplificar', 'Expandir'];
 
-const st = (...a) => a.map(([text, m]) => ({ text, m }));
-// m = mês sugerido (0 a 11). habit entra como sugestão no começo.
-export const TEMPLATES = [
-  { area: 'saude', title: 'Me exercitar 3 vezes por semana', why: 'Ter energia para o resto da vida', steps: st(['Fazer um check-up', 0], ['Escolher a atividade e o lugar', 0], ['Completar 12 treinos no mês', 2], ['Rever a rotina e ajustar', 5], ['Fazer uma prova ou desafio', 9]), habit: { title: 'Treinar', mode: 'times', per: 3, min: '10 minutos de caminhada', when: 'acordar' } },
-  { area: 'saude', title: 'Dormir melhor', why: 'Acordar com disposição', steps: st(['Definir horário fixo de deitar', 0], ['Tirar o celular do quarto', 0], ['Rever cafeína à tarde', 1], ['Média de 7h por um mês', 3]), habit: { title: 'Deitar sem tela', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], min: 'Celular longe por 15 minutos', when: 'escovar os dentes à noite' } },
-  { area: 'saude', title: 'Colocar os exames em dia', why: 'Cuidar antes de precisar', steps: st(['Marcar clínico geral', 0], ['Fazer os exames pedidos', 1], ['Dentista', 2], ['Oftalmologista', 4]) },
-  { area: 'trabalho', title: 'Dar o próximo passo na carreira', why: 'Crescer com intenção', steps: st(['Escrever onde quero estar em dezembro', 0], ['Conversar com minha liderança', 1], ['Concluir um projeto de destaque', 5], ['Atualizar currículo e portfólio', 6], ['Avaliar o avanço e decidir', 10]) },
-  { area: 'trabalho', title: 'Tirar um projeto do papel', why: 'Parar de adiar uma ideia minha', steps: st(['Descrever a ideia em uma página', 0], ['Conversar com 5 possíveis clientes', 1], ['Lançar a primeira versão', 3], ['Primeira venda', 5], ['Rever e melhorar', 8]), habit: { title: 'Avançar no meu projeto', mode: 'times', per: 3, min: 'Abrir e escrever uma linha', when: 'terminar o jantar' } },
-  { area: 'dinheiro', title: 'Montar minha reserva de emergência', why: 'Dormir com tranquilidade', kind: 'number', unit: 'R$', from: 0, target: 12000, steps: st(['Descobrir meu custo mensal', 0], ['Escolher onde guardar', 0], ['Programar a transferência automática', 1]) },
-  { area: 'dinheiro', title: 'Quitar minhas dívidas', why: 'Liberar dinheiro e cabeça', steps: st(['Listar todas as dívidas e juros', 0], ['Renegociar a mais cara', 1], ['Quitar a primeira', 4], ['Quitar o restante', 10]) },
-  { area: 'relacoes', title: 'Estar mais presente com quem amo', why: 'É o que fica', steps: st(['Listar as pessoas que quero perto', 0], ['Marcar um encontro por mês', 0], ['Planejar uma viagem em família', 5], ['Organizar um encontro de amigos', 8]), habit: { title: 'Refeição sem celular', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], min: 'Os primeiros 10 minutos', when: 'sentar à mesa' } },
-  { area: 'aprender', title: 'Ler 12 livros', why: 'Trocar tela por repertório', kind: 'number', unit: 'livros', from: 0, target: 12, steps: st(['Montar a lista do ano', 0], ['Deixar um livro na cabeceira', 0]), habit: { title: 'Ler', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], min: 'Uma página', when: 'deitar na cama' } },
-  { area: 'aprender', title: 'Avançar em um idioma', why: 'Abrir portas e viajar melhor', steps: st(['Fazer teste de nível', 0], ['Escolher curso ou professor', 0], ['Ver um filme sem legenda', 5], ['Conversar 30 minutos com nativo', 8], ['Refazer o teste de nível', 11]), habit: { title: 'Praticar o idioma', mode: 'times', per: 4, min: 'Uma lição de 5 minutos', when: 'tomar café' } },
-  { area: 'casa', title: 'Deixar a casa com a minha cara', why: 'Gostar de voltar para casa', steps: st(['Destralhar um cômodo por mês', 0], ['Resolver os consertos pendentes', 2], ['Renovar um ambiente', 5], ['Organizar documentos', 7]), habit: { title: 'Arrumar por 10 minutos', mode: 'days', days: [0, 1, 2, 3, 4], min: 'Guardar 5 coisas', when: 'chegar em casa' } },
-  { area: 'lazer', title: 'Fazer a viagem que venho adiando', why: 'Viver, não só planejar', steps: st(['Escolher destino e datas', 0], ['Definir o orçamento', 1], ['Comprar passagens', 2], ['Reservar hospedagem', 3], ['Viajar', 6]) },
-  { area: 'lazer', title: 'Voltar a um hobby', why: 'Ter algo só meu', steps: st(['Escolher o hobby', 0], ['Separar material e horário', 0], ['Mostrar algo que fiz', 5]), habit: { title: 'Tempo do hobby', mode: 'times', per: 1, min: '15 minutos', when: 'almoçar no sábado' } },
-  { area: 'proposito', title: 'Contribuir com uma causa', why: 'Fazer parte de algo maior', steps: st(['Escolher a causa', 1], ['Visitar ou conversar com o projeto', 2], ['Participar uma vez por mês', 3]) },
-  { area: 'proposito', title: 'Cuidar da minha vida interior', why: 'Ter um eixo nos dias difíceis', steps: st(['Definir minha prática diária', 0], ['Fazer um retiro ou dia de silêncio', 5]), habit: { title: 'Momento de silêncio', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], min: 'Três respirações', when: 'acordar' } },
-];
 export function goalFrom(t, year) {
   const n = today(), start = n > ymd(year, 0, 1) && n <= ymd(year, 11, 31) ? n : ymd(year, 0, 1);
   return {
     title: t.title, why: t.why || '', area: t.area, kind: t.kind || 'steps', unit: t.unit || '', from: t.from || 0, now: t.from || 0, target: t.target || 0, log: [],
     start, due: t.due || ymd(year, 11, 31), year, status: 'active', focus: false, ifOb: t.ifOb || '', ifPlan: t.ifPlan || '',
+    ...(t.way ? { way: t.way, x: { ...(t.x || {}) } } : {}), ...(t.kind === 'freq' ? { per: t.per || 1, by: t.by || 'w', marks: {} } : {}), ...(t.kind === 'cap' ? { cat: t.cat || '', max: t.max || 0 } : {}),
+    ...(t.kind === 'list' ? { items: (t.items || []).map(x => ({ id: uid(), t: x, s: 0 })) } : {}), ...(t.kind === 'people' ? { people: [] } : {}), ...(t.kind === 'debts' ? { debts: [], pay: 0 } : {}),
     steps: (t.steps || []).map(s => ({ id: uid(), text: s.text, m: s.m ?? null, done: false })), at: Date.now(),
   };
 }
@@ -77,12 +61,33 @@ export const hm = m => m < 60 ? `${m}min` : `${Math.floor(m / 60)}h${m % 60 ? St
 export const capFor = (S, d) => Math.max(0, (dow(d) > 4 ? S.cfg.capWeekend : S.cfg.capWeek) - (S.offMins?.(d) || 0));
 
 // ---------- metas ----------
+// O que a meta precisa saber do resto do app (hábitos marcados, gastos do mês). Fica em g.$, fora do que é salvo.
+export function live(g, S) {
+  let v = null;
+  if (g.kind === 'freq') { const D = new Set(Object.keys(g.marks || {}).filter(d => g.marks[d])), H = S.habitsAll.filter(h => h.goalId === g.id); if (H.length) for (const d in S.days) if (H.some(h => (S.days[d].h || {})[h.id] > 0)) D.add(d); v = { D: [...D].filter(d => d >= g.start && d <= g.due).sort(), H }; }
+  if (g.kind === 'cap') { const n = today().slice(0, 7), a = g.start.slice(0, 7), b = g.due.slice(0, 7), M = []; for (let k = +a.slice(0, 4) * 12 + +a.slice(5) - 1; M.length < 24; k++) { const m = `${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`; if (m > b) break; const doc = S.spend[m], x = spent(doc).cats[g.cat] || 0; M.push({ m, v: x, has: !!doc?.rows?.length, past: m < n, cur: m === n, over: x > g.max }); } v = { M }; }
+  Object.defineProperty(g, '$', { value: v || {}, enumerable: false, configurable: true }); return g;
+}
+const months = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5, 7) - +a.slice(5, 7) + 1;
+export const planN = (g, to = g.due) => { const d = to < g.due ? to : g.due; return d < g.start ? 0 : Math.max(1, Math.round((g.by === 'm' ? diff(g.start, d) / 30.4 : diff(g.start, d) / 7) * (g.per || 1))); };
+export const doneN = g => (g.$?.D || Object.keys(g.marks || {})).length;
+export const wantN = g => g.target > 0 ? g.target : (g.items || []).length;
+// Dias além do combinado sem ver a pessoa (negativo: ainda no prazo). Sem encontro anotado, conta desde que ela entrou na meta.
+export const lastOf = p => [...(p.log || [])].sort().pop() || '';
+export const lateBy = (p, ref = today()) => diff(lastOf(p) || p.since || ref, ref) - p.every;
+export const owed = g => (g.debts || []).reduce((a, d) => a + (+d.v || 0), 0);
 export function progress(g) {
-  if (g.status === 'done') return 1;
-  if (g.kind === 'number') return g.target === g.from ? 0 : Math.max(0, Math.min(1, (g.now - g.from) / (g.target - g.from)));
+  if (g.status === 'done') return 1; const c = v => Math.max(0, Math.min(1, v || 0));
+  if (g.kind === 'number') return g.target === g.from ? 0 : c((g.now - g.from) / (g.target - g.from));
+  if (g.kind === 'freq') return c(doneN(g) / planN(g));
+  if (g.kind === 'list') return wantN(g) ? c((g.items || []).filter(i => i.s === 2).length / wantN(g)) : 0;
+  if (g.kind === 'people') { const P = g.people || []; return P.length ? P.reduce((a, p) => a + c((p.log || []).filter(d => d >= g.start && d <= g.due).length / Math.max(1, Math.floor(diff(g.start, g.due) / p.every))), 0) / P.length : 0; }
+  if (g.kind === 'debts') { const t = (g.debts || []).reduce((a, d) => a + (+d.v0 || 0), 0); return t ? c(1 - owed(g) / t) : 0; }
+  if (g.kind === 'cap') { const M = g.$?.M || []; return M.length ? M.filter(m => m.past && m.has && !m.over).length / M.length : 0; }
   return g.steps.length ? g.steps.filter(s => s.done).length / g.steps.length : 0;
 }
 export function expected(g, ref = today()) {
+  if (g.kind === 'cap') { const M = g.$?.M || []; return M.length ? M.filter(m => m.past).length / M.length : 0; }
   const t = diff(g.start, g.due); return t <= 0 ? 1 : Math.max(0, Math.min(1, diff(g.start, ref) / t));
 }
 export function pace(g) {
@@ -90,8 +95,19 @@ export function pace(g) {
   if (g.status === 'paused') return { k: 'mute', t: 'Em pausa' };
   const n = today(); if (n < g.start) return { k: 'mute', t: `Começa em ${MONTHS[+g.start.slice(5, 7) - 1]}` };
   if (n > g.due) return { k: 'warn', t: 'Prazo passou' };
+  if (g.kind === 'people') { const P = g.people || [], l = P.filter(p => lateBy(p) > 0).length; return !P.length ? { k: 'mute', t: 'Falta dizer quem' } : l ? { k: 'warn', t: l === 1 ? 'Uma pessoa esperando' : `${l} pessoas esperando` } : { k: 'ok', t: 'Todos em dia' }; }
+  if (g.kind === 'cap') { const c = (g.$?.M || []).find(m => m.cur); return !c?.has ? { k: 'mute', t: 'Sem gastos anotados no mês' } : c.over ? { k: 'warn', t: 'Passou do limite no mês' } : c.v > g.max * .85 ? { k: 'warn', t: 'Quase no limite' } : { k: 'ok', t: 'Dentro do limite' }; }
+  if (g.kind === 'debts' && g.debts?.length && !owed(g)) return { k: 'ok', t: 'Tudo quitado' };
+  if (g.kind === 'freq') { if (diff(g.start, n) < 7) return { k: 'ok', t: 'Começando' }; const r = doneN(g) / Math.max(1, planN(g, addDays(n, -1))); return r < .6 ? { k: 'warn', t: 'Pede atenção' } : r > 1.12 ? { k: 'ok', t: 'Além do combinado' } : { k: 'ok', t: 'No ritmo' }; }
   const d = progress(g) - expected(g);
   return d < -.12 ? { k: 'warn', t: 'Pede atenção' } : d > .1 ? { k: 'ok', t: 'Adiantada' } : { k: 'ok', t: 'No ritmo' };
+}
+// Quanto falta por mês até o prazo.
+export const perMonth = g => { const n = today(), a = n > g.start ? n : g.start; return (g.target - g.now) / Math.max(1, months(a, g.due)); };
+// Simula o pagamento das dívidas: primeiro a de juros mais altos. Devolve meses e juros pagos, ou null se nunca acaba.
+export function payoff(debts, pay) {
+  const D = debts.filter(d => d.v > 0).map(d => ({ v: +d.v, j: (+d.j || 0) / 100 })).sort((a, b) => b.j - a.j || a.v - b.v); if (!D.length) return { n: 0, j: 0 }; if (!(pay > 0)) return null;
+  let j = 0; for (let n = 1; n <= 600; n++) { let m = pay; for (const d of D) { const i = d.v * d.j; d.v += i; j += i; } for (const d of D) { const x = Math.min(m, d.v); d.v -= x; m -= x; } if (D.every(d => d.v < .01)) return { n, j }; } return null;
 }
 export const nextStep = g => g.steps.filter(s => !s.done).sort((a, b) => (a.m ?? 99) - (b.m ?? 99))[0];
 
