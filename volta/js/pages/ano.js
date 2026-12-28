@@ -1,5 +1,6 @@
 import { html, useState, Icon, Dial, cx, Num, Flip } from '../ui.js';
 import { get, ui, openSheet, write, cfg } from '../store.js';
+import { Ferias, irFerias } from '../descanso.js';
 import { kindText } from '../feriados.js';
 import { buzz } from '../fx.js';
 import { today, addDays, diff, ymd, yearDays, MONTHS, MON, monthDays, dow, holidays, holidayOn, folgas, fmt, range, cap, WD, rel } from '../dates.js';
@@ -34,7 +35,7 @@ export function Ano() {
     <section class="field jab"><div class="wrap yearhero">
       <${Dial} full sel=${ui.date} onPick=${goDay} center=${center}><h1>${y}</h1><p class="sub">${now < y0 ? `começa ${rel(y0)}` : now > y1 ? 'volta completa' : left === 1 ? 'último dia' : html`<${Num} v=${left}/> dias pela frente`}</p>${good ? html`<p class="sub2">${good} ${good === 1 ? 'dia aceso' : 'dias acesos'}</p>` : null}<//>
       <div class="upn"><h2>O que vem por aí</h2><ul>${next.map(n => html`<li key=${n.d + n.t}><button onClick=${n.f}><${Icon} n=${n.k}/><span>${n.t}</span><small>${fmt.short(n.d)}</small></button></li>`)}</ul>
-        <div class="row"><button class="btn sun" onClick=${() => openSheet('event', {})}><${Icon} n="mais" s=${18}/>Marcar no ano</button><button class="btn line" onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${18}/>Feriados</button><button class="btn line" onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${18}/>Agendas</button></div>
+        <div class="row"><button class="btn sun" onClick=${() => openSheet('event', {})}><${Icon} n="mais" s=${18}/>Marcar no ano</button><button class="btn line" onClick=${irFerias}><${Icon} n="aviao" s=${18}/>Férias</button><button class="btn line" onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${18}/>Feriados</button><button class="btn line" onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${18}/>Agendas</button></div>
         <p class="legend"><span><i class="l1"></i>dia vivido</span><span><i class="l2"></i>feriado</span>${S.cfg.places.length ? html`<span><i class="l2 loc"></i>feriado local</span>` : null}<span><i class="l3"></i>evento</span><span><i class="l4"></i>prazo de meta</span></p></div>
     </div></section>
     <div class="wrap stack">
@@ -42,6 +43,7 @@ export function Ano() {
         <div class="rh" aria-hidden="true">${MON.map(m => html`<span>${m}</span>`)}</div>
         ${gs.map(g => { const a = Math.max(0, diff(y0, g.start)) / N * 100, b = Math.min(N, diff(y0, g.due) + 1) / N * 100, p = progress(g); return html`<div class="rr" role="listitem"><button onClick=${() => openSheet('goal', { id: g.id })}><span>${g.title}</span><small>${Math.round(p * 100)}%, ${pace(g).t.toLowerCase()}</small></button><div class="rt"><div class="rb" style=${{ left: `${a}%`, width: `${Math.max(1.5, b - a)}%`, '--c': areaColor(g.area) }}><i style=${{ width: `${p * 100}%` }}></i>${g.steps.filter(s => s.m != null).map(s => { const q = (diff(y0, ymd(y, s.m, 15)) / N * 100 - a) / (b - a) * 100; return q >= 0 && q <= 100 ? html`<b class=${s.done ? 'on' : ''} style=${{ left: `${q}%` }} title=${`${s.text} (${MONTHS[s.m]})`}></b>` : null; })}</div></div></div>`; })}
         ${now >= y0 && now <= y1 ? html`<div class="rnow" aria-hidden="true"><i style=${{ left: `${(diff(y0, now) + .5) / N * 100}%` }}></i></div>` : null}</div></section>` : null}
+      <${Ferias} y=${y}/>
       <${Folgas} y=${y}/>
       <section><h2>Mês a mês</h2><div class="months">${MONTHS.map((m, i) => { const f = ymd(y, i, 1), md = monthDays(y, i); return html`<div class=${cx('mo', now.slice(0, 7) === f.slice(0, 7) && 'now')}><h3>${cap(m)}</h3><div class="mg">
         ${WD.map(w => html`<abbr title=${w}>${w[0].toUpperCase()}</abbr>`)}${Array.from({ length: dow(f) }, () => html`<i></i>`)}

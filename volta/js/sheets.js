@@ -7,6 +7,7 @@ import { APP, appName } from './nome.js';
 import { addTask } from './pages/hoje.js';
 import { demoData } from './demo.js';
 import { cashLine, dateLine } from './leitor.js';
+import { irFerias } from './descanso.js';
 
 export function TaskSheet({ id }) {
   const S = get(), t = S.tasksL.find(x => x.id === id), [f, set] = useDraft(() => ({ ...t })); if (!t) return null;
@@ -26,7 +27,7 @@ export function EventSheet({ id, preset }) {
   const save = () => { if (!f.title.trim()) return setErr('Dê um nome.'); if (!f.start) return setErr('Escolha a data.'); const { id: _, hint, ...d } = f; put('events', id || uid(), { ...d, title: f.title.trim(), end: f.end && f.end >= f.start ? f.end : f.start }, 'Marcado no ano.'); closeSheet(); };
   return html`<${Sheet} title=${id ? 'Editar evento' : f.hint ? `Planejar ${f.hint}` : 'Marcar no ano'} tone="jab" onSubmit=${save} foot=${html`${id ? html`<button type="button" class="btn ghost danger" onClick=${() => { put('events', id, null, 'Evento apagado.'); closeSheet(); }}>Apagar</button>` : null}${err ? html`<span class="err" role="alert">${err}</span>` : null}<button class="btn">Salvar</button>`}>
     <${Text} wide label="O que é" value=${f.title} onInput=${v => set({ title: v })} placeholder="Praia, aniversário, congresso…"/>
-    <${Seg} label="Tipo" value=${f.kind} opts=${[['compromisso', 'Compromisso'], ['viagem', 'Viagem'], ['aniversario', 'Aniversário']]} onChange=${v => set({ kind: v })}/>
+    <${Seg} label="Tipo" value=${f.kind} opts=${[['compromisso', 'Compromisso'], ['viagem', 'Viagem'], ['ferias', 'Férias'], ['aniversario', 'Aniversário']]} onChange=${v => set({ kind: v })}/>
     <div class="g2"><${Text} label="Começa" type="date" value=${f.start} onInput=${v => set({ start: v, end: f.end < v ? v : f.end })}/><${Text} label="Termina" type="date" min=${f.start} value=${f.end} onInput=${v => set({ end: v })}/></div>
     <${Text} label="Hora (opcional)" type="time" value=${f.time || ''} onInput=${v => set({ time: v })}/><${Text} area wide rows=${2} label="Anotações" value=${f.note} onInput=${v => set({ note: v })}/><//>`;
 }
@@ -36,6 +37,7 @@ const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '
 export function QuickSheet({ date, time }) {
   const S = get(), [f, set] = useDraft(() => ({ q: '' })), q = norm(f.q.trim()), dl = dateLine(f.q.trim(), 'past'), cl = time ? null : cashLine(dl.t), gx = cl?.sure && cl.v > 0 ? cl : null, p0 = f.q.trim() ? parseQuick(f.q) : null, p = p0 && { ...p0, date: p0.date || date || null, time: p0.time || time || null }, hit = s => norm(s || '').includes(q);
   const go = h => { closeSheet(); location.hash = h; }, res = q.length < 2 ? [] : [
+    ...(hit('Férias, sugestão de datas') ? [['aviao', 'Sugestão de férias', 'Abrir', () => { closeSheet(); irFerias(); }]] : []),
     ...PAGES.filter(x => hit(x[1])).map(x => ['seta', x[1], 'Abrir página', () => go(x[0])]),
     ...S.goalsL.filter(g => hit(g.title)).map(g => ['meta', g.title, 'Meta', () => openSheet('goal', { id: g.id })]),
     ...S.tasksL.filter(t => hit(t.title)).slice(0, 6).map(t => [t.done ? 'ok' : 'relogio', t.title, t.date ? fmt.short(t.date) : 'sem data', () => openSheet('task', { id: t.id })]),

@@ -75,7 +75,8 @@ insert into rz.artigos (titulo, texto, ordem, na_venda) select * from (values
   ('Como cancelo ou peço meu dinheiro de volta?', 'Para não renovar, abra Minha conta e toque em Cancelar renovação. Você usa até o fim do período pago.' || chr(10) || 'Para desistir da compra em até 7 dias, escreva para a gente aqui em Ajuda, com o assunto Pagamento. Devolvemos o valor todo.', 6, true),
   ('Paguei e o acesso não foi liberado', 'O acesso é liberado pelo e-mail usado no pagamento. Confira se é o mesmo que aparece em Minha conta e toque em Já paguei, atualizar. Pagamento por boleto pode levar até 3 dias úteis. Se continuar igual, escreva para a gente com a data e a forma de pagamento.', 7, false),
   ('Como coloco os feriados da minha cidade?', 'Abra Feriados, no menu, e escolha a cidade onde você mora ou trabalha. Se faltar algum, dá para incluir na mesma tela. Decretos municipais mudam, então vale confirmar com a prefeitura.', 8, false),
-  ('Apaguei algo sem querer', 'Logo depois de apagar aparece o botão Desfazer, por alguns segundos. Depois disso, só um backup traz de volta: em Ajustes, toque em Restaurar backup. Vale baixar um de vez em quando.', 9, false)
+  ('Apaguei algo sem querer', 'Logo depois de apagar aparece o botão Desfazer, por alguns segundos. Depois disso, só um backup traz de volta: em Ajustes, toque em Restaurar backup. Vale baixar um de vez em quando.', 9, false),
+  ('Como funcionam as sugestões de férias?', 'Abra Ano e toque em Férias. Diga quantos dias você tem e se quer dividir. O app cruza com os feriados da sua cidade e mostra onde eles rendem mais. Toque em Marcar no meu ano para guardar.' || chr(10) || 'São sugestões. Na CLT, quem define a data é a empresa, e a convenção da sua categoria pode ter outras regras.', 10, false)
 ) v where not exists (select 1 from rz.artigos);
 
 -- ---------- peças internas ----------

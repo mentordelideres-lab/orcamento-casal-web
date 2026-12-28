@@ -2,6 +2,7 @@
 import { html, render, useState, useEffect, useRef, useLayoutEffect } from './app/js/preact-htm.js';
 import { ICONS } from './app/js/icons.js';
 import { holidays, folgas, addDays, toDate, diff, dow, yearDays, fmt, MON } from './app/js/dates.js';
+import { ferias, porque } from './app/js/ferias.js';
 import { cities, findCity, useLocal, ESTADOS } from './app/js/feriados.js';
 import { separa, items } from './app/js/leitor.js';
 import { TEMPLATES, WAYS } from './app/js/jeitos.js';
@@ -12,12 +13,12 @@ const Ic = ({ n, s = 22 }) => html`<svg width=${s} height=${s} viewBox="0 0 24 2
 const toca = () => { try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8); } catch (e) { /* sem vibração */ } };
 
 // ---------- o que a pessoa já montou, compartilhado por todas as partes ----------
-const plano = { cidade: null, metas: [], texto: '', itens: 0, juntar: 0, nome: '', dias: 10 }, ouve = new Set();
-const guarda = () => { try { localStorage.setItem('rz:comeco', JSON.stringify({ em: Date.now(), cidade: plano.cidade, metas: plano.metas, texto: plano.texto, juntar: plano.juntar, nome: plano.nome })); } catch (e) { /* só nesta página */ } };
+const plano = { cidade: null, metas: [], texto: '', itens: 0, juntar: 0, nome: '', dias: 10, ferias: [] }, ouve = new Set();
+const guarda = () => { try { localStorage.setItem('rz:comeco', JSON.stringify({ em: Date.now(), cidade: plano.cidade, metas: plano.metas, texto: plano.texto, juntar: plano.juntar, nome: plano.nome, ferias: plano.ferias })); } catch (e) { /* só nesta página */ } };
 const muda = p => { Object.assign(plano, p); guarda(); ouve.forEach(f => f()); };
 const usa = () => { const [, t] = useState(0); useEffect(() => { const f = () => t(n => n + 1); ouve.add(f); return () => ouve.delete(f); }, []); return plano; };
 const criar = () => document.querySelector('.hero [data-cria]')?.href || 'app/?criar';
-const total = p => (p.cidade ? 1 : 0) + p.metas.length + (p.juntar ? 1 : 0) + p.itens;
+const total = p => (p.cidade ? 1 : 0) + p.metas.length + (p.juntar ? 1 : 0) + (p.ferias.length ? 1 : 0) + p.itens;
 function Conta({ v, f = x => Math.round(x).toLocaleString('pt-BR') }) { // número que anda até o valor
   const [n, set] = useState(v), r = useRef(v); useEffect(() => { if (calma) { r.current = v; return set(v); } const a = r.current, t0 = performance.now(); let id; const go = t => { const k = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - k, 3); r.current = a + (v - a) * e; set(r.current); if (k < 1) id = requestAnimationFrame(go); }; id = requestAnimationFrame(go); return () => cancelAnimationFrame(id); }, [v]);
   return html`<span aria-hidden="true">${f(n)}</span><span class="so">${f(v)}</span>`;
@@ -73,11 +74,34 @@ function Roda() {
 
 // ---------- folgas ----------
 const curto = d => toDate(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '').replace(' de ', ' ');
+const vao = (a, b) => a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)} a ${curto(b)}` : `${curto(a)} a ${curto(b)}`;
+const FOCO = [['dias', 'Descansar mais dias'], ['calmo', 'Fugir da alta temporada'], ['escola', 'Junto com a escola']];
+function Ferias() {
+  const p = usa(), [f, setF] = useState({ total: 30, modo: 'corridos', partes: 2, foco: 'dias' }), [ver, setVer] = useState(0), clt = f.modo === 'corridos', set = x => { setF({ ...f, ...x }); setVer(0); };
+  const de = addDays(ymdHoje(), clt ? 30 : 1), M = useRef({}), k = JSON.stringify([f.total, f.modo, f.foco, de, p.cidade?.id]); if (M.current.k !== k) M.current = { k, T: [1, 2, 3].map(partes => ferias(Y, { ...f, partes, de })) };
+  const T = M.current.T, R = T[f.partes - 1], pl = R.planos[Math.min(ver, R.planos.length - 1)], tem = pl && p.ferias.map(x => x.start).join('+') === pl.id, pc = d => Math.max(0, Math.min(100, diff(Y0, d) / N * 100));
+  return html`<div class="fe"><div class="fe1">
+      <div><label for="qtd" class="gr"><b>${f.total}</b> dias ${clt ? 'de férias' : 'úteis'}</label><input id="qtd" type="range" min="5" max="30" value=${f.total} style=${{ '--p': `${(f.total - 5) * 4}%` }} onInput=${e => set({ total: +e.target.value })}/></div>
+      <div class="tri dois" role="group" aria-label="Como você trabalha">${[['corridos', 'CLT'], ['uteis', 'Autônomo ou PJ']].map(([v, t]) => html`<button type="button" aria-pressed=${f.modo === v ? 'true' : 'false'} onClick=${() => set({ modo: v })}>${t}</button>`)}</div>
+      <div class="tri" role="group" aria-label="Dividir as férias">${['De uma vez', 'Em 2 partes', 'Em 3 partes'].map((t, i) => html`<button type="button" aria-pressed=${f.partes === i + 1 ? 'true' : 'false'} onClick=${() => set({ partes: i + 1 })}>${t}<small>${T[i].planos[0] ? `rende ${T[i].planos[0].dias}` : 'não cabe'}</small></button>`)}</div>
+      <div class="foco" role="group" aria-label="O que importa mais">${FOCO.map(([v, t]) => html`<button type="button" aria-pressed=${f.foco === v ? 'true' : 'false'} onClick=${() => set({ foco: v })}><i></i>${t}</button>`)}</div></div>
+    <div class="fe2">${pl ? html`<p class="rende"><b><${Conta} v=${pl.dias}/></b><span>dias longe do trabalho, usando ${pl.usa}</span></p>
+      <div class="regano" aria-hidden="true">${MON.map(m => html`<small>${m[0].toUpperCase()}</small>`)}${pl.partes.map((w, i) => html`<i key=${i} style=${{ left: `${pc(w.de)}%`, width: `${Math.max(1.6, pc(w.ate) - pc(w.de))}%` }}></i>`)}</div>
+      <ul class="fcs" key=${pl.id}>${pl.partes.map(w => html`<li key=${w.start}><h3>${vao(w.start, w.end)}</h3><div class="mapa" role="img" aria-label=${`${w.dias} dias de descanso, de ${curto(w.de)} a ${curto(w.ate)}`}>${[...'STQQSSD'].map(x => html`<small>${x}</small>`)}${Array.from({ length: dow(w.de) }, () => html`<em></em>`)}${w.ds.map((x, i) => html`<i key=${x.d} class=${'m-' + x.t} style=${{ '--i': i }}>${+x.d.slice(8)}</i>`)}</div>${porque(w, f.modo).slice(0, 2).map(t => html`<p>${t}</p>`)}</li>`)}</ul>
+      <div class="fbt"><button type="button" class="btn escuro" aria-pressed=${tem ? 'true' : 'false'} onClick=${() => { muda({ ferias: tem ? [] : pl.partes.map(w => ({ start: w.start, end: w.end })) }); toca(); }}><${Ic} n=${tem ? 'ok' : 'mais'} s=${20}/> ${tem ? 'No meu 2027' : 'Quero essas datas'}</button>${R.planos.length > 1 ? html`<button type="button" class="btn claro" onClick=${() => { setVer((ver + 1) % R.planos.length); toca(); }}>Ver outra sugestão</button>` : null}</div>` : html`<p class="naoda">${R.motivo}</p>`}
+      <p class="legd"><span class="b">Férias</span><span class="h">Feriado ou ponto facultativo</span><span>Fim de semana</span></p></div></div>
+    <p class="dica">São sugestões: quem define a data é ${clt ? 'a empresa' : 'você'}. ${p.cidade ? `Já conta os feriados de ${p.cidade.name}.` : html`Só com os feriados nacionais. <a href="#inicio" onClick=${focaCidade}>Escolha sua cidade</a> para contar os seus.`}</p>`;
+}
+const ymdHoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, focaCidade = () => setTimeout(() => document.getElementById('cidade')?.focus({ preventScroll: true }), 500);
+function Descanso() {
+  const [a, set] = useState(0);
+  return html`<div class="abas" role="group" aria-label="Tipo de descanso">${['Minhas férias', 'Só emendar feriados'].map((t, i) => html`<button type="button" aria-pressed=${a === i ? 'true' : 'false'} onClick=${() => set(i)}>${t}</button>`)}</div>${a ? html`<${Folgas}/>` : html`<${Ferias}/>`}`;
+}
 function Folgas() {
   const p = usa(), W = folgas(Y, p.dias), C = W.filter(w => w.cost).sort((a, b) => b.days / b.cost - a.days / a.cost || b.days - a.days), usados = C.reduce((a, w) => a + w.cost, 0), livres = C.reduce((a, w) => a + w.days, 0);
   return html`<div class="fo2"><div class="regua"><label for="ferias">Dias de férias para usar em emendas: <b>${p.dias}</b></label><input id="ferias" type="range" min="1" max="20" value=${p.dias} style=${{ '--p': `${(p.dias - 1) / 19 * 100}%` }} onInput=${e => muda({ dias: +e.target.value })}/><p class="vira"><b><${Conta} v=${usados}/></b> ${usados === 1 ? 'dia pedido vira' : 'dias pedidos viram'} <b><${Conta} v=${livres}/></b> dias de folga, em ${pl(C.length, 'descanso', 'descansos')}.</p></div>
     <ul class="emendas">${C.slice(0, 6).map(w => html`<li key=${w.h.key}><h3>${w.name}</h3><p>${curto(w.start)} a ${curto(w.end)}</p><div class="dias" role="img" aria-label=${`Peça ${w.cost}, folgue ${w.days}`}>${w.ds.map((d, i) => html`<i key=${d} class=${w.hol.includes(d) ? 'h' : w.bridge.includes(d) ? 'b' : ''} style=${{ '--i': i }}><small>${'STQQSSD'[dow(d)]}</small>${+d.slice(8)}</i>`)}</div><p class="ganho">Peça ${w.cost}, folgue <b>${w.days}</b></p></li>`)}</ul>
-    <p class="legd"><span class="h">Feriado ou ponto facultativo</span><span class="b">Dia que você pede</span><span>Fim de semana</span></p>${p.cidade ? null : html`<p class="dica">Só com os feriados nacionais. <a href="#inicio" onClick=${() => setTimeout(() => document.getElementById('cidade')?.focus({ preventScroll: true }), 500)}>Escolha sua cidade</a> para ver os seus.</p>`}</div>`;
+    <p class="legd"><span class="h">Feriado ou ponto facultativo</span><span class="b">Dia que você pede</span><span>Fim de semana</span></p>${p.cidade ? null : html`<p class="dica">Só com os feriados nacionais. <a href="#inicio" onClick=${focaCidade}>Escolha sua cidade</a> para ver os seus.</p>`}</div>`;
 }
 
 // ---------- colar e separar ----------
@@ -147,16 +171,16 @@ function Telas() {
 function Poster() {
   const p = usa(), n = total(p), H = holidays(Y).filter(h => h.kind !== 'fac' && dow(h.date) < 5).length;
   return html`<div class="post"><div class="folha"><svg viewBox="0 0 200 200" aria-hidden="true">${Array.from({ length: 120 }, (_, i) => { const a = i / 120 * Math.PI * 2 - Math.PI / 2, l = 7 + (i * 7919 % 5) * 1.6; return html`<line x1=${(100 + Math.cos(a) * 78).toFixed(1)} y1=${(100 + Math.sin(a) * 78).toFixed(1)} x2=${(100 + Math.cos(a) * (78 + l)).toFixed(1)} y2=${(100 + Math.sin(a) * (78 + l)).toFixed(1)} stroke=${cor(i / 120)} stroke-width="2.4" stroke-linecap="round"/>`; })}<text x="100" y="112" text-anchor="middle">2027</text></svg>
-      <div><h3>${p.nome.trim() ? `O 2027 de ${p.nome.trim()}` : 'O seu 2027'}</h3><ul>${p.cidade ? html`<li><${Ic} n="bandeira"/>${H} feriados em dia de semana em ${p.cidade.name}</li>` : null}${p.metas.map(t => html`<li key=${t}><${Ic} n="meta"/>${t}</li>`)}${p.juntar ? html`<li><${Ic} n="moedas"/>Juntar ${brl(p.juntar)}</li>` : null}${p.itens ? html`<li><${Ic} n="lista"/>${pl(p.itens, 'item da sua lista', 'itens da sua lista')}</li>` : null}${n ? null : html`<li class="oco"><${Ic} n="bandeira"/><a href="#inicio">Escolha sua cidade</a></li><li class="oco"><${Ic} n="meta"/><a href="#metas">Escolha uma meta</a></li><li class="oco"><${Ic} n="lista"/><a href="#colar">Cole uma lista</a></li>`}</ul></div></div>
+      <div><h3>${p.nome.trim() ? `O 2027 de ${p.nome.trim()}` : 'O seu 2027'}</h3><ul>${p.cidade ? html`<li><${Ic} n="bandeira"/>${H} feriados em dia de semana em ${p.cidade.name}</li>` : null}${p.metas.map(t => html`<li key=${t}><${Ic} n="meta"/>${t}</li>`)}${p.ferias.length ? html`<li><${Ic} n="aviao"/>Férias: ${p.ferias.map(x => vao(x.start, x.end)).join(' e ')}</li>` : null}${p.juntar ? html`<li><${Ic} n="moedas"/>Juntar ${brl(p.juntar)}</li>` : null}${p.itens ? html`<li><${Ic} n="lista"/>${pl(p.itens, 'item da sua lista', 'itens da sua lista')}</li>` : null}${n ? null : html`<li class="oco"><${Ic} n="bandeira"/><a href="#inicio">Escolha sua cidade</a></li><li class="oco"><${Ic} n="meta"/><a href="#metas">Escolha uma meta</a></li><li class="oco"><${Ic} n="lista"/><a href="#colar">Cole uma lista</a></li>`}</ul></div></div>
     <form onSubmit=${e => { e.preventDefault(); guarda(); e.currentTarget.querySelector('[data-cria]').click(); }}><label for="nome">Como você se chama?</label><input id="nome" autocomplete="given-name" maxlength="40" value=${p.nome} onInput=${e => muda({ nome: e.target.value })}/><a class="btn sol" href=${criar()} data-cria>${n ? 'Levar isto para o app' : 'Criar minha conta'}</a><small>${n ? 'O que você montou aqui já aparece no primeiro acesso, neste mesmo aparelho.' : 'Teste grátis, sem cartão.'}</small></form></div>`;
 }
 function Doca() {
   const p = usa(), n = total(p), [ver, setVer] = useState(false); useEffect(() => { const l = document.querySelectorAll('#seu,#preco,.fim,.hero .acoes'); const on = new Set(); const io2 = new IntersectionObserver(es => { es.forEach(e => e.isIntersecting ? on.add(e.target) : on.delete(e.target)); setVer(on.size > 0); }); l.forEach(x => io2.observe(x)); return () => io2.disconnect(); }, []);
-  const t = [p.cidade?.name, p.metas.length + (p.juntar ? 1 : 0) ? pl(p.metas.length + (p.juntar ? 1 : 0), 'meta', 'metas') : '', p.itens ? pl(p.itens, 'item', 'itens') : ''].filter(Boolean).join(', ');
+  const t = [p.cidade?.name, p.ferias.length ? 'férias' : '', p.metas.length + (p.juntar ? 1 : 0) ? pl(p.metas.length + (p.juntar ? 1 : 0), 'meta', 'metas') : '', p.itens ? pl(p.itens, 'item', 'itens') : ''].filter(Boolean).join(', ');
   return html`<div class=${cx('doca', n && !ver && 'on')} inert=${!n || ver}><p><b>Seu 2027</b><span>${t}</span></p><a class="btn sol" href="#seu">Ver o meu</a></div>`;
 }
 
-const M = { cidade: Cidade, roda: Roda, folgas: Folgas, colar: Colar, metas: Metas, semana: Semana, dinheiro: Dinheiro, telas: Telas, poster: Poster, doca: Doca };
-try { const d = JSON.parse(localStorage.getItem('rz:comeco') || 'null'); if (d && Date.now() - d.em < 30 * 864e5) { Object.assign(plano, { metas: (d.metas || []).filter(t => TEMPLATES.some(x => x.title === t)), juntar: Math.min(1e6, Math.max(0, +d.juntar || 0)), nome: String(d.nome || '') }); if (d.texto) { plano.texto = String(d.texto); plano.itens = items({ R: separa(plano.texto) }, 'misto').filter(x => !x.dead).length; } if (d.cidade?.id) cities().then(L => { const c = L.find(x => x.id === d.cidade.id); if (c) por(c); }, () => {}); } } catch (e) { /* começa do zero */ }
+const M = { cidade: Cidade, roda: Roda, folgas: Descanso, colar: Colar, metas: Metas, semana: Semana, dinheiro: Dinheiro, telas: Telas, poster: Poster, doca: Doca };
+try { const d = JSON.parse(localStorage.getItem('rz:comeco') || 'null'); if (d && Date.now() - d.em < 30 * 864e5) { Object.assign(plano, { metas: (d.metas || []).filter(t => TEMPLATES.some(x => x.title === t)), juntar: Math.min(1e6, Math.max(0, +d.juntar || 0)), nome: String(d.nome || ''), ferias: (Array.isArray(d.ferias) ? d.ferias : []).filter(x => /^2027-\d\d-\d\d$/.test(x?.start) && /^202[78]-\d\d-\d\d$/.test(x?.end)).slice(0, 3) }); if (d.texto) { plano.texto = String(d.texto); plano.itens = items({ R: separa(plano.texto) }, 'misto').filter(x => !x.dead).length; } if (d.cidade?.id) cities().then(L => { const c = L.find(x => x.id === d.cidade.id); if (c) por(c); }, () => {}); } } catch (e) { /* começa do zero */ }
 for (const [k, C] of Object.entries(M)) document.querySelectorAll(`[data-vivo=${k}]`).forEach(e => { e.textContent = ''; render(html`<${C}/>`, e); });
 document.documentElement.classList.add('pronta');

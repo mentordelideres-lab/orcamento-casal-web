@@ -15,6 +15,7 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/store.js`: dados. Dentro do Claude, ficam no banco privado do artifact. Fora dele, no `localStorage` do navegador.
 - `js/model.js`: áreas, modelos de metas, cálculo de força dos hábitos e do dinheiro.
 - `js/dates.js`: datas, feriados nacionais, cálculo das folgas e leitura de frases como "dentista sexta 14h".
+- `js/ferias.js`: sugestões de datas de férias (só conta de calendário, usado também na página de venda). Dias corridos seguem o art. 134 da CLT: até 3 partes, uma com 14 dias ou mais, as outras com 5 ou mais, e nenhuma começa nos dois dias antes de feriado ou folga. A tela fica em `js/descanso.js`.
 - `js/feriados.js`: feriados estaduais, municipais e os que a pessoa inclui.
 - `js/agenda.js`: Google Agenda (pelo conector do Claude, só leitura) e arquivos `.ics`, com repetições.
 - `js/conexoes.js`: telas de agendas, cidade e feriados.
