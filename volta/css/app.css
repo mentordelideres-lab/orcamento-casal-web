@@ -345,3 +345,4 @@ input[type=range]{touch-action:pan-y}
 .ffo li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}.ffo li>span:first-child{display:grid}
 .trx{display:grid;gap:6px}.trx h3{font-size:17px}.trx li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line)}.trx li>span{display:grid;min-width:0;overflow-wrap:anywhere;line-height:1.3}
 @media(max-width:560px){.fgr summary{grid-template-columns:minmax(0,1fr) 96px 16px;gap:10px}.fgr summary i{display:none}.fgr li{grid-template-columns:44px minmax(0,1fr) auto}.fgr li .amt{order:0}.fgr select{grid-column:2/4}}
+.head>.eng{grid-column:1/-1}.head>.eng~.acts{grid-column:auto}.eng{background:var(--sun);color:var(--jab)}.eng .soft,.eng .link{color:inherit}.eng .btn{background:var(--jab);color:#fff}.eng .btn.ghost{background:rgba(42,16,48,.14);color:var(--jab)}

@@ -15,11 +15,11 @@ const isIcs = f => /\.(ics|ical|ifb)$/i.test(f.name) || f.type === 'text/calenda
 export async function bring(files, props = {}) {
   const F = [...files], ics = F.filter(isIcs), pics = F.filter(isPic), f = F.find(x => !isIcs(x) && !isPic(x)); if (ics.length) await readFiles(ics); if (!f && !pics.length) return;
   try {
-    if (!f) { const add = props.add ? bag.blobs : [], blobs = [...add]; for (const p of pics.slice(0, 10)) blobs.push(await photo(p)); const name = props.add ? bag.name : (pics[0].name || '').replace(/\.\w+$/, '').slice(0, 60); return openSheet('trazer', { to: props.to }, { src: { name, img: blobs.length, key: keep({ blobs, name }) }, file: blobs.length > 1 ? `${blobs.length} fotos` : pics[0].name || 'foto' }); }
-    const src = await readFile(f); if (src.backup) { restore(src.backup); return closeSheet(); } openSheet('trazer', { to: props.to }, { src, file: f.name }); if (F.length - ics.length > 1) toast('Um arquivo por vez. Comecei pelo primeiro.');
+    if (!f) { const add = props.add ? bag.blobs : [], blobs = [...add]; for (const p of pics.slice(0, 10)) blobs.push(await photo(p)); const name = props.add ? bag.name : (pics[0].name || '').replace(/\.\w+$/, '').slice(0, 60); return openSheet('trazer', { to: props.to, troca: props.troca }, { src: { name, img: blobs.length, key: keep({ blobs, name }) }, file: blobs.length > 1 ? `${blobs.length} fotos` : pics[0].name || 'foto' }); }
+    const src = await readFile(f); if (src.backup) { restore(src.backup); return closeSheet(); } openSheet('trazer', { to: props.to, troca: props.troca }, { src, file: f.name }); if (F.length - ics.length > 1) toast('Um arquivo por vez. Comecei pelo primeiro.');
   } catch (e) {
-    if (e.message === 'senha') { const buf = await f.arrayBuffer(); return openSheet('trazer', { to: props.to }, { lock: keep({ buf, name: f.name.replace(/\.\w+$/, '') }), file: f.name }); }
-    openSheet('trazer', { to: props.to }, { err: ERR[e.message] || 'Não consegui ler este arquivo. Funciona com foto (PNG, JPEG), PDF, planilha (.xlsx, .csv), extrato (.ofx), texto e quadro do Trello (.json).' });
+    if (e.message === 'senha') { const buf = await f.arrayBuffer(); return openSheet('trazer', { to: props.to, troca: props.troca }, { lock: keep({ buf, name: f.name.replace(/\.\w+$/, '') }), file: f.name }); }
+    openSheet('trazer', { to: props.to, troca: props.troca }, { err: ERR[e.message] || 'Não consegui ler este arquivo. Funciona com foto (PNG, JPEG), PDF, planilha (.xlsx, .csv), extrato (.ofx), texto e quadro do Trello (.json).' });
   }
 }
 // Soltar um arquivo em qualquer lugar, ou colar uma lista fora de um campo, já abre a revisão.
@@ -94,22 +94,22 @@ function Thumbs() {
   const [u, set] = useState([]); useEffect(() => { const L = bag.blobs.map(b => URL.createObjectURL(b)); set(L); return () => L.forEach(x => URL.revokeObjectURL(x)); }, [bag.key]);
   return html`<div class="thumbs">${u.map((x, i) => html`<img src=${x} alt=${`Foto ${i + 1} de ${u.length}`}/>`)}</div>`;
 }
-function Lock({ f, set, to }) { // PDF do banco com senha: a senha não é guardada
+function Lock({ f, set, to, troca }) { // PDF do banco com senha: a senha não é guardada
   const [pw, setPw] = useState(''), [busy, setB] = useState(false), [err, setErr] = useState('');
-  const go = async () => { if (!pw || busy) return; setB(true); setErr(''); try { const src = await pdf(bag.buf, bag.name, pw); openSheet('trazer', { to }, { src, file: f.file }); } catch (e) { setB(false); setErr(e.message === 'senha2' ? 'Essa senha não abriu o arquivo.' : ERR[e.message] || ERR.pdfruim); } };
+  const go = async () => { if (!pw || busy) return; setB(true); setErr(''); try { const src = await pdf(bag.buf, bag.name, pw); openSheet('trazer', { to, troca }, { src, file: f.file }); } catch (e) { setB(false); setErr(e.message === 'senha2' ? 'Essa senha não abriu o arquivo.' : ERR[e.message] || ERR.pdfruim); } };
   return html`<${Sheet} title="Este PDF tem senha" tone="jab" onSubmit=${go} foot=${html`<button type="button" class="btn ghost" onClick=${() => { ui.draft = {}; ping(); }}>Voltar</button><button class="btn" disabled=${busy}>${busy ? 'Abrindo…' : 'Abrir'}</button>`}>
     <p>${f.file} está protegido. Bancos costumam usar os primeiros números do CPF ou a data de nascimento. O e-mail que trouxe o arquivo explica qual é.</p>
     <${Text} wide label="Senha do arquivo" type="password" autocomplete="off" autofocus value=${pw} onInput=${setPw}/>${err ? html`<p class="err" role="alert">${err}</p>` : null}<p class="soft">O arquivo é aberto aqui no seu aparelho. A senha não é guardada nem enviada.</p><//>`;
 }
 
 export const misturado = (text, to) => openSheet('trazer', { to: to || null }, { src: { name: '', from: text, recs: separa(text) } });
-export function TrazerSheet({ to }) {
+export function TrazerSheet({ to, troca }) {
   const R0 = useRead(to), addP = useRef();
   const S = get(), y = S.cfg.year, [f, set] = useDraft(() => ({})), inp = useRef(), memo = useRef({}), M = memo.current, [busy, setB] = useState(false);
-  const pick = async e => { const F = [...e.target.files]; e.target.value = ''; if (F.length) { setB(true); await bring(F, { to }); setB(false); } }, file = html`<input ref=${inp} type="file" name="trazer-arquivo" aria-label="Arquivo para trazer" accept="image/*,.png,.jpg,.jpeg,.webp,.pdf,application/pdf,.csv,.tsv,.txt,.md,.xlsx,.ofx,.json,.ics,.zip,text/plain,text/csv" multiple hidden onChange=${pick}/>`;
+  const pick = async e => { const F = [...e.target.files]; e.target.value = ''; if (F.length) { setB(true); await bring(F, { to, troca }); setB(false); } }, file = html`<input ref=${inp} type="file" name="trazer-arquivo" aria-label="Arquivo para trazer" accept="image/*,.png,.jpg,.jpeg,.webp,.pdf,application/pdf,.csv,.tsv,.txt,.md,.xlsx,.ofx,.json,.ics,.zip,text/plain,text/csv" multiple hidden onChange=${pick}/>`;
   if (R0.st.on) return html`<${Sheet} wide title="Lendo" tone="jab"><${Wait} stop=${R0.stop}>Lendo e separando os itens. Pode levar um minuto.<//><//>`;
   const lost = (f.lock && f.lock !== bag.key) || (f.src?.img && f.src.key !== bag.key); // a página recarregou e o arquivo não está mais na memória
-  if (f.lock && !lost) return html`<${Lock} f=${f} set=${set} to=${to}/>`;
+  if (f.lock && !lost) return html`<${Lock} f=${f} set=${set} to=${to} troca=${troca}/>`;
   const back = () => { ui.draft = { text: f.src?.text || f.src?.from || f.text || '' }; ping(); };
   if (f.src?.img && !lost) return html`<${Sheet} wide title=${f.src.dark ? 'Preciso de ajuda com este PDF' : f.src.pdf ? 'PDF sem texto' : f.src.img > 1 ? `${f.src.img} fotos` : 'Ler esta foto'} tone="jab" onSubmit=${() => env.sample && R0.see(f.src, f.file)} foot=${html`<button type="button" class="btn ghost" onClick=${back}>Voltar</button>${f.src.pdf ? null : html`<button type="button" class="btn ghost" onClick=${() => addP.current.click()}><${Icon} n="mais" s=${18}/>Outra foto</button>`}${env.sample ? html`<button class="btn"><${Icon} n="ia" s=${18}/>Ler com o Claude</button>` : null}`}>
     <input ref=${addP} type="file" name="trazer-foto" aria-label="Outra foto" accept="image/*" multiple hidden onChange=${async e => { const F = [...e.target.files]; e.target.value = ''; if (F.length) await bring(F, { to, add: true }); }}/>
@@ -133,7 +133,7 @@ export function TrazerSheet({ to }) {
   const L = M.L, KK = {}, sel = f.sel || {}, dup = x => x.K !== 'gasto' && (KK[x.K] ||= known(S, x.K)).has(idOf(x)), on = (x, i) => !x.dead && (sel[i] ?? (!x.off && !dup(x) && !(x.fat && f.cardOff?.[x.card]))), go = L.filter(on), G = go.filter(x => x.K === 'gasto'), rep = G.length ? spendOps(G, S.spend, uid).dup : 0, n = go.length - rep, N = c => `${c} ${NOUN[kind][c === 1 ? 0 : 1]}`;
   const T = o.T, col = T && Array.from({ length: T.W }, (_, i) => [String(i), T.head[i] || `Coluna ${i + 1}${T.body[0]?.[i] !== '' && T.body[0]?.[i] != null ? ` (${String(T.body[0][i]).slice(0, 18)})` : ''}`]), setC = (k, v) => set({ over: { ...(f.over || {}), [k]: v }, sel: {} });
   const cats = [...new Set([...CATS, ...L.filter(x => x.c && x.k === 'out').map(x => x.c)])], all = L.length && L.every((x, i) => x.dead || on(x, i)), par = L.map((x, i) => [x, i]), fora = ([x]) => x.dead || x.why === 'não é gasto novo', main = par.filter(p => !fora(p)), rest = par.filter(fora), show = f.all ? main : main.slice(0, 40), ds = G.map(x => x.d).sort();
-  const save = () => { if (n < 1) return; const im = uid(), { ops } = build(S, go, kind, f.cats, im), fresh = S.fresh, st = ops.find(o => o[0] === 'settings')?.[2] || S.raw.settings.main || {}; ops.splice(0, ops.length, ...ops.filter(o => o[0] !== 'settings'), ['settings', 'main', { ...st, trouxe: { ...Object.fromEntries(Object.entries(st.trouxe || {}).slice(-11)), [im]: { f: (f.file || f.src.name || '').slice(0, 80), at: today() } } }]); write(ops, `${N(n)} ${n === 1 ? 'chegou' : 'chegaram'} no seu ano.`); closeSheet(); if (fresh) return; if (ds.length) ui.month = ds[ds.length - 1].slice(0, 7); if (kind === 'gasto' || kind === 'conta') ui.din = kind === 'gasto' ? 'mes' : 'ano'; location.hash = WHERE[kind === 'misto' && new Set(go.map(x => x.K)).size === 1 ? go[0].K : kind]; setTimeout(() => sunrise(), 250); };
+  const save = () => { if (n < 1) return; const im = uid(), { ops } = build(S, go, kind, f.cats, im), fresh = S.fresh, st = ops.find(o => o[0] === 'settings')?.[2] || S.raw.settings.main || {}; ops.splice(0, ops.length, ...ops.filter(o => o[0] !== 'settings'), ['settings', 'main', { ...st, trouxe: { ...Object.fromEntries(Object.entries(st.trouxe || {}).slice(-11)), [im]: { f: (f.file || f.src.name || '').slice(0, 80), at: today() } } }]); const sai = troca && kind === 'gasto' && lotes(S).find(b => b.k === troca); if (sai) ops.push(...sai.ops); write(ops, `${N(n)} ${n === 1 ? 'chegou' : 'chegaram'} no seu ano.${sai ? ` As ${sai.n} contas erradas saíram.` : ''}`); closeSheet(); if (fresh) return; if (ds.length) ui.month = ds[ds.length - 1].slice(0, 7); if (kind === 'gasto' || kind === 'conta') ui.din = kind === 'gasto' ? 'mes' : 'ano'; location.hash = WHERE[kind === 'misto' && new Set(go.map(x => x.K)).size === 1 ? go[0].K : kind]; setTimeout(() => sunrise(), 250); };
   const sum = k => go.filter(x => x.k === k).reduce((a, x) => a + x.v, 0);
   if (o.fat) return html`<${Fatura} fat=${o.fat} L=${L} f=${f} set=${set} on=${on} cats=${cats} save=${save} back=${back} file=${file} n=${n} rep=${rep} err=${R0.st.err} ler=${f.src.key === bag.key && env.sample ? () => R0.see(f.src, f.file) : null}/>`;
   const Row = (x, i) => { const w = x.why || (dup(x) ? 'já está aqui' : ''), s = on(x, i); return html`<li key=${i} class=${cx(!s && 'off')}>${x.dead ? html`<span class="ck0"></span>` : html`<${Check} on=${s} label=${`Trazer ${x.t}`} onClick=${() => set({ sel: { ...sel, [i]: !s } })}/>`}<div><b>${x.t}</b>
@@ -166,8 +166,16 @@ export function lotes(S) {
   return Object.values(B).filter(b => b.n).sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1);
 }
 const NW = { ...COL, spend: ['lançamento', 'lançamentos'], lists: ['item de lista', 'itens de lista'] };
+// Fatura que entrou inteira como conta de todo mês (leitor antigo): o próprio nome das linhas denuncia.
+const SUJO = /total da fatura|valor da fatura|saldo anterior|data de vencimento|melhor data de compra|gastos referentes ao cart|pagto\. por deb|lancamentos programados|^rotativo|^saque (a vista|parcelado)|parcelamento de fatura/;
+const errado = (S, b) => !(S.cfg.manter || []).includes(b.k) && b.what.money >= 8 && b.ops.filter(([c, id]) => c === 'money' && SUJO.test(plain(S.raw.money[id].name || ''))).length >= 2;
+export function Engano() {
+  const S = get(), b = lotes(S).find(b => errado(S, b)); if (!b) return null;
+  const n = b.what.money, apaga = () => write(b.ops, `${n} contas apagadas.`);
+  return html`<section class="real0 eng" aria-label="Fatura lida errado"><div><h2>Estas ${n} contas vieram de uma fatura lida errado</h2><p class="soft">Totais, juros e compras entraram como conta de todo mês, e por isso os números desta tela não valem. Traga a fatura de novo: agora entram só as compras, uma vez, e as ${n} linhas erradas saem.</p></div><div class="row"><button type="button" class="btn" onClick=${() => openSheet('trazer', { to: 'gasto', troca: b.k })}>Trazer a fatura de novo</button><button type="button" class="btn ghost" onClick=${apaga}>Só apagar as ${n}</button><button type="button" class="link" onClick=${() => write([['settings', 'main', { ...(S.raw.settings.main || {}), manter: [...(S.cfg.manter || []), b.k].slice(-20) }]])}>Manter</button></div></section>`;
+}
 export function Trouxe({ only }) {
-  const S = get(), L = lotes(S).filter(b => !only || (b.what[only] && b.at >= addDays(today(), -14))), [ok, setOk] = useState(''); if (!L.length) return null;
+  const S = get(), L = lotes(S).filter(b => !only || (b.what[only] && b.at >= addDays(today(), -14) && !errado(S, b))), [ok, setOk] = useState(''); if (!L.length) return null;
   const apaga = b => { if (ok !== b.k) return setOk(b.k); setOk(''); write(b.ops, `${b.n} ${b.n === 1 ? 'item apagado' : 'itens apagados'}.`); };
   return html`<section class="trx"><h3>O que você já trouxe</h3><ul>${L.slice(0, 8).map(b => html`<li key=${b.k}><span><b>${b.f || 'Importação'}</b><small>${Object.entries(b.what).map(([w, n]) => `${n} ${NW[w][n === 1 ? 0 : 1]}`).join(', ')}${b.at ? `, em ${fmt.short(b.at)}` : ''}</small></span><button type="button" class=${cx('btn sm ghost', ok === b.k && 'danger')} aria-label=${`Apagar ${b.f || 'importação'}`} onClick=${() => apaga(b)}>${ok === b.k ? `Apagar ${b.n}?` : 'Apagar'}</button></li>`)}</ul></section>`;
 }

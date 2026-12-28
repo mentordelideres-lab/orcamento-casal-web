@@ -4,7 +4,7 @@ import { useTween, burst, sunrise, buzz } from '../fx.js';
 import { MON, MONTHS, ymd, today, cap, fmt, monthDays } from '../dates.js';
 import { Mes } from '../gastos.js';
 import { Reserva, reserve, monthsWith } from '../contas.js';
-import { TrazerBtn, Trouxe } from '../trazer.js';
+import { TrazerBtn, Trouxe, Engano } from '../trazer.js';
 import { cash, spent, brl, parseNum, MONEY_IDEAS, ALL, dreamPer, dreamMonths, uid, num } from '../model.js';
 
 function Flow({ m: real, extra, y }) {
@@ -37,7 +37,7 @@ export function Dinheiro() {
   const tab = ui.din || (monthsWith(S).length ? 'mes' : 'ano'), tabs = html`<div class="dtabs"><${Seg} label="Ver dinheiro" value=${tab} opts=${[['mes', 'Mês'], ['ano', 'Ano'], ['guardar', 'Guardar']]} onChange=${v => { ui.din = v; buzz(4); ping(); }}/></div>`;
   if (tab === 'mes') return html`<div class="page dinheiro"><${Mes} tabs=${tabs}/></div>`;
   if (tab === 'guardar') { const R = reserve(S), sv = S.dreamsL.filter(d => !/reserva/i.test(d.name)).reduce((a, d) => a + (+d.saved || 0), 0) + R.have; return html`<div class="page dinheiro"><section class="field ver"><div class="wrap head">${tabs}<div><h1><${Num} v=${sv} f=${brl} ms=${500}/> guardados</h1><p class="sub">${per ? `Seus sonhos pedem ${brl(per)} por mês.${L.length ? tot / 12 >= per ? ' O plano do ano dá conta.' : ` O plano do ano deixa ${brl(Math.max(0, tot / 12))} por mês.` : ''}` : 'Reserva para o imprevisto, sonhos para o que você escolhe.'}</p></div></div></section><div class="wrap stack"><${Reserva}/>${Dreams}</div></div>`; }
-  return html`<div class="page dinheiro"><section class="field ver"><div class="wrap head">${tabs}<div><h1>${L.length ? html`${sim.in + sim.out ? (tot < 0 ? 'Faltariam' : 'Sobrariam') : tot < 0 ? 'Faltam' : 'Sobram'} <${Num} v=${Math.abs(tot)} f=${brl} ms=${500}/>` : `O dinheiro de ${y}`}</h1><p class="sub">${L.length ? `no ano de ${y}, antes dos seus sonhos${per ? ` (eles pedem ${brl(per)} por mês)` : ''}` : 'Veja os doze meses de uma vez, antes que eles cheguem.'}</p></div>
+  return html`<div class="page dinheiro"><section class="field ver"><div class="wrap head">${tabs}<${Engano}/><div><h1>${L.length ? html`${sim.in + sim.out ? (tot < 0 ? 'Faltariam' : 'Sobrariam') : tot < 0 ? 'Faltam' : 'Sobram'} <${Num} v=${Math.abs(tot)} f=${brl} ms=${500}/>` : `O dinheiro de ${y}`}</h1><p class="sub">${L.length ? `no ano de ${y}, antes dos seus sonhos${per ? ` (eles pedem ${brl(per)} por mês)` : ''}` : 'Veja os doze meses de uma vez, antes que eles cheguem.'}</p></div>
       <div class="acts"><button class="btn dark" onClick=${() => openSheet('money', {})}><${Icon} n="mais" s=${18}/>Entrada ou saída</button><${TrazerBtn} to="conta">Trazer planilha<//></div>
       ${L.length ? html`<div class="wfull"><div class="lg"><span><i style=${{ background: '#fff' }}></i>Entra</span><span><i style=${{ background: 'var(--jab)' }}></i>Sai${per ? ', com os sonhos' : ''}</span>${bad ? html`<span class="alert"><${Icon} n="alerta" s=${16}/>${bad === 1 ? `${cap(MONTHS[tight.i])} fica no vermelho` : `${bad} meses no vermelho. O mais apertado é ${MONTHS[tight.i]}`}</span>` : tight && html`<span>O mês mais apertado é ${MONTHS[tight.i]}, com ${brl(tight.v)}</span>`}</div><${Flow} m=${m} extra=${per} y=${y}/></div>` : null}</div></section>
     ${L.length ? html`<div class="wrap"><${Sim} v=${sim} set=${setSim} tot=${tot} base=${base} per=${per}/></div>` : null}
