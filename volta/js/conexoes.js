@@ -33,7 +33,11 @@ export function Google({ compact }) {
 const GCAL_URL = 'https://calendar.google.com/calendar/u/0/r/settings/addbyurl';
 function Iphone() {
   const [v, set] = useState(''), ok = /^(webcal|https):\/\/[^\s/]*icloud\.com\/\S+/i.test(v.trim()), link = v.trim().replace(/^webcal:/i, 'https:');
-  return html`<details class="how"><summary>Minha agenda está no iCloud. Como trazer?</summary>
+  return html`<details class="how"><summary>Usar o Calendário do iPhone, sempre atualizado</summary>
+    <p class="soft">A Apple não deixa sites lerem o Calendário direto. O caminho mais curto é guardar os compromissos novos na sua conta Google. Você continua usando o app Calendário como sempre, e tudo aparece aqui sozinho.</p>
+    <ol><li>No iPhone, abra <b>Ajustes</b>, <b>Apps</b>, <b>Calendário</b>, <b>Contas de Calendário</b>. Toque em <b>Adicionar Conta</b>, <b>Google</b>, e deixe <b>Calendários</b> ligado.</li><li>Volte uma tela, toque em <b>Calendário Padrão</b> e escolha a agenda da conta Google.</li><li>Aqui, toque em <b>Conectar Google Agenda</b> com a mesma conta.</li></ol>
+    <p class="soft">Faz uma vez só, no próprio celular, e a agenda continua privada. O que já estava no iCloud não muda de lugar: traga pelo passo abaixo.</p></details>
+  <details class="how"><summary>Trazer o que já está no iCloud</summary>
     <ol><li>No iPhone, abra o app <b>Calendário</b> e toque em <b>Calendários</b>.</li><li>Toque no <b>i</b> ao lado da agenda, ligue <b>Calendário Público</b> e escolha <b>Compartilhar Link</b>, <b>Copiar</b>.</li><li>Cole o link aqui:</li></ol>
     <${Text} label="Link da agenda do iCloud" value=${v} onInput=${set} placeholder="webcal://p01-caldav.icloud.com/…"/>
     ${ok ? html`<div class="two2"><div><b>Sempre atualizada</b><p class="soft">Copie o link e cole em “URL da agenda” no Google Agenda, pelo computador. Ela passa a vir junto com o Google.</p><div class="row"><button type="button" class="btn sm" onClick=${() => navigator.clipboard.writeText(link).then(() => toast('Link copiado.')).catch(() => toast('Não consegui copiar.'))}><${Icon} n="copiar" s=${16}/>Copiar link</button><a class="btn sm ghost" href=${GCAL_URL} target="_blank" rel="noopener noreferrer">Abrir Google Agenda</a></div></div>
