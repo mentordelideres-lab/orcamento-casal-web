@@ -1,0 +1,52 @@
+import { html, useState, useRef, Icon, IconBtn, AutoText, cx, Sheet, Text, useDraft } from '../ui.js';
+import { get, env, vision, cfg, put, patch, toast, openSheet, closeSheet, write } from '../store.js';
+import { today, ymd, fmt, rel } from '../dates.js';
+import { FEEL, WORDS, LOOKBACK, areaColor, uid } from '../model.js';
+
+export function Wheel({ w, size = 420, key2 = 'want' }) { // agora (cheio) e desejo (contorno)
+  const S = get(), c = size / 2, R = c - 54, n = 8, pt = (i, r, o = 0) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2 + o; return [c + Math.cos(a) * r, c + Math.sin(a) * r]; };
+  const wedge = (i, v) => { const r = R * v / 10, [a, b] = pt(i, r, .025), [x, y] = pt(i + 1, r, -.025); return `M${c} ${c}L${a} ${b}A${r} ${r} 0 0 1 ${x} ${y}Z`; };
+  return html`<svg class="wheel" viewBox=${`0 0 ${size} ${size}`} role="img" aria-label=${S.areas.map(a => `${a.name}: hoje ${w[a.id]?.now ?? 5}, quero ${w[a.id]?.want ?? 8}`).join('; ')}>
+    ${S.areas.map((a, i) => { const v = w[a.id] || {}, [tx, ty] = pt(i + .5, R + 28); return html`<g><path d=${wedge(i, 10)} fill="var(--track)"/><path d=${wedge(i, v[key2] ?? 8)} fill=${areaColor(a.id)} opacity=".28"/><path d=${wedge(i, v.now ?? 5)} fill=${areaColor(a.id)}/><g transform=${`translate(${tx - 12} ${ty - 12})`} color="var(--ink)"><${Icon} n=${a.icon} s=${24}/></g></g>`; })}</svg>`;
+}
+export const WheelSliders = ({ w, onChange, only }) => html`<div class="sliders">${get().areas.map(a => { const v = w[a.id] || {}; return html`<div class="sl" style=${{ '--c': areaColor(a.id) }}><b>${a.name}</b>${[['now', 'Hoje', 5], ['want', 'Quero', 8]].filter(x => !only || x[0] === only).map(([k, t, d]) => html`<label><span>${t}</span><input type="range" name=${`${k}-${a.id}`} min="0" max="10" value=${v[k] ?? d} style=${{ '--v': `${(v[k] ?? d) * 10}%` }} aria-label=${`${a.name}, ${t.toLowerCase()}`} onInput=${e => onChange(a.id, { ...v, [k]: +e.target.value })}/><output>${v[k] ?? d}</output></label>`)}</div>`; })}</div>`;
+
+const shrink = (file, max) => new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c); }; im.onerror = no; im.src = u; });
+const src = p => p.asset ? '/_blob/' + p.asset : p.data;
+
+function Photos() {
+  const S = get(), inp = useRef(), [busy, set] = useState(0), can = env.mode !== 'cloud' || !!env.assets;
+  const add = async files => {
+    for (const f of [...files].filter(f => f.type.startsWith('image/')).slice(0, 12)) {
+      set(n => n + 1);
+      try {
+        const cloud = env.mode === 'cloud', c = await shrink(f, cloud ? 1600 : 720), r = c.height / c.width; let p;
+        if (cloud) { const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .84)); p = { asset: (await env.assets.upload(b, { type: 'image/jpeg' })).id }; } else p = { data: c.toDataURL('image/jpeg', .72) };
+        put('photos', uid(), { ...p, r, cap: '', at: Date.now() });
+      } catch (e) { toast(e?.code === 'quota_or_state' ? 'O espaço de fotos acabou. Apague alguma para continuar.' : 'Não consegui abrir esta imagem. Tente JPG ou PNG.'); }
+      set(n => n - 1);
+    }
+  };
+  return html`<section onDragOver=${e => e.preventDefault()} onDrop=${e => { e.preventDefault(); if (can) add(e.dataTransfer.files); }}><div class="sh"><h2>Quadro de visão</h2>${can ? html`<button class="btn sm" onClick=${() => inp.current.click()}><${Icon} n="visao" s=${16}/>${busy ? 'Enviando…' : 'Adicionar fotos'}</button>` : null}</div>
+    <input ref=${inp} type="file" id="fotos" aria-label="Escolher fotos" accept="image/*" multiple hidden onChange=${e => { add(e.target.files); e.target.value = ''; }}/>
+    ${S.photosL.length ? html`<div class="photos">${S.photosL.map(p => html`<figure key=${p.id}><button onClick=${() => openSheet('photo', { id: p.id })}><img src=${src(p)} alt=${p.cap || 'Foto do quadro de visão'} width="400" height=${Math.round(400 * (p.r || 1))} loading="lazy"/></button>${p.cap ? html`<figcaption>${p.cap}</figcaption>` : null}</figure>`)}</div>`
+    : can ? html`<button class="drop" onClick=${() => inp.current.click()}><${Icon} n="visao" s=${30}/><b>Coloque aqui as imagens do ano que você quer</b><span>Lugares, pessoas, sensações. Arraste ou toque para escolher.</span></button>` : html`<p class="soft">As fotos ainda não estão disponíveis nesta visualização.</p>`}</section>`;
+}
+export function PhotoSheet({ id }) {
+  const p = get().photosL.find(x => x.id === id), [f, set] = useDraft(() => ({ cap: p?.cap || '' })); if (!p) return null;
+  return html`<${Sheet} title="Foto" tone="ros" onSubmit=${() => { patch('photos', id, { cap: f.cap.trim() }); closeSheet(); }} foot=${html`<button type="button" class="btn ghost danger" onClick=${() => { put('photos', id, null, 'Foto tirada do quadro.'); closeSheet(); }}>Tirar do quadro</button><button class="btn">Salvar</button>`}><img class="big" src=${src(p)} alt=${p.cap || ''}/><${Text} wide label="Legenda" value=${f.cap} onInput=${v => set({ cap: v })} placeholder="O que esta imagem representa?"/><//>`;
+}
+
+export function Visao() {
+  const S = get(), y = S.cfg.year, V = S.vision, w = V.wheel || {}, feel = V.feel || [], look = V.look || {}, open = ymd(y, 11, 31), sealed = V.sealed && today() < open;
+  const gaps = S.areas.map(a => ({ a, d: (w[a.id]?.want ?? 8) - (w[a.id]?.now ?? 5) })).sort((x, z) => z.d - x.d), top = gaps[0];
+  return html`<div class="page visao"><section class="field ros"><div class="wrap head word"><label for="palavra" class="sub">Minha palavra para ${y}</label>
+      <${AutoText} single cls="bigword" k="w" label="Palavra do ano" placeholder="Qual é?" value=${S.cfg.word} onSave=${v => cfg({ word: v.trim() })}/>
+      ${S.cfg.word ? null : html`<div class="chips">${WORDS.map(x => html`<button class="chip" onClick=${() => cfg({ word: x })}>${x}</button>`)}</div>`}
+      <div class="feel"><h2>Como quero me sentir</h2><div class="chips">${FEEL.map(f => html`<button class=${cx('chip', feel.includes(f) && 'on')} aria-pressed=${feel.includes(f) ? 'true' : 'false'} onClick=${() => vision({ feel: feel.includes(f) ? feel.filter(x => x !== f) : [...feel, f] })}>${f}</button>`)}</div></div></div></section>
+    <div class="wrap stack"><${Photos}/>
+      <section><h2>Roda da vida</h2><div class="wheelbox"><${Wheel} w=${w}/><div><p class="soft">Cor cheia é hoje. A sombra é onde você quer chegar. ${V.wheel ? html`A maior distância está em <b>${top.a.name}</b>.` : ''}</p><${WheelSliders} w=${w} onChange=${(id, v) => vision({ wheel: { ...w, [id]: v } })}/></div></div></section>
+      <section><h2>Antes de ${y}, o que foi ${y - 1}</h2><p class="soft">Sem pressa. Um ano bem encerrado abre espaço para o próximo.</p><div class="look">${LOOKBACK.map(([k, q]) => html`<div><h3>${q}</h3><${AutoText} k=${k} label=${q} rows=${3} value=${look[k]} placeholder="Escreva…" onSave=${v => vision({ look: { ...(get().vision.look || {}), [k]: v } })}/></div>`)}</div></section>
+      <section class="letter"><h2>Carta para 31 de dezembro</h2>${sealed ? html`<div class="seal"><${Icon} n="cadeado" s=${30}/><p><b>Sua carta está guardada.</b> Ela abre em ${fmt.day(open)}, ${rel(open)}.</p><button class="btn sm ghost" onClick=${() => vision({ sealed: false })}>Abrir antes da hora</button></div>` : html`<${AutoText} k="l" label="Carta para você no fim do ano" rows=${8} value=${V.letter} placeholder="Oi, eu de dezembro. Quando você ler isto…" onSave=${v => vision({ letter: v })}/>${V.letter && today() < open ? html`<button class="btn sm" onClick=${() => { vision({ sealed: true }); toast('Carta guardada até 31 de dezembro.'); }}><${Icon} n="cadeado" s=${16}/>Guardar até lá</button>` : null}`}</section>
+    </div></div>`;
+}

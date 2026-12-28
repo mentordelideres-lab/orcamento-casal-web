@@ -1,0 +1,57 @@
+import { render } from './preact-htm.js';
+import { html, useState, useEffect, Icon, IconBtn, cx } from './ui.js';
+import { get, env, ui, subscribe, boot, openSheet, closeToast, leaveDemo, enterDemo, retry, ping } from './store.js';
+import { today } from './dates.js';
+import { demoData } from './demo.js';
+import { Hoje } from './pages/hoje.js';
+import { Semana, ReviewSheet } from './pages/semana.js';
+import { Ano } from './pages/ano.js';
+import { Metas, GoalSheet, GoalEdit, FitSheet, LogSheet } from './pages/metas.js';
+import { Habitos, HabitSheet } from './pages/habitos.js';
+import { Dinheiro, MoneySheet, DreamSheet, SaveSheet } from './pages/dinheiro.js';
+import { Listas, CareSheet, ListSheet } from './pages/listas.js';
+import { Visao, PhotoSheet } from './pages/visao.js';
+import { Diario } from './pages/diario.js';
+import { AiPlan, AiSteps, AiWeek } from './ai.js';
+import { TaskSheet, EventSheet, QuickSheet, SettingsSheet, MoreSheet } from './sheets.js';
+import { Inicio, start } from './inicio.js';
+
+const NAV = [['hoje', 'Hoje', 'sol', Hoje], ['semana', 'Semana', 'semana', Semana], ['ano', 'Ano', 'ano', Ano], ['metas', 'Metas', 'meta', Metas], ['habitos', 'Hábitos', 'habito', Habitos], ['dinheiro', 'Dinheiro', 'dinheiro', Dinheiro], ['listas', 'Listas e prazos', 'lista', Listas], ['visao', 'Visão', 'visao', Visao], ['diario', 'Diário', 'diario', Diario]];
+const SHEETS = { review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, more: MoreSheet };
+
+ui.date = today();
+const route = () => { const h = location.hash.slice(1), p = NAV.some(n => n[0] === h) ? h : 'hoje'; if (ui.page !== p) { ui.page = p; window.scrollTo(0, 0); } ping(); };
+ui.page = NAV.some(n => n[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'hoje';
+addEventListener('hashchange', route);
+addEventListener('keydown', e => {
+  if (ui.sheet || get().fresh || !env.ready || e.altKey) return;
+  if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.target.closest?.('input,textarea,select'))) { e.preventDefault(); openSheet('quick'); }
+});
+let day = today(); setInterval(() => { const n = today(); if (n !== day) { if (ui.date === day) ui.date = n; day = n; ping(); } }, 30000);
+
+const Mark = () => html`<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="1.6 2.6"/><circle cx="25.5" cy="8.5" r="6" fill="#FFC62E"/></svg>`;
+function Status() {
+  const f = env.failed.size;
+  if (env.mode === 'demo') return html`<div class="strip demo" role="status"><p>Este é um exemplo fictício. Nada do que você mudar aqui é salvo.</p><button class="btn sm dark" onClick=${() => { leaveDemo(); ui.date = today(); location.hash = 'hoje'; }}>${env.wasFresh ? 'Começar o meu' : 'Sair do exemplo'}</button></div>`;
+  if (env.dead) return html`<div class="strip err" role="alert"><p>A conexão com seus dados caiu. Recarregue a página para continuar.</p></div>`;
+  if (f) return html`<div class="strip err" role="alert"><p>${env.failed.has('local') ? 'O navegador está sem espaço. Apague fotos ou faça um backup.' : `${f} ${f === 1 ? 'mudança não foi salva' : 'mudanças não foram salvas'}.`}</p>${env.mode === 'cloud' ? html`<button class="btn sm dark" onClick=${retry}>Tentar de novo</button>` : null}</div>`;
+  return null;
+}
+function App() {
+  const [, tick] = useState(0); useEffect(() => { const u = subscribe(() => tick(n => n + 1)); tick(n => n + 1); return u; }, []);
+  const S = get(), sh = ui.sheet, Sh = sh && SHEETS[sh.name], T = ui.toast;
+  const over = html`${Sh ? html`<${Sh} key=${sh.name + (sh.props?.id || '')} ...${sh.props}/>` : null}<div class="toasts" role="status" aria-live="polite">${T ? html`<div class="toast"><span>${T.text}</span>${T.undo ? html`<button onClick=${() => { T.undo(); closeToast(); }}>Desfazer</button>` : null}</div>` : null}</div>`;
+  if (!env.ready) return html`<main class="load"><${Mark}/><p>${env.dead ? 'Não consegui abrir seus dados. Recarregue a página.' : env.stale ? 'Está demorando mais que o normal. Continuo tentando…' : 'Abrindo seu ano…'}</p>${env.stale || env.dead ? html`<button class="btn sun" onClick=${() => enterDemo(demoData(S.cfg.year))}>Ver um exemplo enquanto isso</button>` : null}</main>`;
+  if (S.fresh) return html`<${Status}/><${Inicio}/>${over}`;
+  const P = NAV.find(n => n[0] === ui.page)[3], link = ([h, t, i]) => html`<a href=${'#' + h} aria-current=${ui.page === h ? 'page' : null}><${Icon} n=${i} s=${22}/><span>${t}</span></a>`;
+  return html`<a class="skip" href="#conteudo" onClick=${e => { e.preventDefault(); document.getElementById('conteudo').focus(); }}>Pular para o conteúdo</a>
+    <nav class="rail" aria-label="Principal"><a class="brand" href="#hoje"><${Mark}/><span>Volta ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button></div></nav>
+    <main id="conteudo" tabindex="-1"><${Status}/><${P}/></main>
+    <nav class="tabs" aria-label="Principal">${NAV.slice(0, 2).map(link)}<button class="plus" aria-label="Anotar ou buscar" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${26}/></button>${link(NAV[3])}<button class=${cx(!['hoje', 'semana', 'metas'].includes(ui.page) && 'cur')} onClick=${() => openSheet('more')}><${Icon} n="menu" s=${22}/><span>Mais</span></button></nav>${over}`;
+}
+// Uma versão nova recarrega a página: devolve a pessoa ao mesmo lugar, com o que ela escrevia.
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ date: ui.date, sheet: ui.sheet, draft: ui.draft, start }));
+const go = d => { if (d?.date) ui.date = d.date; if (d?.start) Object.assign(start, d.start); if (d?.sheet && SHEETS[d.sheet.name]) { ui.sheet = d.sheet; ui.draft = d.draft || null; } const root = document.getElementById('app'); root.textContent = ''; render(html`<${App}/>`, root); boot(); };
+hot?.ready ? hot.ready(go) : go(hot?.data);
+if (/[?&]exemplo\b/.test(location.search)) setTimeout(() => { enterDemo(demoData(get().cfg.year)); ping(); }, 0);

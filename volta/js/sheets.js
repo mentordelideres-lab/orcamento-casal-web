@@ -1,0 +1,74 @@
+import { html, useState, useRef, Icon, IconBtn, cx, Sheet, Text, Pick, Seg, Field, AreaPick, useDraft, Task } from './ui.js';
+import { get, env, ui, ping, put, patch, cfg, write, closeSheet, openSheet, toast, dump, restore, wipe, enterDemo } from './store.js';
+import { today, addDays, fmt, rel, cap, parseQuick, ymd } from './dates.js';
+import { uid, hm, parseNum } from './model.js';
+import { addTask } from './pages/hoje.js';
+import { demoData } from './demo.js';
+
+export function TaskSheet({ id }) {
+  const S = get(), t = S.tasksL.find(x => x.id === id), [f, set] = useDraft(() => ({ ...t })); if (!t) return null;
+  const save = () => { if (!f.title.trim()) return; const { id: _, ...d } = f; put('tasks', id, { ...d, done: t.done, doneAt: t.doneAt || null, title: f.title.trim(), date: f.date || null, time: f.time || null }); closeSheet(); };
+  const now = today(), quick = [[now, 'Hoje'], [addDays(now, 1), 'Amanhã'], [addDays(now, 7), 'Em 7 dias'], ['', 'Sem data']];
+  return html`<${Sheet} title="Tarefa" tone="ceu" onSubmit=${save} foot=${html`<button type="button" class="btn ghost danger" onClick=${() => { put('tasks', id, null, 'Tarefa apagada.'); closeSheet(); }}>Apagar</button><button class="btn">Salvar</button>`}>
+    <${Text} wide label="O que fazer" value=${f.title} onInput=${v => set({ title: v })}/>
+    <div class="chips">${quick.map(([v, n]) => html`<button type="button" class=${cx('chip', (f.date || '') === v && 'on')} onClick=${() => set({ date: v || null })}>${n}</button>`)}</div>
+    <div class="g2"><${Text} label="Dia" type="date" value=${f.date || ''} onInput=${v => set({ date: v || null })}/><${Text} label="Hora" type="time" value=${f.time || ''} onInput=${v => set({ time: v || null })}/></div>
+    <${Field} label="Quanto tempo leva" wide><${Seg} label="Duração" value=${f.mins || 30} opts=${[[15, '15min'], [30, '30min'], [60, '1h'], [120, '2h']]} onChange=${v => set({ mins: v })}/><//>
+    <${Pick} wide label="Faz parte da meta" value=${f.goalId || ''} opts=${[['', 'Nenhuma'], ...S.goalsL.map(g => [g.id, g.title])]} onChange=${v => set({ goalId: v || null, stepId: v === t.goalId ? t.stepId : null, area: S.goalsL.find(g => g.id === v)?.area || f.area })}/>
+    ${f.goalId ? null : html`<${AreaPick} value=${f.area} onChange=${v => set({ area: v })}/>`}<${Text} area wide rows=${2} label="Anotações" value=${f.note} onInput=${v => set({ note: v })}/><//>`;
+}
+export function EventSheet({ id, preset }) {
+  const S = get(), e = id && S.eventsL.find(x => x.id === id), n = today(), y0 = ymd(S.cfg.year, 0, 1), base = n > y0 ? n : y0, [err, setErr] = useState('');
+  const [f, set] = useDraft(() => e ? { ...e } : { title: '', start: base, end: base, kind: 'compromisso', time: '', note: '', ...preset });
+  const save = () => { if (!f.title.trim()) return setErr('Dê um nome.'); if (!f.start) return setErr('Escolha a data.'); const { id: _, hint, ...d } = f; put('events', id || uid(), { ...d, title: f.title.trim(), end: f.end && f.end >= f.start ? f.end : f.start }, 'Marcado no ano.'); closeSheet(); };
+  return html`<${Sheet} title=${id ? 'Editar evento' : f.hint ? `Planejar ${f.hint}` : 'Marcar no ano'} tone="jab" onSubmit=${save} foot=${html`${id ? html`<button type="button" class="btn ghost danger" onClick=${() => { put('events', id, null, 'Evento apagado.'); closeSheet(); }}>Apagar</button>` : null}${err ? html`<span class="err" role="alert">${err}</span>` : null}<button class="btn">Salvar</button>`}>
+    <${Text} wide label="O que é" value=${f.title} onInput=${v => set({ title: v })} placeholder="Praia, aniversário, congresso…"/>
+    <${Seg} label="Tipo" value=${f.kind} opts=${[['compromisso', 'Compromisso'], ['viagem', 'Viagem'], ['aniversario', 'Aniversário']]} onChange=${v => set({ kind: v })}/>
+    <div class="g2"><${Text} label="Começa" type="date" value=${f.start} onInput=${v => set({ start: v, end: f.end < v ? v : f.end })}/><${Text} label="Termina" type="date" min=${f.start} value=${f.end} onInput=${v => set({ end: v })}/></div>
+    <${Text} label="Hora (opcional)" type="time" value=${f.time || ''} onInput=${v => set({ time: v })}/><${Text} area wide rows=${2} label="Anotações" value=${f.note} onInput=${v => set({ note: v })}/><//>`;
+}
+
+const PAGES = [['hoje', 'Hoje'], ['semana', 'Semana'], ['ano', 'Ano'], ['metas', 'Metas'], ['habitos', 'Hábitos'], ['dinheiro', 'Dinheiro'], ['listas', 'Listas e prazos'], ['visao', 'Visão'], ['diario', 'Diário']];
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export function QuickSheet() {
+  const S = get(), [f, set] = useDraft(() => ({ q: '' })), q = norm(f.q.trim()), p = f.q.trim() ? parseQuick(f.q) : null, hit = s => norm(s || '').includes(q);
+  const go = h => { closeSheet(); location.hash = h; }, res = q.length < 2 ? [] : [
+    ...PAGES.filter(x => hit(x[1])).map(x => ['seta', x[1], 'Abrir página', () => go(x[0])]),
+    ...S.goalsL.filter(g => hit(g.title)).map(g => ['meta', g.title, 'Meta', () => openSheet('goal', { id: g.id })]),
+    ...S.tasksL.filter(t => hit(t.title)).slice(0, 6).map(t => [t.done ? 'ok' : 'relogio', t.title, t.date ? fmt.short(t.date) : 'sem data', () => openSheet('task', { id: t.id })]),
+    ...S.eventsL.filter(e => hit(e.title)).map(e => ['agendar', e.title, fmt.short(e.start), () => openSheet('event', { id: e.id })]),
+    ...S.careL.filter(c => hit(c.name)).map(c => ['relogio', c.name, `vence ${rel(c.due)}`, () => openSheet('care', { id: c.id })]),
+    ...S.listsL.flatMap(l => l.items.filter(i => hit(i.text)).map(i => ['lista', i.text, l.name, () => go('listas')])),
+  ].slice(0, 9);
+  return html`<${Sheet} title="Anotar ou buscar" tone="jab" onSubmit=${() => { if (p) { addTask(f.q); closeSheet(); } }}>
+    <div class="qk"><input id="rapido" name="rapido" autocomplete="off" autofocus aria-label="Anotar tarefa ou buscar" placeholder="Ex.: pagar IPTU dia 10 15min" value=${f.q} onInput=${e => set({ q: e.target.value })}/></div>
+    ${p ? html`<button class="qa"><${Icon} n="mais"/><span><b>${p.title}</b><small>${[p.date ? cap(rel(p.date)) + ', ' + fmt.short(p.date) : 'Sem data', p.time, hm(p.mins || 30)].filter(Boolean).join(', ')}</small></span><i>Adicionar</i></button>` : html`<p class="soft">Escreva do seu jeito: “dentista sexta 14h”, “ligar para o banco amanhã 15min”.</p>`}
+    ${res.length ? html`<ul class="qr">${res.map(([i, t, s, fn]) => html`<li><button type="button" onClick=${fn}><${Icon} n=${i}/><span>${t}</span><small>${s}</small></button></li>`)}</ul>` : null}<//>`;
+}
+
+function saveFile(name, text, type) {
+  if (env.downloads) return env.downloads.save({ filename: name, data: new Blob([text], { type }) }).then(() => toast('Arquivo salvo.')).catch(() => toast('O arquivo não foi salvo.'));
+  if (env.cloud || window.claude?.use) return navigator.clipboard.writeText(text).then(() => toast('Conteúdo copiado. Cole em um arquivo de texto.')).catch(() => toast('Não consegui copiar.'));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+export function ics() {
+  const S = get(), d = s => s.replace(/-/g, ''), esc = s => String(s).replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n'), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
+  const ev = (id, a, b, t) => ['BEGIN:VEVENT', `UID:${id}@volta`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d(a)}`, `DTEND;VALUE=DATE:${d(addDays(b, 1))}`, `SUMMARY:${esc(t)}`, 'END:VEVENT'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Volta//PT-BR', ...S.eventsL.flatMap(e => ev(e.id, e.start, e.end, e.title)), ...S.goalsL.filter(g => g.status === 'active').flatMap(g => ev(g.id, g.due, g.due, `Prazo: ${g.title}`)), ...S.careL.flatMap(c => ev(c.id, c.due, c.due, c.name)), 'END:VCALENDAR'].join('\r\n');
+}
+export function SettingsSheet() {
+  const S = get(), [f, set] = useDraft(() => ({ name: S.cfg.name, year: S.cfg.year, w: S.cfg.capWeek, e: S.cfg.capWeekend, areas: Object.fromEntries(S.areas.map(a => [a.id, a.name])), sure: false })), inp = useRef(), y = new Date().getFullYear();
+  const save = () => { cfg({ name: f.name.trim(), year: +f.year, capWeek: +f.w, capWeekend: +f.e, areas: f.areas }); closeSheet(); toast('Ajustes salvos.'); };
+  const caps = [60, 120, 180, 240, 300, 360, 480].map(n => [String(n), hm(n)]);
+  const where = { cloud: 'Tudo é salvo na sua conta e aparece em qualquer aparelho. Só você vê.', local: 'Tudo é salvo só neste navegador. Faça um backup de vez em quando.', demo: 'Você está no exemplo. Nada é salvo.' }[env.mode];
+  return html`<${Sheet} wide title="Ajustes" tone="jab" onSubmit=${save} foot=${html`<button class="btn">Salvar ajustes</button>`}>
+    <div class="g2"><${Text} label="Seu nome ou apelido" value=${f.name} onInput=${v => set({ name: v })}/><${Pick} label="Ano do plano" value=${f.year} opts=${[...new Set([y - 1, y, y + 1, y + 2, S.cfg.year])].sort().map(n => [n, n])} onChange=${v => set({ year: +v })}/></div>
+    <div class="g2"><${Pick} label="Tempo livre em dia útil" value=${f.w} opts=${caps} onChange=${v => set({ w: +v })}/><${Pick} label="Tempo livre no fim de semana" value=${f.e} opts=${caps} onChange=${v => set({ e: +v })}/></div><p class="soft">O app avisa quando um dia tem mais tarefas do que cabe nesse tempo.</p>
+    <details><summary>Nomes das áreas da vida</summary><div class="g2">${S.areas.map(a => html`<${Text} key=${a.id} label=${a.id === 'proposito' ? 'Propósito' : a.name} value=${f.areas[a.id]} onInput=${v => set({ areas: { ...f.areas, [a.id]: v } })}/>`)}</div></details>
+    <h3>Seus dados</h3><p class="soft">${where}</p><div class="chips"><button type="button" class="btn sm ghost" onClick=${() => saveFile(`volta-${today()}.json`, JSON.stringify(dump()), 'application/json')}><${Icon} n="baixar" s=${16}/>Fazer backup</button><button type="button" class="btn sm ghost" onClick=${() => inp.current.click()}><${Icon} n="subir" s=${16}/>Restaurar backup</button><button type="button" class="btn sm ghost" onClick=${() => saveFile(`volta-${S.cfg.year}.ics`, ics(), 'text/calendar')}><${Icon} n="agendar" s=${16}/>Levar datas para minha agenda</button>${env.mode === 'demo' ? null : html`<button type="button" class="btn sm ghost" onClick=${() => { closeSheet(); enterDemo(demoData(S.cfg.year)); location.hash = 'hoje'; }}><${Icon} n="olho" s=${16}/>Ver exemplo preenchido</button>`}</div>
+    <input ref=${inp} id="restaurar" aria-label="Arquivo de backup" type="file" accept=".json,application/json" hidden onChange=${async e => { try { restore(JSON.parse(await e.target.files[0].text())); closeSheet(); } catch (x) { toast('Este arquivo não é um backup do Volta.'); } }}/>
+    ${env.mode === 'demo' ? null : f.sure ? html`<div class="note warn"><p><b>Apagar todo o plano?</b> Metas, hábitos, diário e fotos somem do app.</p><div class="row"><button type="button" class="btn sm danger" onClick=${() => { wipe(); closeSheet(); }}>Apagar tudo</button><button type="button" class="btn sm ghost" onClick=${() => set({ sure: false })}>Cancelar</button></div></div>` : html`<button type="button" class="mini" onClick=${() => set({ sure: true })}>Apagar todos os dados</button>`}<//>`;
+}
+export function MoreSheet() {
+  return html`<${Sheet} title="Mais" tone="jab"><ul class="more">${PAGES.slice(2).filter(p => p[0] !== 'metas').map(([h, t]) => html`<li><a href=${'#' + h} onClick=${closeSheet}><${Icon} n=${{ listas: 'lista', habitos: 'habito' }[h] || h} s=${24}/>${t}</a></li>`)}<li><button type="button" onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${24}/>Ajustes</button></li></ul><//>`;
+}

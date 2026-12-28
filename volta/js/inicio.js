@@ -1,0 +1,34 @@
+import { html, useState, Icon, cx, Dial, Text } from './ui.js';
+import { get, write, ui, ping, env, enterDemo } from './store.js';
+import { WheelSliders } from './pages/visao.js';
+import { TEMPLATES, WORDS, goalFrom, uid, areaColor, habitPlan } from './model.js';
+import { today, ymd, diff } from './dates.js';
+import { demoData } from './demo.js';
+
+// Rascunho do começo: fica em memória e no snapshot da página.
+export const start = { step: 0, name: '', word: '', wheel: {}, goals: [], own: [], habits: [] };
+export function Inicio() {
+  const S = get(), y = S.cfg.year, [, tick] = useState(0), set = p => { Object.assign(start, p); tick(n => n + 1); }, s = start, [own, setOwn] = useState('');
+  const low = S.areas.map(a => ({ a, d: (s.wheel[a.id]?.want ?? 8) - (s.wheel[a.id]?.now ?? 5) })).sort((x, z) => z.d - x.d);
+  const tpl = low.flatMap(l => TEMPLATES.map((t, i) => ({ ...t, i })).filter(t => t.area === l.a.id)), hab = TEMPLATES.map((t, i) => ({ ...t, i })).filter(t => t.habit && s.goals.includes(t.i)), habs = hab.length ? hab : TEMPLATES.map((t, i) => ({ ...t, i })).filter(t => t.habit).slice(0, 6);
+  const tog = (k, v) => set({ [k]: s[k].includes(v) ? s[k].filter(x => x !== v) : [...s[k], v] }), addOwn = () => { if (own.trim()) { set({ own: [...s.own, own.trim()] }); setOwn(''); } };
+  const finish = () => {
+    const ops = [['settings', 'main', { ...(S.raw.settings.main || {}), name: s.name.trim(), word: s.word.trim(), year: y, onboarded: true }]], ids = {}; let n = 0;
+    if (Object.keys(s.wheel).length) ops.push(['vision', 'y' + y, { ...S.vision, wheel: s.wheel }]);
+    s.goals.forEach(i => { ids[i] = uid() + n; ops.push(['goals', ids[i], { ...goalFrom(TEMPLATES[i], y), focus: n < 3, at: Date.now() + n++ }]); });
+    s.own.forEach(t => ops.push(['goals', uid() + n, { ...goalFrom({ title: t, area: low[0].a.id }, y), focus: n < 3, at: Date.now() + n++ }]));
+    s.habits.forEach(i => ops.push(['habits', uid() + n, { ...TEMPLATES[i].habit, area: TEMPLATES[i].area, goalId: ids[i] || '', start: today(), at: Date.now() + n++ }]));
+    write(ops); ui.page = 'hoje'; location.hash = 'hoje'; window.scrollTo(0, 0);
+  };
+  const steps = [
+    () => html`<div class="i0"><${Dial} tall=${640} sel=${diff(today(), ymd(y, 0, 1)) > 0 ? ymd(y, 0, 1) : today()} onPick=${() => {}}><h1>Volta ${y}</h1><p class="sub">Um ano é uma volta ao sol. Planeje a sua: metas, rotina, dinheiro e o que mais importa.</p>
+      <form onSubmit=${e => { e.preventDefault(); set({ step: 1 }); }}><input id="nome" name="nome" autocomplete="given-name" aria-label="Seu nome" placeholder="Seu nome ou apelido" value=${s.name} onInput=${e => set({ name: e.target.value })}/><button class="btn sun">Começar</button></form><button class="link" onClick=${() => { enterDemo(demoData(y)); location.hash = 'hoje'; }}>Ver um exemplo preenchido</button><//></div>`,
+    () => html`<h1>Se ${y} fosse uma palavra, qual seria?</h1><p class="sub">Ela ajuda nas decisões pequenas. Dá para trocar depois.</p><input class="bigword" name="palavra" autocomplete="off" aria-label="Palavra do ano" placeholder="Escreva aqui" value=${s.word} onInput=${e => set({ word: e.target.value })}/><div class="chips">${WORDS.map(w => html`<button class=${cx('chip', s.word === w && 'on')} onClick=${() => set({ word: w })}>${w}</button>`)}</div>`,
+    () => html`<h1>Como está cada área da sua vida hoje?</h1><p class="sub">De 0 a 10, no instinto. As mais baixas aparecem primeiro no próximo passo.</p><${WheelSliders} only="now" w=${s.wheel} onChange=${(id, v) => set({ wheel: { ...s.wheel, [id]: v } })}/>`,
+    () => html`<h1>O que você quer fazer acontecer?</h1><p class="sub">Escolha até cinco. As três primeiras entram em foco. Tudo pode ser editado.</p><form class="ownf" onSubmit=${e => { e.preventDefault(); addOwn(); }}><input name="minha-meta" autocomplete="off" aria-label="Escrever minha meta" placeholder="Escrever a minha…" value=${own} onInput=${e => setOwn(e.target.value)}/><button class="btn sun">Adicionar</button></form>
+      <div class="picks">${s.own.map(t => html`<button class="pk on" onClick=${() => set({ own: s.own.filter(x => x !== t) })}><b>${t}</b><small>Sua meta</small><${Icon} n="ok"/></button>`)}${tpl.map(t => html`<button class=${cx('pk', s.goals.includes(t.i) && 'on')} aria-pressed=${s.goals.includes(t.i) ? 'true' : 'false'} style=${{ '--c': `var(--d-${t.area})` }} onClick=${() => tog('goals', t.i)}><b>${t.title}</b><small>${S.areas.find(a => a.id === t.area).name}</small><${Icon} n="ok"/></button>`)}</div>`,
+    () => html`<h1>Que hábitos pequenos puxam isso?</h1><p class="sub">Comece com um ou dois. Cada um tem uma versão mínima para os dias ruins.</p><div class="picks">${habs.map(t => html`<button class=${cx('pk', s.habits.includes(t.i) && 'on')} aria-pressed=${s.habits.includes(t.i) ? 'true' : 'false'} style=${{ '--c': `var(--d-${t.area})` }} onClick=${() => tog('habits', t.i)}><b>${t.habit.title}</b><small>${habitPlan(t.habit)}. No mínimo: ${t.habit.min.toLowerCase()}</small><${Icon} n="ok"/></button>`)}</div>`,
+  ];
+  const last = s.step === steps.length - 1;
+  return html`<main class=${cx('inicio', s.step && 'q')}>${s.step ? html`<div class="iw" key=${s.step}>${steps[s.step]()}</div><nav class="inav" aria-label="Passos do começo"><button class="btn line" onClick=${() => set({ step: s.step - 1 })}>Voltar</button><div class="prog" role="img" aria-label=${`Passo ${s.step} de 4`}>${[1, 2, 3, 4].map(i => html`<i class=${i <= s.step ? 'on' : ''}></i>`)}</div><button class="btn sun" onClick=${() => { if (own.trim() && s.step === 3) addOwn(); last ? finish() : set({ step: s.step + 1 }); window.scrollTo(0, 0); }}>${last ? 'Abrir meu ano' : 'Continuar'}</button></nav>` : steps[0]()}</main>`;
+}
