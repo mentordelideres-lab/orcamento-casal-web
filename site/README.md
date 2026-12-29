@@ -12,7 +12,7 @@ Página de venda, login, painel de quem administra e banco. O app em si fica em 
 ## Colocar no ar
 
 1. Criar um projeto no Supabase só para o Realizário e rodar `servidor/banco.sql` no editor SQL.
-2. Em Authentication, preencher o endereço do site em Site URL e em Redirect URLs (`https://dominio/app/`), e ligar um serviço de envio de e-mails (SMTP). Manter a confirmação de e-mail ligada: é por ela que uma compra feita antes do cadastro encontra a conta certa. O app usa PKCE: o link do e-mail só vale no navegador que pediu.
+2. Em Authentication, preencher o endereço do site em Site URL e em Redirect URLs (`https://dominio/app/`), e ligar um serviço de envio de e-mails (SMTP). Manter a confirmação de e-mail ligada: é por ela que uma compra feita antes do cadastro encontra a conta certa. O app usa PKCE: o link do e-mail só vale no navegador que pediu. Sem SMTP próprio, o Supabase só envia para os e-mails da equipe da organização e poucos por hora: serve para testar com a própria conta, não com clientes. Os modelos das mensagens vêm em inglês e se traduzem em Authentication, Emails.
 3. Montar com o endereço e a chave **publicável** do projeto (a secreta nunca vai para o site):
 
 ```bash

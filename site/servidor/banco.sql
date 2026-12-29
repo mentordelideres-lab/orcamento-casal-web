@@ -48,6 +48,7 @@ create table if not exists rz.mensagens (id bigint generated always as identity 
 create index if not exists mensagens_chamado on rz.mensagens (chamado, em);
 create table if not exists rz.artigos (id bigint generated always as identity primary key, titulo text not null, texto text not null, tema text not null default 'Geral', ordem int not null default 0, publicado boolean not null default true, na_venda boolean not null default false, sim int not null default 0, nao int not null default 0);
 create table if not exists rz.votos (uid uuid not null references rz.contas(id) on delete cascade, artigo bigint not null references rz.artigos(id) on delete cascade, util boolean not null, primary key (uid, artigo));
+create index if not exists votos_artigo on rz.votos (artigo);
 create table if not exists rz.avisos (id bigint generated always as identity primary key, titulo text not null, texto text not null default '', para text not null default 'todos' check (para in ('todos','teste','pagantes')), criado timestamptz not null default now(), ate timestamptz not null);
 create table if not exists rz.links (origem text primary key check (origem ~ '^[a-z0-9-]{2,40}$'), nome text not null, canal text not null default 'Outro', custo numeric(10,2) not null default 0, criado timestamptz not null default now());
 -- Opinião de quem usa. Só vai para a página de venda com a autorização da pessoa (pode) e a aprovação de quem administra (no_ar).
