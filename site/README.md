@@ -3,6 +3,7 @@
 Página de venda, login, painel de quem administra e banco. O app em si fica em `volta/` e é o mesmo nas duas versões: ele só pede login quando existe `config.js`, que o site cria.
 
 - `index.html`, `venda.css`, `venda.js`, `termos.html`: página de venda e termos. Preço, dias de teste, perguntas e dados do vendedor vêm do painel. Os termos são rascunho e precisam de revisão jurídica: os prazos de guarda e as empresas citadas têm de bater com a operação real.
+- `guia/`: a entrega de boas-vindas. `index.html` é o guia, e com `?compra` vira a página de obrigado para pôr na plataforma de pagamento. `manual.pdf` e `folhas.pdf` são gerados por `node site/guia/gerar.mjs`, que também refaz as fotos; as palavras vêm de `volta/js/passos.js`.
 - `painel/`: painel de quem administra. Sem banco, ou com `?exemplo`, abre com dados inventados.
 - `app/`: o que o app só tem no site: `sw.js` (abre sem internet), manifesto e ícones da tela inicial.
 - `servidor/banco.sql`: tabelas, regras e funções. Pode rodar de novo sem perder dados.
@@ -35,6 +36,12 @@ insert into rz.donos select id from rz.contas where email = 'voce@exemplo.com';
 - O painel mostra cadastro, uso e pagamentos, nunca o conteúdo do plano. Quem tem a senha do banco consegue ver tudo.
 - Aviso automático de pagamento ainda não existe. A função `rz.registra_venda` está pronta para recebê-lo e não repete a mesma venda.
 - Dependem do Claude e não funcionam no site: ler foto ou print, organizar texto com o Claude e puxar o Google Agenda direto.
+
+## Boas-vindas e opiniões
+
+- Quem paga vê as boas-vindas uma vez no app. O painel, em Boas-vindas, lista quem comprou nos últimos 45 dias, mostra quem parou no começo e traz a mensagem pronta para copiar. Nada é enviado sozinho.
+- Depois de duas semanas de uso, o app pede a opinião. O texto só aparece na página de venda com a autorização da pessoa e a aprovação no painel. Mudar o texto ou retirar a autorização tira do ar na hora.
+- As pessoas da seção “Cada um começa por um lugar” são personagens, e a página diz isso. Com três opiniões reais aprovadas, essa seção some. Não troque por depoimento inventado: apresentar cliente que não existe é propaganda enganosa (Código de Defesa do Consumidor, artigo 37).
 
 ## Sem internet
 

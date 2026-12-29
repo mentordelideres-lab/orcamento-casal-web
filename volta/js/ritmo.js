@@ -8,6 +8,7 @@ import { step, monthsWith } from './contas.js';
 import { Convite } from './virada.js';
 import { Nudge } from './conexoes.js';
 import { mudaram } from './zap.js';
+import { comeca, devoPedir } from './comeco.js';
 
 export const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, E = L => L.length < 2 ? L.join('') : `${L.slice(0, -1).join(', ')} e ${L[L.length - 1]}`;
 export const quando = t => { if (!t) return ''; const d = new Date(t); return ymd(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -72,9 +73,11 @@ export function Recado() {
   if (conv) return conv;
   const wk = weekId(n), foco = S.reviews[wk]?.focus?.length, lw = addDays(weekStart(n), -7), LW = weekDays(lw), usou = LW.some(d => S.days[d] || S.tasksBy[d]?.length), fechada = S.reviews[weekId(lw)]?.closed;
   if (!demo && dow(n) < 3 && uso >= 3 && !foco && c.semana !== wk) return html`<${Card} h="Um minuto para a sua semana" p=${usou && !fechada ? 'Veja como foi a passada e escolha as três coisas desta.' : 'Escolha as três coisas que fazem esta semana valer.'} acts=${b('semana', 'Planejar a semana', () => openSheet('review', { d: lw, so: !usou || fechada }))} nao=${() => cfg({ semana: wk })}/>`;
+  const cm = comeca(S); if (cm) return cm; if (c.guiaNao === n && uso <= 14) return null; // pediu sossego hoje
   if (!demo && !monthsWith(S).length && !c.semExtrato) return html`<${Card} h="Em que mês o dinheiro aperta?" p="Traga um extrato ou uma fatura. O app mostra as parcelas e o que já está comprometido nos próximos meses." acts=${b('baixar', 'Trazer extrato ou fatura', () => openSheet('trazer', { to: 'gasto' }))} nao=${() => cfg({ semExtrato: 1 })}/>`;
   const nd = Nudge(); if (nd) return nd;
   if (!demo && uso >= 7 && !S.vision.wheel && !c.semRoda) return html`<${Card} h="Como está cada área da sua vida?" p="Oito notas rápidas mostram onde vale pôr a próxima meta." acts=${b('visao', 'Dar as notas', () => openSheet('roda'))} nao=${() => cfg({ semRoda: 1 })}/>`;
+  if (devoPedir(S)) return html`<${Card} h="Como está sendo usar o Realizário?" p="Leva um minuto e ajuda a melhorar o app." acts=${b('estrela', 'Dar minha opinião', () => openSheet('nota'))} nao=${() => cfg({ semNota: n })}/>`;
   const av = demo || uso < 2 || (c.semAviso && diff(c.semAviso, n) < 45) ? null : mudaram(S); if (av && (!c.avisos || (av.n >= 5 && diff(c.avisos.em, n) >= 14))) return html`<${Card} h=${c.avisos ? `${av.n} avisos novos para o celular` : 'Quer ser lembrado na hora certa?'} p=${c.avisos ? `Desde ${fmt.short(c.avisos.em)} você mudou tarefas, contas ou prazos. Baixe só o que mudou.` : 'Tarefas, contas, prazos e hábitos tocam pela agenda do seu celular, com o app fechado.'} acts=${b('relogio', c.avisos ? 'Atualizar avisos' : 'Receber avisos', () => openSheet('avisos'))} nao=${() => cfg({ semAviso: n })}/>`;
   return null;
 }

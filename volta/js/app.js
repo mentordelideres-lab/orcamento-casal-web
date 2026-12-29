@@ -12,6 +12,7 @@ import { AgendasSheet, FeriadosSheet, CalSheet } from './conexoes.js';
 import { Dropping } from './entrada.js';
 import { ViradaSheet, fechaVirada } from './virada.js';
 import { vigia } from './ritmo.js';
+import { devoBoas } from './comeco.js';
 import { appName } from './nome.js';
 import { Inicio, start } from './inicio.js';
 
@@ -31,6 +32,8 @@ const [TrazerSheet] = tarde(() => import('./trazer.js'), 'TrazerSheet');
 const [GastoSheet, MediaSheet] = tarde(() => import('./gastos.js'), 'GastoSheet', 'MediaSheet');
 const [Metas, GoalSheet, GoalEdit, FitSheet, LogSheet] = tarde(() => import('./pages/metas.js'), 'Metas', 'GoalSheet', 'GoalEdit', 'FitSheet', 'LogSheet');
 const [Habitos, HabitSheet] = tarde(() => import('./pages/habitos.js'), 'Habitos', 'HabitSheet');
+const [GuiaSheet, BoasSheet, NotaSheet] = tarde(() => import('./guia.js'), 'GuiaSheet', 'BoasSheet', 'NotaSheet');
+const [ParedeSheet] = tarde(() => import('./parede.js'), 'ParedeSheet');
 const [Ano] = tarde(() => import('./pages/ano.js'), 'Ano');
 const [Listas, CareSheet, ListSheet] = tarde(() => import('./pages/listas.js'), 'Listas', 'CareSheet', 'ListSheet');
 const [MesSheet, AnoSheet, FestaSheet] = tarde(() => import('./balanco.js'), 'MesSheet', 'AnoSheet', 'FestaSheet');
@@ -39,7 +42,7 @@ const [Diario] = tarde(() => import('./pages/diario.js'), 'Diario');
 const [AiPlan, AiSteps, AiWeek] = tarde(() => import('./ai.js'), 'AiPlan', 'AiSteps', 'AiWeek');
 
 const NAV = [['hoje', 'Hoje', 'sol', Hoje], ['semana', 'Semana', 'semana', Semana], ['ano', 'Ano', 'ano', Ano], ['metas', 'Metas', 'meta', Metas], ['habitos', 'Hábitos', 'habito', Habitos], ['dinheiro', 'Dinheiro', 'dinheiro', Dinheiro], ['listas', 'Listas e prazos', 'lista', Listas], ['visao', 'Visão', 'visao', Visao], ['diario', 'Diário', 'diario', Diario]];
-const SHEETS = { zap: ZapSheet, avisos: AvisosSheet, dias: DiasSheet, limites: LimitesSheet, reserva: ReservaSheet, review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, licencas: LicencasSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet, virada: ViradaSheet, mes: MesSheet, ano: AnoSheet, festa: FestaSheet, roda: RodaSheet };
+const SHEETS = { zap: ZapSheet, avisos: AvisosSheet, dias: DiasSheet, limites: LimitesSheet, reserva: ReservaSheet, review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, licencas: LicencasSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet, virada: ViradaSheet, mes: MesSheet, ano: AnoSheet, festa: FestaSheet, roda: RodaSheet, guia: GuiaSheet, boas: BoasSheet, nota: NotaSheet, parede: ParedeSheet };
 
 // Login, conta e ajuda só são baixados no site próprio.
 const Extra = {};
@@ -74,7 +77,7 @@ function Rail({ children }) {
 function App() {
   const [, tick] = useState(0); useEffect(() => { const u = subscribe(() => tick(n => n + 1)); tick(n => n + 1); return u; }, []);
   const vira = env.ready && ['cloud', 'local'].includes(env.mode) && !env.trava && (get().goalsL.some(g => g.seg) || (get().raw.settings.main?.vira || 0) === get().cfg.year); useEffect(() => { if (vira) fechaVirada(); }, [vira]);
-  const viva = env.ready && !get().fresh && !env.trava; useEffect(() => { if (viva) vigia(); });
+  const viva = env.ready && !get().fresh && !env.trava; useEffect(() => { if (!viva) return; vigia(); if (!ui.sheet && devoBoas(get())) openSheet('boas'); });
   useEffect(() => { if (env.ready) adianta(); }, [env.ready]);
   const titulo = `${appName(get())} ${get().cfg.year}`; useEffect(() => { document.title = titulo; }, [titulo]);
   const S = get(), sh = ui.sheet, Sh = sh && SHEETS[sh.name], T = ui.toast;
@@ -85,7 +88,7 @@ function App() {
   if (S.fresh) return html`<${Status}/>${fx}<${Inicio}/>${over}`;
   const P = NAV.find(n => n[0] === ui.page)[3], link = ([h, t, i]) => html`<a href=${'#' + h} aria-current=${ui.page === h ? 'page' : null}><${Icon} n=${i} s=${22}/><span>${t}</span></a>`;
   return html`<a class="skip" href="#conteudo" onClick=${e => { e.preventDefault(); document.getElementById('conteudo').focus(); }}>Pular para o conteúdo</a>
-    <${Rail}><a class="brand" href="#hoje"><${Mark}/><span>${appName(S)} ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('trazer')}><${Icon} n="baixar" s=${22}/><span>Trazer de fora</span></button><button onClick=${() => openSheet('zap')}><${Icon} n="celular" s=${22}/><span>WhatsApp</span></button><button onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${22}/><span>Agendas</span></button><button onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${22}/><span>Feriados</span></button><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button>${env.conta ? html`<button onClick=${() => openSheet('ajuda')}><${Icon} n="carta" s=${22}/><span>Ajuda</span></button><button onClick=${() => openSheet('conta')}><${Icon} n="pessoa" s=${22}/><span>Minha conta</span></button>` : null}</div><//>
+    <${Rail}><a class="brand" href="#hoje"><${Mark}/><span>${appName(S)} ${S.cfg.year}</span></a><button class="btn sun add" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${20}/><span>Anotar</span></button>${NAV.map(link)}<div class="rend"><claude-share></claude-share><button onClick=${() => openSheet('trazer')}><${Icon} n="baixar" s=${22}/><span>Trazer de fora</span></button><button onClick=${() => openSheet('zap')}><${Icon} n="celular" s=${22}/><span>WhatsApp</span></button><button onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${22}/><span>Agendas</span></button><button onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${22}/><span>Feriados</span></button><button onClick=${() => openSheet('settings')}><${Icon} n="ajustes" s=${22}/><span>Ajustes</span></button><button onClick=${() => openSheet('guia')}><${Icon} n="caderno" s=${22}/><span>Guia</span></button>${env.conta ? html`<button onClick=${() => openSheet('ajuda')}><${Icon} n="carta" s=${22}/><span>Ajuda</span></button><button onClick=${() => openSheet('conta')}><${Icon} n="pessoa" s=${22}/><span>Minha conta</span></button>` : null}</div><//>
     <main id="conteudo" tabindex="-1"><${Status}/>${fx}<div class="pg" key=${ui.page}><${P}/></div></main>
     <nav class="tabs" aria-label="Principal">${NAV.slice(0, 2).map(link)}<button class="plus" aria-label="Anotar ou buscar" onClick=${() => openSheet('quick')}><${Icon} n="mais" s=${26}/></button>${link(NAV[5])}<button class=${cx(!['hoje', 'semana', 'dinheiro'].includes(ui.page) && 'cur')} onClick=${() => openSheet('more')}><${Icon} n="menu" s=${22}/><span>Mais</span></button></nav>${over}`;
 }

@@ -50,6 +50,8 @@ create table if not exists rz.artigos (id bigint generated always as identity pr
 create table if not exists rz.votos (uid uuid not null references rz.contas(id) on delete cascade, artigo bigint not null references rz.artigos(id) on delete cascade, util boolean not null, primary key (uid, artigo));
 create table if not exists rz.avisos (id bigint generated always as identity primary key, titulo text not null, texto text not null default '', para text not null default 'todos' check (para in ('todos','teste','pagantes')), criado timestamptz not null default now(), ate timestamptz not null);
 create table if not exists rz.links (origem text primary key check (origem ~ '^[a-z0-9-]{2,40}$'), nome text not null, canal text not null default 'Outro', custo numeric(10,2) not null default 0, criado timestamptz not null default now());
+-- Opinião de quem usa. Só vai para a página de venda com a autorização da pessoa (pode) e a aprovação de quem administra (no_ar).
+create table if not exists rz.opinioes (uid uuid primary key references rz.contas(id) on delete cascade, nota int not null check (nota between 1 and 5), texto text not null default '', nome text not null default '', de text not null default '', pode boolean not null default false, no_ar boolean not null default false, em timestamptz not null default now());
 create table if not exists rz.visitas (dia date not null, origem text not null, n int not null default 0, primary key (dia, origem));
 create table if not exists rz.ajustes (k text primary key, v jsonb not null);
 create table if not exists rz.registro (id bigint generated always as identity primary key, dono uuid, alvo uuid, acao text not null, detalhe text not null default '', em timestamptz not null default now());
@@ -66,6 +68,7 @@ insert into rz.ajustes values
 on conflict do nothing;
 
 insert into rz.artigos (titulo, texto, ordem, na_venda) select * from (values
+  ('Por onde eu começo?', 'Abra Guia, no menu. São sete passos curtos, um por dia, e o app marca sozinho o que você já fez.' || chr(10) || 'Se só tiver três minutos, traga a última fatura do cartão: você vê quanto dos próximos meses já está comprometido.' || chr(10) || 'No mesmo lugar estão o passo a passo do celular e do computador, o manual em PDF, as folhas para imprimir e o calendário de parede.', -1, false),
   ('Como trago minha agenda do celular ou do Google?', 'Abra Agendas, no menu, e escolha o arquivo. No Google Agenda, pelo computador: Configurações, Importar e exportar, Exportar. Vem um .zip com todas as agendas; traga do jeito que veio. No Outlook e na Apple, traga o arquivo .ics.' || chr(10) || 'O app só lê a agenda, nunca muda nada nela. Para atualizar, traga o arquivo de novo: nada se repete.', 0, true),
   ('Preciso instalar alguma coisa?', 'Não. O Realizário abre no navegador do celular e do computador.' || chr(10) || 'Para abrir como um aplicativo: no iPhone, toque em Compartilhar e em Adicionar à Tela de Início. No Android, abra o menu do Chrome e toque em Adicionar à tela inicial.' || chr(10) || 'Depois do primeiro acesso, ele abre também sem internet. O que você mudar fica no aparelho e vai para a sua conta quando a conexão voltar.', 1, true),
   ('O app conecta no meu banco?', 'Não. Você baixa o extrato no site ou no app do banco, em OFX, CSV ou PDF, e abre Trazer de fora. O arquivo é lido no seu aparelho e você confere cada item antes de salvar. Nunca pedimos senha de banco.', 2, true),
@@ -170,6 +173,7 @@ declare c rz.contas; s rz.sessoes; lim int := rz.regra('aparelhos'); d boolean; 
   return jsonb_build_object('id', c.id, 'nome', c.nome, 'email', c.email, 'dono', d, 'situacao', rz.situacao(c), 'teste_ate', c.teste_ate, 'pago_ate', c.pago_ate, 'cortesia_ate', c.cortesia_ate, 'plano', c.plano, 'cancelou_em', c.cancelou_em, 'aparelhos', lim,
     'planos', (select v from rz.ajustes where k = 'planos'), 'contato', (select v from rz.ajustes where k = 'contato'),
     'respostas', (select count(*) from rz.chamados where uid = c.id and novo),
+    'avaliacao', (select jsonb_build_object('nota', nota, 'texto', texto, 'nome', nome, 'de', de, 'pode', pode) from rz.opinioes where uid = c.id),
     'avisos', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'titulo', titulo, 'texto', texto) order by criado desc) from rz.avisos where ate >= now() and (para = 'todos' or (para = 'teste' and rz.situacao(c) = 'teste') or (para = 'pagantes' and rz.situacao(c) = 'ativa'))), '[]'));
 end $$;
 
@@ -234,11 +238,19 @@ create or replace function public.votar_artigo(p_id bigint, p_util boolean) retu
   insert into rz.votos values (c.id, p_id, p_util) on conflict (uid, artigo) do update set util = excluded.util;
   update rz.artigos set sim = (select count(*) from rz.votos where artigo = p_id and util), nao = (select count(*) from rz.votos where artigo = p_id and not util) where id = p_id; end $$;
 
+-- Mudar o texto ou retirar a autorização tira a opinião do ar até nova aprovação.
+create or replace function public.avaliar(p_nota int, p_texto text default '', p_nome text default '', p_de text default '', p_pode boolean default false) returns void language plpgsql security definer set search_path = '' as $$ declare c rz.contas := rz.eu(); begin
+  if p_nota is null or p_nota not between 1 and 5 or length(coalesce(p_texto, '')) > 500 then perform rz.erro('formato'); end if;
+  insert into rz.opinioes as o (uid, nota, texto, nome, de, pode) values (c.id, p_nota, trim(coalesce(p_texto, '')), left(trim(coalesce(p_nome, '')), 40), left(trim(coalesce(p_de, '')), 60), coalesce(p_pode, false))
+  on conflict (uid) do update set nota = excluded.nota, texto = excluded.texto, nome = excluded.nome, de = excluded.de, pode = excluded.pode, em = now(),
+    no_ar = o.no_ar and excluded.pode and (o.nota, o.texto, o.nome, o.de) is not distinct from (excluded.nota, excluded.texto, excluded.nome, excluded.de); end $$;
+
 -- ---------- abertas a quem ainda não entrou ----------
 create or replace function public.artigos() returns jsonb language sql stable security definer set search_path = '' as $$ select coalesce(jsonb_agg(jsonb_build_object('id', id, 'titulo', titulo, 'texto', texto, 'tema', tema) order by ordem, id), '[]') from rz.artigos where publicado $$;
 create or replace function public.vitrine() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('planos', (select v from rz.ajustes where k = 'planos'), 'dias_teste', rz.regra('dias_teste'), 'aparelhos', rz.regra('aparelhos'), 'contato', (select v - 'revisado' from rz.ajustes where k = 'contato'),
-    'perguntas', coalesce((select jsonb_agg(jsonb_build_object('t', titulo, 'x', texto) order by ordem, id) from rz.artigos where publicado and na_venda), '[]')) $$;
+    'perguntas', coalesce((select jsonb_agg(jsonb_build_object('t', titulo, 'x', texto) order by ordem, id) from rz.artigos where publicado and na_venda), '[]'),
+    'opinioes', coalesce((select jsonb_agg(jsonb_build_object('nota', nota, 'x', texto, 'nome', nome, 'de', de) order by em desc) from (select * from rz.opinioes where no_ar and pode order by em desc limit 12) o), '[]')) $$;
 -- Conta uma visita. Só origens cadastradas têm linha própria; o resto cai em "direto".
 create or replace function public.visita(p_origem text default null) returns void language sql security definer set search_path = '' as $$
   insert into rz.visitas values (rz.hoje(), coalesce((select origem from rz.links where origem = lower(p_origem)), 'direto'), 1) on conflict (dia, origem) do update set n = rz.visitas.n + 1 $$;
@@ -334,6 +346,14 @@ create or replace function public.m_responder(p_id bigint, p_texto text default 
 
 create or replace function public.m_conteudo() returns jsonb language plpgsql security definer set search_path = '' as $$ begin perform rz.dono();
   return jsonb_build_object('artigos', coalesce((select jsonb_agg(to_jsonb(a) order by ordem, id) from rz.artigos a), '[]'), 'avisos', coalesce((select jsonb_agg(to_jsonb(a) order by criado desc) from rz.avisos a), '[]'), 'links', coalesce((select jsonb_agg(to_jsonb(l) order by criado desc) from rz.links l), '[]'), 'ajustes', (select jsonb_object_agg(k, v) from rz.ajustes)); end $$;
+-- Quem comprou nos últimos 45 dias, com o que já usou, e o que as pessoas disseram.
+create or replace function public.m_boas() returns jsonb language plpgsql security definer set search_path = '' as $$ begin perform rz.dono();
+  return jsonb_build_object(
+    'novos', coalesce((select jsonb_agg(z order by z.desde desc) from (
+      select c.id, coalesce(nullif(c.nome, ''), v.email) nome, v.email, v.desde, v.plano, c.visto_em visto, (select count(*) from rz.uso u where u.uid = c.id and u.dia >= rz.dia(v.desde)) dias, (select count(*) from rz.dados d where d.uid = c.id and d.v is not null) itens
+      from (select lower(email) email, min(pago_em) desde, (array_agg(plano order by pago_em desc))[1] plano, (array_agg(uid) filter (where uid is not null))[1] uid from rz.vendas where estado = 'paga' group by lower(email)) v
+      left join rz.contas c on c.id = v.uid where v.desde > now() - interval '45 days' limit 300) z), '[]'),
+    'opinioes', coalesce((select jsonb_agg(jsonb_build_object('uid', o.uid, 'nota', o.nota, 'texto', o.texto, 'nome', o.nome, 'de', o.de, 'pode', o.pode, 'no_ar', o.no_ar, 'em', o.em, 'conta', c.nome, 'email', c.email) order by o.em desc) from (select * from rz.opinioes order by em desc limit 200) o join rz.contas c on c.id = o.uid), '[]')); end $$;
 create or replace function public.m_salvar(p_que text, p jsonb) returns void language plpgsql security definer set search_path = '' as $$ begin perform rz.dono();
   case p_que
     when 'artigo' then
@@ -341,6 +361,7 @@ create or replace function public.m_salvar(p_que text, p jsonb) returns void lan
       if p ? 'id' then update rz.artigos set titulo = left(p->>'titulo', 160), texto = left(coalesce(p->>'texto', ''), 8000), tema = left(coalesce(nullif(p->>'tema', ''), 'Geral'), 40), ordem = coalesce((p->>'ordem')::int, 0), publicado = coalesce((p->>'publicado')::boolean, true), na_venda = coalesce((p->>'na_venda')::boolean, false) where id = (p->>'id')::bigint;
       else insert into rz.artigos (titulo, texto, tema, ordem, publicado, na_venda) values (left(p->>'titulo', 160), left(coalesce(p->>'texto', ''), 8000), left(coalesce(nullif(p->>'tema', ''), 'Geral'), 40), coalesce((p->>'ordem')::int, 0), coalesce((p->>'publicado')::boolean, true), coalesce((p->>'na_venda')::boolean, false)); end if;
     when 'aviso' then insert into rz.avisos (titulo, texto, para, ate) values (left(p->>'titulo', 120), left(coalesce(p->>'texto', ''), 600), p->>'para', now() + make_interval(days => least(greatest((p->>'dias')::int, 1), 60)));
+    when 'opiniao' then update rz.opinioes set no_ar = coalesce((p->>'no_ar')::boolean, false) where uid = (p->>'uid')::uuid and (pode or not coalesce((p->>'no_ar')::boolean, false)); if not found then perform rz.erro('nao_permitido'); end if; perform rz.anota((p->>'uid')::uuid, 'opiniao', p->>'no_ar');
     when 'link' then insert into rz.links (origem, nome, canal, custo) values (p->>'origem', left(p->>'nome', 80), left(p->>'canal', 40), coalesce((p->>'custo')::numeric, 0)) on conflict (origem) do update set nome = excluded.nome, canal = excluded.canal, custo = excluded.custo;
     when 'planos' then
       if (p#>>'{mensal,preco}')::numeric is null or (p#>>'{anual,preco}')::numeric is null or least((p#>>'{mensal,preco}')::numeric, (p#>>'{anual,preco}')::numeric) <= 0 or coalesce(p#>>'{mensal,link}', '') !~ '^(https://\S+)?$' or coalesce(p#>>'{anual,link}', '') !~ '^(https://\S+)?$' then perform rz.erro('formato'); end if;
@@ -356,7 +377,7 @@ create or replace function public.m_apagar(p_que text, p_id text) returns void l
 
 -- ---------- quem pode chamar o quê ----------
 do $$ declare f record; begin
-  for f in select p.oid::regprocedure::text s, n.nspname e, p.proname o from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'rz' or (n.nspname = 'public' and p.proname in ('entrar','baixar','salvar','minha_conta','mudar_nome','sair_de','apagar_conta','novo_chamado','meus_chamados','li_chamado','responder_chamado','votar_artigo','artigos','vitrine','visita','m_resumo','m_pessoas','m_pessoa','m_ajustar','m_vendas','m_venda_nova','m_venda_estado','m_chamados','m_chamado','m_responder','m_conteudo','m_salvar','m_apagar')) loop
+  for f in select p.oid::regprocedure::text s, n.nspname e, p.proname o from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'rz' or (n.nspname = 'public' and p.proname in ('entrar','baixar','salvar','minha_conta','mudar_nome','sair_de','apagar_conta','novo_chamado','meus_chamados','li_chamado','responder_chamado','votar_artigo','avaliar','m_boas','artigos','vitrine','visita','m_resumo','m_pessoas','m_pessoa','m_ajustar','m_vendas','m_venda_nova','m_venda_estado','m_chamados','m_chamado','m_responder','m_conteudo','m_salvar','m_apagar')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.s);
     if f.e = 'public' then execute format('grant execute on function %s to authenticated', f.s); end if;
     if f.o in ('artigos','vitrine','visita') then execute format('grant execute on function %s to anon', f.s); end if;

@@ -391,3 +391,14 @@ input[type=range]{touch-action:pan-y}
 .inicio .two3 .prim{grid-column:1/-1;padding-bottom:28px;border-bottom:1px solid #57355F;max-width:640px}
 @media(max-width:560px){.mbs{grid-template-columns:minmax(0,1fr)}.adi0 li{gap:8px}}
 .nudge .mini,.mb .mini,.note.leve .btn{min-height:44px}
+
+/* ---------- guia, boas-vindas e opinião ---------- */
+.comeca small{color:inherit;font-weight:650}.p7{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:8px 0 14px;max-width:340px}.p7 i{height:8px;border-radius:4px;background:color-mix(in srgb,var(--jab) 18%,transparent)}.p7 .on{background:var(--jab)}.p7 .eu{background:color-mix(in srgb,var(--jab) 45%,transparent)}
+.sete{display:grid}.sete li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding-block:16px;border-top:1px solid var(--line)}.sete li:first-child{border:0}.sete i{width:36px;height:36px;border-radius:50%;display:grid;place-content:center;font-style:normal;font-weight:750;background:var(--card2)}.sete .on i{background:var(--ver);color:var(--jab)}.sete b{font-size:17px}.sete p{max-width:60ch}.sete .on p{display:none}.sete small{display:block;margin-top:2px}
+.gps{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:28px 32px}.gps section{align-content:start}.gps ul,.inst ol{display:grid;gap:8px}.gps li{padding-left:18px;position:relative}.gps li::before{content:"";position:absolute;left:0;top:.6em;width:8px;height:8px;border-radius:2px;background:var(--ver)}.inst ol{counter-reset:p}.inst li{counter-increment:p;display:flex;gap:12px}.inst li::before{content:counter(p);flex:none;width:28px;height:28px;border-radius:50%;background:var(--card2);display:grid;place-content:center;font-weight:700;font-size:15px}
+.mat li>span{flex:1}.boas{background:color-mix(in srgb,var(--sun) 24%,var(--card));border-radius:22px;padding:24px 22px;display:grid;gap:8px}.boas h3{font-size:clamp(26px,5.4vw,34px);line-height:1.1;font-weight:800;font-stretch:110%;letter-spacing:-.02em;text-wrap:balance}
+.nota{display:grid;gap:8px}.nota>div{display:flex;gap:4px}.nota button{width:52px;height:52px;display:grid;place-content:center;border-radius:14px;color:var(--soft)}.nota button.on{color:var(--a-dinheiro)}.nota .on svg{fill:currentColor}
+.parede{width:100%;height:auto;aspect-ratio:3508/2480;border-radius:12px;border:1px solid var(--line);background:#fff;display:block}
+@media(max-width:680px){.sete li{grid-template-columns:36px minmax(0,1fr)}.sete .btn{grid-column:2;justify-self:start;margin-top:8px}}
+.chk input{flex:none}.guia .seg{display:flex;flex-wrap:nowrap}.guia .seg button{flex:1 1 auto;padding-inline:8px;text-align:center;justify-content:center;white-space:nowrap}@media(max-width:680px){.guia>.seg:first-child button{font-size:14px;padding-inline:4px}.sete li{align-items:start}}
+.sete .btn,.mat .btn,.boas~section .btn{min-height:44px}@media(pointer:coarse){.sheet .seg button{min-height:44px}}
