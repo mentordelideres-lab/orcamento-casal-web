@@ -1,6 +1,6 @@
 import { today, addDays, diff, dow, weekDays, weekStart, ymd, MONTHS } from './dates.js';
 import { catR } from './leitor.js';
-export { TEMPLATES } from './jeitos.js';
+export { TEMPLATES, metaDe } from './jeitos.js';
 
 export const AREAS = [
   { id: 'saude', name: 'Saúde', icon: 'saude', ask: 'Corpo, sono, energia' },
@@ -28,6 +28,9 @@ export function goalFrom(t, year) {
     steps: (t.steps || []).map(s => ({ id: uid(), text: s.text, m: s.m ?? null, done: false })), at: Date.now(),
   };
 }
+
+// A partir do que metaDe leu: a dívida vira item, o resto já está no formato.
+export const goalDe = (t, y) => { const g = goalFrom(t, y); if (t.kind === 'debts' && t.debts?.[0] > 0) g.debts = [{ id: uid(), n: t.debts[1], v: t.debts[0], v0: t.debts[0], j: 0 }]; return g; };
 
 // ---------- hábitos ----------
 export const habitDue = (h, d) => !h.archived && d >= (h.start || '0') && (h.mode === 'times' || (h.days || []).includes(dow(d)));
@@ -70,6 +73,8 @@ export function live(g, S) {
   if (g.kind === 'cap') { const n = today().slice(0, 7), a = g.start.slice(0, 7), b = g.due.slice(0, 7), M = []; for (let k = +a.slice(0, 4) * 12 + +a.slice(5) - 1; M.length < 24; k++) { const m = `${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`; if (m > b) break; const doc = S.spend[m], x = spent(doc).cats[g.cat] || 0; M.push({ m, v: x, has: !!doc?.rows?.length, past: m < n, cur: m === n, over: x > g.max }); } v = { M }; }
   Object.defineProperty(g, '$', { value: v || {}, enumerable: false, configurable: true }); return g;
 }
+// Conquistada é a que a pessoa marcou, ou a que já chegou ao fim (12 livros de 12).
+export const goalsDone = g => g.status === 'done' || (['number', 'steps', 'list', 'debts'].includes(g.kind) && progress(g) >= 1);
 const months = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5, 7) - +a.slice(5, 7) + 1;
 export const planN = (g, to = g.due) => { const d = to < g.due ? to : g.due; return d < g.start ? 0 : Math.max(1, Math.round((g.by === 'm' ? diff(g.start, d) / 30.4 : diff(g.start, d) / 7) * (g.per || 1))); };
 export const doneN = g => (g.$?.D || Object.keys(g.marks || {})).length;

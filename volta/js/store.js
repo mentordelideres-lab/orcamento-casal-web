@@ -48,7 +48,7 @@ function derive() {
   };
   S.goalsAll.forEach(g => feed(g, S)); S.goalsL = S.goalsAll.filter(g => g.year === cfg.year);
   // O que saiu daqui para a agenda e voltou por ela não aparece duas vezes.
-  const own = new Set([...S.eventsL.map(e => e.title + '|' + e.start), ...S.goalsL.map(x => `Prazo: ${x.title}|${x.due}`), ...S.careL.map(c => c.name + '|' + c.due), ...tasksL.filter(t => t.date).map(t => t.title + '|' + t.date)]), payDay = Object.fromEntries(S.moneyL.filter(l => l.day).map(l => [`Pagar: ${l.name}`, l.day])), dup = e => own.has(e.t + '|' + e.s) || (payDay[e.t] && (+e.s.slice(8) === payDay[e.t] || +e.s.slice(8) >= 28));
+  const own = new Set([...S.eventsL.map(e => e.title + '|' + e.start), ...S.goalsL.map(x => `Prazo: ${x.title}|${x.due}`), ...S.careL.map(c => c.name + '|' + c.due), ...tasksL.filter(t => t.date).map(t => t.title + '|' + t.date)]), payDay = Object.fromEntries(S.moneyL.filter(l => l.day).map(l => [`Pagar: ${l.name}`, l.day])), dup = e => /^Hábitos: |^(Planejar a semana|O mês fechou: veja quanto sobrou)$/.test(e.t) || own.has(e.t + '|' + e.s) || (payDay[e.t] && (+e.s.slice(8) === payDay[e.t] || +e.s.slice(8) >= 28));
   if (cal.L.some(dup)) { S.cal = cal.L.filter(e => !dup(e)); S.calBy = {}; for (const d in cal.by) { const l = cal.by[d].filter(e => !dup(e)); if (l.length) S.calBy[d] = l; } }
   // Blocos de hora marcada do dia: [início, fim, item]. Vêm da agenda, dos eventos do ano e das tarefas com hora.
   S.blocks = d => [
@@ -181,6 +181,8 @@ export function toast(text, o = {}) {
   clearTimeout(tt); ui.toast = { text, ...o }; ping();
   tt = setTimeout(() => { ui.toast = null; ping(); }, o.undo ? 7000 : 3800);
 }
+export const abreDia = d => { ui.date = d; if (ui.page === 'hoje') return ping(); ui.leva = 'hoje'; location.hash = 'hoje'; }; // abre Hoje em uma data
+export const irFerias = () => { location.hash = 'ano'; setTimeout(() => document.getElementById('ferias')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 120); };
 export const closeToast = () => { ui.toast = null; ping(); };
 export const raio = (n, p) => setTimeout(() => openSheet(n, p));
 export const openSheet = (name, props = {}, draft = null) => { ui.back = document.activeElement; ui.sheet = { name, props }; ui.draft = draft; ping(); };

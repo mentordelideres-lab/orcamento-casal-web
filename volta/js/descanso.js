@@ -8,7 +8,6 @@ import { buzz } from './fx.js';
 import { ferias, porque, pedido, quandoPedir } from './ferias.js';
 
 const BASE = { total: 30, partes: 1, modo: 'corridos', sabado: false, foco: 'dias', meses: null, de: '', ate: '', jaTirei: false };
-export const irFerias = () => { location.hash = 'ano'; setTimeout(() => document.getElementById('ferias')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 120); };
 const BOM = ['dias para recarregar as energias', 'dias para conhecer novos lugares', 'dias para estar com quem você gosta', 'dias de descanso'];
 const Mapa = ({ p }) => html`<div class="fmap" role="img" aria-label=${`Livre de ${fmt.day(p.de)} a ${fmt.day(p.ate)}: ${p.dias} dias`}>${WD.map(w => html`<small key=${w}>${w[0].toUpperCase()}</small>`)}${Array.from({ length: dow(p.de) }, (_, i) => html`<i key=${'v' + i}></i>`)}${p.ds.map((x, i) => html`<span key=${x.d} class=${'t-' + x.t} style=${{ '--i': i }}>${+x.d.slice(8)}</span>`)}</div>`;
 

@@ -3,7 +3,7 @@ import { get, openSheet, closeSheet, put, patch, write } from '../store.js';
 import { today, addDays, addMonths, diff, fmt, rel, ymd } from '../dates.js';
 import { CARE_IDEAS, LIST_IDEAS, uid } from '../model.js';
 
-import { TrazerBtn } from '../trazer.js';
+import { TrazerBtn } from '../entrada.js';
 import { burst, sunrise, buzz, calm } from '../fx.js';
 export const doCare = c => {
   const n = today(); if (!c.every) return put('care', c.id, null, `${c.name}: resolvido.`);

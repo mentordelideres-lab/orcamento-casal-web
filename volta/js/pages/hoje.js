@@ -1,8 +1,7 @@
 import { html, useState, useEffect, useRef, Icon, IconBtn, Check, Task, Face, AutoText, Dial, cx, useWidth, Flip, Num } from '../ui.js';
 import { gaps, clock, hhm, mins } from '../agenda.js';
 import { kindText } from '../feriados.js';
-import { Convite } from '../virada.js';
-import { Nudge } from '../conexoes.js';
+import { Recado } from '../ritmo.js';
 import { swipe, buzz } from '../fx.js';
 import { bills, dueSoon, whenDue, pay } from '../contas.js';
 import { get, ui, env, cfg, ping, dayPatch, write, openSheet, toast } from '../store.js';
@@ -83,11 +82,18 @@ export function fitDay(d) {
   write(ops, `${ops.length === 1 ? 'Uma tarefa ganhou' : `${ops.length} tarefas ganharam`} horário${no ? `. ${no} não ${no === 1 ? 'coube' : 'couberam'}` : ''}.`); buzz(15);
 }
 
+// Dia que passou do que cabe: o que pode ir para o dia seguinte, começando pelo que não é prioridade nem tem hora.
+export function sobra(S, d) {
+  const ts = S.tasksBy[d] || [], c = capFor(S, d); let v = load(ts); if (d < today() || v <= c) return [];
+  const L = []; for (const t of ts.filter(t => !t.done && !t.time).sort((a, b) => (a.top ? 1 : 0) - (b.top ? 1 : 0) || (b.at || 0) - (a.at || 0))) { if (v <= c) break; L.push(t); v -= t.mins || 30; } return L;
+}
+const alivia = (d, L) => { write(L.map(t => ['tasks', t.id, { ...t, date: addDays(d, 1) }]), `${L.length === 1 ? 'Uma tarefa foi' : `${L.length} tarefas foram`} para ${d === today() ? 'amanhã' : fmt.day(addDays(d, 1))}.`); buzz(10); };
+
 const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 
 export function Hoje() {
   const S = get(), d = ui.date, now = today(), y = S.cfg.year, n = diff(ymd(y, 0, 1), d) + 1, N = yearDays(y), D = S.days[d] || {}, isT = d === now, fut = d > now;
-  const ts = S.tasksBy[d] || [], hs = S.habitsL.filter(h => habitDue(h, d)), st = dayStat(S, d), cap_ = capFor(S, d), ld = load(ts);
+  const ts = S.tasksBy[d] || [], hs = S.habitsL.filter(h => habitDue(h, d)), st = dayStat(S, d), ld = load(ts), cheio = sobra(S, d);
   const late = isT ? S.tasksL.filter(t => t.date && t.date < now && !t.done && diff(t.date, now) < 60) : [];
   const evs = S.eventsL.filter(e => e.start <= d && e.end >= d), hol = holidayOn(d), cals = S.calBy[d] || [], nowM = new Date().getHours() * 60 + new Date().getMinutes(), care = S.careL.filter(c => isT ? c.due <= addDays(d, 7) : c.due === d), due = isT ? dueSoon(S) : bills(S, d.slice(0, 7)).filter(b => b.d === d && !b.pay);
   const pick = x => { ui.date = x; ping(); };
@@ -102,13 +108,13 @@ export function Hoje() {
       ${isT ? null : html`<button class="link" onClick=${() => pick(now)}>Voltar para hoje</button>`}
     <//><div class="wrap dayw"><${DayStrip} d=${d}/><p>${dayLine(S, d)}</p></div></section>
     <div class="cols wrap">
-      <div class="main"><${Convite}/><${Nudge}/>
+      <div class="main"><${Recado}/>
         ${S.cfg.word ? html`<p class="word">${y === +d.slice(0, 4) ? 'Palavra do ano' : `Palavra de ${y}`}: <b>${S.cfg.word}</b></p>` : null}
         ${late.length ? html`<div class="note warn"><p><b>${late.length === 1 ? 'Uma tarefa ficou' : `${late.length} tarefas ficaram`} para trás.</b> ${late.slice(0, 2).map(t => t.title).join(', ')}${late.length > 2 ? '…' : ''}</p>
           <div class="row"><button class="btn sm" onClick=${() => moveAll(now, 'Trazidas para hoje.')}>Trazer para hoje</button><button class="btn sm ghost" onClick=${() => moveAll(null, 'Guardadas sem data.')}>Guardar sem data</button><button class="btn sm ghost" onClick=${() => moveAll(undefined, 'Tarefas soltas.')}>Deixar ir</button></div></div>` : null}
-        <section><div class="sh"><h2>Plano do dia</h2><span class=${cx('capn', ld > cap_ && 'over')}>${ts.length ? (ld > cap_ ? `${hm(ld)} planejadas. Cabem ${hm(cap_)}.` : ld ? `${hm(ld)} pela frente` : 'Tudo feito') : ''}</span></div>
+        <section><div class="sh"><h2>Plano do dia</h2><span class="capn">${ts.length ? ld ? `${hm(ld)} pela frente` : 'Tudo feito' : ''}</span></div>
           <${Flip} class="tasks">${ts.map(t => html`<${Task} key=${t.id} t=${t}/>`)}<//>
-          <${AddLine} date=${d} placeholder=${ts.length ? 'Mais alguma coisa? Ex.: dentista sexta 14h' : 'O que faria este dia valer? Ex.: caminhar 30min'}/>${d >= now && ts.some(t => !t.done && !t.time) ? html`<button class="btn sm ghost fitb" onClick=${() => fitDay(d)}><${Icon} n="relogio" s=${16}/>Dar horário às tarefas</button>` : null}</section>
+          <${AddLine} date=${d} placeholder=${ts.length ? 'Mais alguma coisa? Ex.: dentista sexta 14h' : 'O que faria este dia valer? Ex.: caminhar 30min'}/>${d >= now && ts.some(t => !t.done && !t.time) ? html`<button class="btn sm ghost fitb" onClick=${() => fitDay(d)}><${Icon} n="relogio" s=${16}/>Dar horário às tarefas</button>` : null}${cheio.length ? html`<div class="note leve"><p><b>Dia cheio.</b> ${isT ? 'Quer passar algo para amanhã?' : 'Quer passar algo para o dia seguinte?'}</p><button class="btn sm" onClick=${() => alivia(d, cheio)}>${cheio.length === 1 ? `Passar “${cheio[0].title.length > 28 ? cheio[0].title.slice(0, 26) + '…' : cheio[0].title}”` : `Passar ${cheio.length} tarefas`}</button></div>` : null}</section>
         ${evs.length || hol || care.length || due.length || cals.length ? html`<section><div class="sh"><h2>Na agenda</h2><button class="btn sm ghost" onClick=${() => openSheet('agendas')}>Agendas</button></div><ul class="agenda">
           ${hol ? html`<li><${Icon} n="bandeira"/><span>${hol.name}</span><small>${kindText(hol)}</small></li>` : null}
           ${cals.map(e => html`<li key=${e.id} class=${cx(isT && e.h && mins(e.h) + e.m < nowM && 'gone')} style=${{ '--c': e.color }}><i class="cd"></i><button class="tl" onClick=${() => openSheet('cal', { id: e.id })}>${e.t}</button><small>${e.h && e.s === d ? clock(mins(e.h)) + (e.m ? ` às ${clock((mins(e.h) + e.m) % 1440)}` : '') : e.e > e.s ? `até ${fmt.day(e.e)}` : 'dia todo'}</small></li>`)}

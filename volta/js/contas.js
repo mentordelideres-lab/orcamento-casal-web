@@ -5,7 +5,7 @@ import { get, write, cfg, patch, openSheet, closeSheet, toast } from './store.js
 import { MON, MONTHS, today, diff, fmt, cap, monthDays } from './dates.js';
 import { brl, num, parseNum, spent, cash, uid } from './model.js';
 import { CATS, catOf, plain, parcelaDe } from './leitor.js';
-import { nome } from './papel.js';
+import { nome } from './loja.js';
 import { buzz } from './fx.js';
 import { parcelas } from './parcelas.js';
 
@@ -119,7 +119,7 @@ export function previsto(S, m, cats = {}) {
   const ref = { ...pc, ...lim }, V = Object.entries(cats).filter(x => x[1] > 0), sum = L => r2(L.reduce((a, x) => a + x[1], 0)), fora = V.filter(x => !(x[0] in ref)).sort((a, b) => b[1] - a[1]);
   return { ref, lim, inY, tem: PL.some(l => l.kind === 'out' && !l.fx) || !!Object.keys(lim).length, so: !Object.keys(pc).length, total: sum(Object.entries(ref)), foi: sum(V.filter(x => x[0] in ref)), fora, livre: sum(fora) };
 }
-export const semDia = S => S.moneyL.some(l => l.kind === 'out') && !S.moneyL.some(l => l.kind === 'out' && DIA.includes(planCat(l.name))) && !DIA.some(c => limitsOf(S)[c] > 0);
+export const semDia = S => S.moneyL.length > 0 && !S.moneyL.some(l => l.kind === 'out' && DIA.includes(planCat(l.name))) && !DIA.some(c => limitsOf(S)[c] > 0);
 export const nomesDe = L => { const n = L.map(x => x[0].toLowerCase()); return n.length < 3 ? n.join(' e ') : `${n[0]}, ${n[1]} e mais ${n.length - 2}`; };
 
 // ---------- limites por categoria ----------

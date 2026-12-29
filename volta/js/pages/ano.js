@@ -1,12 +1,12 @@
 import { html, useState, Icon, Dial, cx, Num, Flip } from '../ui.js';
-import { get, ui, openSheet, write, cfg } from '../store.js';
-import { Ferias, irFerias } from '../descanso.js';
+import { get, ui, openSheet, write, cfg, abreDia, irFerias } from '../store.js';
+import { Ferias } from '../descanso.js';
 import { kindText, semMun } from '../feriados.js';
 import { buzz } from '../fx.js';
 import { today, addDays, diff, ymd, yearDays, MONTHS, MON, monthDays, dow, holidays, holidayOn, folgas, fmt, range, cap, WD, rel } from '../dates.js';
 import { dayStat, progress, pace, uid, areaColor } from '../model.js';
 
-const goDay = d => { ui.date = d; location.hash = 'hoje'; };
+const goDay = abreDia;
 // ---------- folgas: quanto rende cada dia pedido ----------
 function Folgas({ y }) {
   const S = get(), now = today(), [n, setN] = useState(S.cfg.folga ?? 5), L = folgas(y, n, { fac: S.cfg.fac, from: now }), days = L.reduce((a, l) => a + l.days, 0), used = L.reduce((a, l) => a + l.cost, 0), base = folgas(y, 0, { fac: S.cfg.fac, from: now }).reduce((a, l) => a + l.days, 0), P = S.cfg.places;

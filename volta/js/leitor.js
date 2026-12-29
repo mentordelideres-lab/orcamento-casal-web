@@ -1,5 +1,6 @@
 // Lê o que a pessoa já tem em outro lugar: texto colado, planilha (.xlsx, .csv), extrato (.ofx, .pdf) e quadro do Trello (.json).
 // Tudo acontece no aparelho. Entra arquivo ou texto, sai uma lista de itens prontos para revisar.
+import { metaDe } from './jeitos.js';
 import { today, ymd, addDays, addMonths, diff, iso, toDate, parseQuick, cap } from './dates.js';
 
 export const plain = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
@@ -172,7 +173,8 @@ function records(T) { // uma linha por item, qualquer que seja o destino
 // ---------- entender texto solto ----------
 const LEAD = /^(minhas?|meus?|lista|listas|coisas|livros?|filmes?|series|compras|mercado|metas?|objetivos?|tarefas?|afazeres|pendencias|gastos?|contas|despesas|habitos?|presentes?|lugares|viagem|ideias|prazos?|to ?do)\b/;
 const CASHEND = /^(.*?)[\s:=–-]*\(?(-?\s?(?:r\$\s?)?-?(?:\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?))\)?\s*(reais|conto|contos)?$/i, CASHTOP = /^(r\$\s?[\d.,]*\d|\d+,\d{2})\s*[-–:]?\s+(.+)$/i;
-export function cashLine(s) { const a = s.match(CASHEND), b = !a?.[1]?.trim() && s.match(CASHTOP); if (a && a[1].trim() && /[\p{L}]/u.test(a[1])) { const n = money(a[2]); return n == null ? null : { t: a[1].replace(/[\s,;–-]+$/, '').trim(), v: n, sure: /r\$/i.test(a[2]) || /,\d{2}$/.test(a[2]) || !!a[3] }; } return b ? { t: b[2].trim(), v: money(b[1]), sure: true } : null; }
+const DIA_N = /[\s,(–-]*\b(?:no |todo |at[ée] )?dia \d{1,2}\)?\s*$/i; // "dia 10" no fim é data, nunca valor
+export function cashLine(s) { s = s.replace(DIA_N, ' ').trim() || s; const a = s.match(CASHEND), b = !a?.[1]?.trim() && s.match(CASHTOP); if (a && a[1].trim() && /[\p{L}]/u.test(a[1])) { const n = money(a[2]); return n == null ? null : { t: a[1].replace(/[\s,;–-]+$/, '').trim(), v: n, sure: /r\$/i.test(a[2]) || /,\d{2}$/.test(a[2]) || !!a[3] }; } return b ? { t: b[2].trim(), v: money(b[1]), sure: true } : null; }
 const DLU = /(?:^|[\s(])(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?(?=$|[\s),;:-])/, usa = R => { const m = R.filter(r => r.txt).map(r => r.t.match(DLU)).filter(Boolean); return m.some(x => +x[2] > 12) && !m.some(x => +x[1] > 12); };
 export function dateLine(s, mode, us) { // tira uma data do começo, do fim ou uma palavra como "ontem"
   let m = s.match(/^\(?(\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\)?\s*[-–:,]?\s*(.*)$/), d = m && day(m[1], mode, us); if (d && m[2]) return { t: m[2], d };
@@ -203,6 +205,7 @@ export function open(src, sheet = 0, over) { // junta leitura + palpite do desti
   if (src.fat) return { R: src.fat.rows.map(r => ({ ...r, date: r.d })), kind: 'gasto', fat: src.fat };
   if (src.text != null) {
     const g = grid(src.text); if (g) return open({ ...src, text: null, sheets: [{ name: '', rows: g }] }, 0, over);
+    if (!src.junto && misto(src.text)) return { R: separa(src.text), kind: 'misto', mix: true };
     const R = lines(src.text), us = usa(R), n = R.length || 1, sure = R.filter(r => cashLine(r.t)?.sure).length / n, any = R.filter(r => { const c = cashLine(r.t); return c && (c.sure || Math.abs(c.v) >= 5); }).length / n, dat = R.filter(r => dateLine(r.t, 'past', us).d).length / n, qd = R.filter(r => parseQuick(r.t).date || parseQuick(r.t).time).length / n, h = hint((src.name || '') + ' ' + (R[0]?.g || ''));
     if (us) R.forEach(r => { r.us = true; });
     return { R, kind: sure >= .4 || (any >= .8 && n > 1) || (any >= .6 && dat > .3) ? (dat >= .3 || h === 'gasto' ? 'gasto' : 'conta') : h && h !== 'gasto' && h !== 'conta' ? h : qd >= .4 ? 'tarefa' : R.some(r => r.g) ? 'lista' : 'lista' };
@@ -214,22 +217,30 @@ export function open(src, sheet = 0, over) { // junta leitura + palpite do desti
 
 // ---------- separar anotação misturada, linha por linha ----------
 // Só regras, no aparelho: valor é gasto, "todo mês" é conta, "3x por semana" é hábito, "até 15/03" é prazo, data ou hora é tarefa.
-const MES_NOME = 'janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro', FIXO = /[\s,(–-]*(?:todo (?:m[eê]s|dia \d{1,2})|por m[eê]s|ao m[eê]s|mensal(?:mente)?|\/ ?m[eê]s|vence(?:ndo)? (?:todo )?dia \d{1,2})\)?/i;
+const TITULO = /\b(livros?|filmes?|series?|compras?|mercado|feira|presentes?|lugares|ideias|mala|receitas|restaurantes)\b/, MES_NOME = 'janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro', FIXO = /[\s,(–-]*(?:todo (?:m[eê]s|dia \d{1,2})|por m[eê]s|ao m[eê]s|mensal(?:mente)?|\/ ?m[eê]s|vence(?:ndo)? (?:todo )?dia \d{1,2})\)?/i;
 export function separa(text) {
   const out = [];
   for (const r of lines(text)) {
     const t = r.t, p = plain(t), l = t.match(/^\s*(?:lista(?: d[eoa]s? [^:,]{2,24})?|comprar|compras|levar|mala)\s*:\s*(.+,.+)$/i);
     if (l) { const g = cap(t.slice(0, t.indexOf(':')).replace(/^lista d[eoa]s? /i, '').trim()); l[1].split(/,\s*|\s+e\s+(?=[^,]+$)/).map(x => x.trim()).filter(Boolean).forEach(x => out.push({ to: 'lista', g: g === 'Lista' ? 'Minha lista' : g, t: cap(x), done: r.done, txt: true })); continue; }
     const fixo = FIXO.test(t), sem = t.replace(FIXO, '').trim(), c = cashLine(fixo ? sem : dateLine(t, 'past').t), q = parseQuick(t), m = p.match(new RegExp(`\\b(?:ate|em|para|vence em)\\s+(?:o fim de\\s+)?(${MES_NOME})\\b`));
-    const add = (to, o = {}) => out.push({ ...r, to, ...o });
+    const add = (to, o = {}) => out.push({ ...r, to, ...o }), hg = r.g ? TITULO.test(plain(r.g)) ? 'lista' : hint(r.g) : ''; if (hg === 'lista' || hg === 'meta' || hg === 'habito') { add(hg); continue; } // o título da lista já diz o que é
     if (fixo && c) add('conta', { t: sem });
-    else if (/\b\d\s?(x|vezes)\s?(por|na|\/|a)\s?semana|\btod[oa]s? (o )?dias?\b|\btoda (manha|noite|semana)\b|\bdiariamente\b/.test(p)) add('habito');
+    else if (/\b\d\s?(x|vezes)\s?(por|na|\/|a)\s?semana|\btod[oa]s? (o )?dias?\b|\btoda (manha|noite|semana)\b|\bdiariamente\b/.test(p) || (/\b(por|ao|cada) dia\b/.test(p) && !c?.sure)) add('habito');
     else if (/^(?:minha )?metas?\b\s*[:–-]?|^(ler|estudar|assistir) \d+|^(juntar|guardar|economizar|investir)\b.*\d|^(aprender|emagrecer|perder \d|viajar|conhecer|correr (uma|\d+ ?km)|mudar de|trocar de|parar de|abrir (meu|minha|uma?)\b|comecar a|voltar a|quitar|sair das? divida)/.test(p)) add('meta', { t: cap(t.replace(/^(?:minha )?metas?\s*[:–-]?\s*/i, '')) || t });
     else if (/\b(ate|vence|vencimento|validade|prazo|renovar|renovacao)\b/.test(p) && (q.date || m)) { const y = +today().slice(0, 4), i = m ? MES_NOME.split('|').indexOf(m[1]) : -1, last = k => ymd(k, i, new Date(k, i + 1, 0).getDate()), d = q.date || (last(y) < today() ? last(y + 1) : last(y)); const nome = cap(dateLine(t, 'next').t.replace(/[\s,–-]*\b(at[ée]|vence(?: em)?|validade|prazo)(?:\s+(?:o fim de\s+)?[\p{L}]+)?\s*$/iu, '').trim()) || t, val = cashLine(nome), tem = val && (val.sure || /\b(pagar|boleto|parcela|fatura|conta)\b/.test(p)); add('prazo', { t: tem ? val.t : nome, date: d, txt: false, ...(tem ? { v: val.v, ai: true } : {}) }); }
-    else if (c && (c.sure || dateLine(t, 'past').d || catOf(t) !== 'Outros') && !q.time) add('gasto');
-    else if (r.g) add('lista'); else add('tarefa');
+    else if (c && (c.sure || dateLine(t, 'past').d || (catOf(t) !== 'Outros' && Math.abs(c.v) >= 5)) && !q.time) add('gasto');
+    else if (r.g && hg !== 'tarefa') add('lista'); else add('tarefa', q.date || q.time || hg ? {} : { solta: true });
   }
   return out;
+}
+// Texto misturado: dois tipos ou mais, sem um que domine. Extrato e lista de um assunto só continuam inteiros.
+export function misto(text) {
+  if (grid(text)) return false; const L = lines(text); if (L.length < 2 || L.length > 600) return false;
+  const us = usa(L), D = L.filter(r => dateLine(r.t, 'past', us).d && cashLine(r.t)).length; if (D / L.length >= .5) return false;
+  const n = {}; separa(text).forEach(x => { const k = x.solta ? 'solta' : x.to; n[k] = (n[k] || 0) + 1; });
+  const T = Object.keys(n), tot = Object.values(n).reduce((a, b) => a + b, 0), top = Math.max(...Object.values(n)); if (T.length < 2 || !T.some(k => k !== 'solta' && k !== 'lista')) return false;
+  return top / tot <= (T.length > 2 ? .85 : .75) && !(n.lista && n.lista / tot > .7);
 }
 
 // ---------- categorias de gasto ----------
@@ -301,7 +312,7 @@ export function items(src, kind, opt = {}) {
       L.push({ K: kind, t: t.replace(/\s+/g, ' ').slice(0, 120), d: d || today(), v: Math.round(Math.abs(v) * 100) / 100, k: i ? 'in' : 'out', c: i ? 'Entrada' : opt.rules?.[plain(t)] || (r.cat ? cap(r.cat.toLowerCase()) : catOf(t)), nod: !d, ...(r.txt || !d ? {} : (q => ({ ex: true, ...(q ? { p: `${q.a}/${q.of}` } : {}) }))(parcelaDe({ t, d }))), ...(pf ? { pf: true } : {}), ...(tem ? { off: true, why: 'as compras desta fatura já estão aqui' } : pf && !(d && d > today()) ? { why: 'fatura sem as compras: entra como um valor só' } : skip ? { off: true, why: 'não é gasto novo' } : d && d > today() ? (diff(today(), d) < 400 ? { ag: true, why: 'agendado' } : { off: true, why: 'data distante' }) : {}) });
     }
     else if (kind === 'prazo') { const q = r.txt ? parseQuick(r.t) : null, x = r.txt ? dateLine(r.t, 'next', r.us) : null, d = r.date ? day(r.date, 'next', r.us) : x?.d || q?.date; L.push({ K: kind, t: x?.d ? x.t : q?.title || r.t, due: d || '', ...(r.ai && r.v ? { v: r.v } : {}), ...(d ? {} : { off: true, dead: true, why: 'sem data' }) }); }
-    else if (kind === 'meta') { const d = r.date ? day(r.date, 'next', r.us) : null; L.push({ K: kind, t: r.t, area: areaOf(r.t + ' ' + (r.cat || '')), due: d && d > today() ? d : '', done: r.done, ...(r.done ? { off: true, why: 'já concluída' } : {}) }); }
+    else if (kind === 'meta') { const d = r.date ? day(r.date, 'next', r.us) : null; const M = metaDe(r.t, d ? '' : today()); L.push({ K: kind, t: M.title, area: M.area || areaOf(r.t + ' ' + (r.cat || '')), due: d && d > today() ? d : M.due || '', ...(M.kind ? { M } : {}), done: r.done, ...(r.done ? { off: true, why: 'já concluída' } : {}) }); }
     else { const m = plain(r.t).match(/(\d)\s?(?:x|vezes)(?:\s?(?:por|na|\/)\s?semana)?/); L.push({ K: kind, t: m ? r.t.replace(/[\s,(–-]*\d\s?(?:x|vezes)(?:\s?(?:por|na|\/)\s?semana)?\)?/i, '').trim() || r.t : r.t, per: m ? Math.min(7, +m[1]) : 0, area: areaOf(r.t) }); }
   }
   return L.filter(x => x.t);

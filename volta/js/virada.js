@@ -2,7 +2,7 @@
 import { html, Icon, Check, cx, Sheet, Text, Seg, useDraft, foca } from './ui.js';
 import { get, ui, write, cfg, openSheet, closeSheet, toast } from './store.js';
 import { MON, today, addDays, ymd, fmt } from './dates.js';
-import { ALL, brl, num, parseNum, progress, uid } from './model.js';
+import { ALL, brl, num, parseNum, progress, uid, goalsDone as fimDe } from './model.js';
 import { plain } from './leitor.js';
 import { sunrise } from './fx.js';
 
@@ -13,8 +13,6 @@ export const temAntes = S => { const L = [...Object.values(S.raw.money), ...S.go
 export function proximo(S, n = today()) { const y = +n.slice(0, 4), c = S.cfg.year, p = c < y ? y : c === y && n.slice(5) >= '11-01' ? c + 1 : 0; return p && S.cfg.vira !== p ? p : 0; }
 
 const noAno = (d, y) => `${y}-${d.slice(5) === '02-29' ? '02-28' : d.slice(5)}`;
-// Conquistada é a que a pessoa marcou, ou a que já chegou ao fim (12 livros de 12).
-const fimDe = g => g.status === 'done' || (['number', 'steps', 'list', 'debts'].includes(g.kind) && progress(g) >= 1);
 // A meta segue de onde parou. A que já foi conquistada recomeça do zero.
 export function levaMeta({ id, ...g }, y, at) {
   const fim = fimDe(g), novo = { ...g, year: y, start: `${y}-01-01`, due: +g.due.slice(0, 4) >= y ? g.due : noAno(g.due, y), status: 'active', focus: !!g.focus && !fim, log: [], de: g.de || id, at };

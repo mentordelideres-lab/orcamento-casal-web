@@ -5,7 +5,7 @@ import { get, openSheet } from './store.js';
 import { today, diff, cap, monthDays, fmt } from './dates.js';
 import { brl } from './model.js';
 import { plain, parcelaDe, financia } from './leitor.js';
-import { nome } from './papel.js';
+import { nome } from './loja.js';
 import { buzz } from './fx.js';
 import { step, nameM, monthsWith } from './contas.js';
 

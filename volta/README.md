@@ -27,6 +27,9 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/jeitos.js`: os tipos de meta de cada área e as metas prontas. `js/medidas.js`: como cada tipo é mostrado e preenchido (rotina, lista, pessoas, dívidas, limite de gasto, número).
 - `js/leitor.js`: entende o que vem de fora (texto colado, `.xlsx`, `.csv`, `.ofx`, `.zip`, quadro do Trello em `.json`) e sugere o destino, no próprio aparelho.
 - `js/papel.js`: PDF e foto. O texto do PDF é lido no aparelho com o [pdf.js](https://mozilla.github.io/pdf.js/) (`js/pdf`, Apache 2.0, carregado só quando precisa). Foto e PDF escaneado são lidos pelo Claude, quando a pessoa pede.
+- `js/entrada.js`: o botão de trazer, soltar arquivo e colar lista. É leve; o importador inteiro (`trazer.js`) só é baixado no uso.
+- Lista colada com assuntos misturados é separada sozinha (`misto` e `separa`, em `leitor.js`). O número da meta ("Ler 12 livros") vira o alvo (`metaDe`, em `jeitos.js`).
+- `js/ritmo.js`: um recado por vez em Hoje, por prioridade: virada do ano, fechamento do mês (dias 1 a 10), retrospectiva, plano da semana (segunda a quarta), trazer extrato, agenda, notas das áreas (depois de 7 dias) e avisos. `js/balanco.js`: as telas Seu mês, Seu ano e a festa da meta conquistada. O que a pessoa fecha ou adia fica em `reviews` (`m-2027-01`, `a-2027`).
 - `js/trazer.js`: tela de importação, com revisão antes de salvar, sem repetir o que já existe.
 - `js/parcelas.js`: compras parceladas mês a mês. Junta as parcelas da mesma compra em faturas diferentes (data da compra, valor e número de vezes; o nome da loja pode mudar), diz qual cai em cada mês e quantas faltam. Parcela que não está em nenhuma fatura aparece como previsão, e compra que some de duas faturas seguidas para de ser prevista.
 - `js/gastos.js`: gastos de verdade por mês e categoria, comparados com o plano. Só se compara categoria que tem previsão (`previsto`, em `contas.js`); o resto aparece à parte, com o convite "Prever o dia a dia".
@@ -35,9 +38,10 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/copia.js` e `js/instala.js`: só no site próprio. Cópia do plano no aparelho (IndexedDB) e do app (service worker, em `site/app/sw.js`).
 - `js/contas.js`: contas com vencimento, parcelas, limites, previsão do mês, reserva de emergência e planilha. `adiante` diz o que já está comprometido em um mês: parcelas, contas com vencimento e agendados. Gasto do dia a dia não entra.
 - `js/frente.js`: na conferência do extrato, mostra parcelas pagas e que faltam, contas que se repetem e agendados. Parcela só vale com o número escrito (`parcelaDe`, em `leitor.js`); "PIX ANA 03/12" é um dia, não a parcela 3 de 12. Conta que se repete é sugestão, e a pessoa marca.
-- `js/zap.js`: mensagens prontas para o WhatsApp e avisos em `.ics`. Nada é enviado sozinho.
+- `js/zap.js`: mensagens prontas para o WhatsApp e avisos em `.ics` (tarefas, contas, prazos, hábitos, plano da semana e fechamento do mês). Guarda uma marca de cada aviso já baixado e oferece só o que mudou. Nada é enviado sozinho.
 - `js/fx.js`: movimento, arrastar, deslizar e comemorações. Tudo respeita "reduzir movimento" do aparelho.
 - `js/nome.js`: o nome do app, em um lugar só.
+- Em `js/app.js`, `tarde()` baixa depois da primeira tela o que ela não usa. Ao criar, apagar ou religar arquivos em `js/`, rode `node volta/tools/leve.mjs`: ele refaz a lista de carregamento em `index.html` e mostra o peso.
 - `js/pages/`: uma tela por arquivo. `css/app.css`: todo o visual.
 
 O app é separado do Orçamento do Casal e não usa o banco dele.

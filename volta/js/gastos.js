@@ -4,7 +4,7 @@ import { get, ui, ping, write, openSheet, closeSheet } from './store.js';
 import { MON, MONTHS, today, cap, fmt, monthDays } from './dates.js';
 import { brl, num, parseNum, spent, uid, ALL } from './model.js';
 import { CATS, catOf, catR, FATC, plain, parcelaDe } from './leitor.js';
-import { TrazerBtn } from './trazer.js';
+import { TrazerBtn } from './entrada.js';
 import { buzz } from './fx.js';
 import { step, nameM as nm, planCat, monthsWith, previsto, nomesDe, DIA, Contas, Adiante, adiante, Item, Fecha, Mudou, csv } from './contas.js';
 import { parcelas, Parcelas } from './parcelas.js';

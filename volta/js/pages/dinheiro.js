@@ -5,7 +5,8 @@ import { MON, MONTHS, ymd, today, cap, fmt, monthDays } from '../dates.js';
 import { Mes } from '../gastos.js';
 import { Reserva, reserve, monthsWith, semDia } from '../contas.js';
 import { DeAntes } from '../virada.js';
-import { TrazerBtn, Trouxe, Engano } from '../trazer.js';
+import { Trouxe, Engano } from '../trazer.js';
+import { TrazerBtn } from '../entrada.js';
 import { cash, spent, brl, parseNum, MONEY_IDEAS, ALL, dreamPer, dreamMonths, uid, num } from '../model.js';
 
 function Flow({ m: real, extra, y }) {

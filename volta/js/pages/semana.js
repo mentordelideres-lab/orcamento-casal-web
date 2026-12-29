@@ -1,9 +1,9 @@
 import { html, useState, useEffect, useRef, Flip, Num, Icon, IconBtn, Task, cx, Sheet, Text, useDraft, Face } from '../ui.js';
-import { get, ui, ping, patch, openSheet, write, closeSheet, env, toast } from '../store.js';
+import { get, ui, ping, patch, openSheet, write, closeSheet, env, toast, abreDia } from '../store.js';
 import { burst, sunrise, buzz, calm } from '../fx.js';
 import { clock, mins } from '../agenda.js';
 import { today, addDays, weekDays, weekStart, fmt, range, WD, holidayOn, toDate, cap } from '../dates.js';
-import { hm, planned, capFor, weekId, areaColor, habitDue, mark, uid } from '../model.js';
+import { hm, planned, capFor, weekId, nextStep, areaColor, habitDue, mark, uid } from '../model.js';
 import { AddLine } from './hoje.js';
 
 export const moveTask = (id, date) => { const t = get().tasksL.find(x => x.id === id); if (t && (t.date || null) !== date) patch('tasks', id, { date }, date ? `Movida para ${fmt.wdl(date)}.` : 'Guardada sem data.'); };
@@ -25,7 +25,7 @@ export function spread(ds) {
 function Column({ d, title, sub, ts, evs, capm, act }) {
   const p = planned(ts), now = today();
   return html`<section class=${cx('col', d === now && 'now', !d && 'tray', d && d < now && 'past')} data-drop=${d || 'none'} aria-label=${title}>
-    <header>${d ? html`<button onClick=${() => { ui.date = d; location.hash = 'hoje'; }}><b>${toDate(d).getDate()}</b><span>${title}</span></button>` : html`<div><span>${title}</span></div>`}<small>${sub}</small></header>
+    <header>${d ? html`<button onClick=${() => abreDia(d)}><b>${toDate(d).getDate()}</b><span>${title}</span></button>` : html`<div><span>${title}</span></div>`}<small>${sub}</small></header>
     ${d ? html`<div class=${cx('capb', p > capm && 'over')} title=${`${hm(p)} de ${hm(capm)}`}><i style=${{ transform: `scaleX(${Math.min(1, p / Math.max(1, capm))})` }}></i></div>` : null}
     ${evs?.map(e => html`<button class=${cx('evl', e.k)} style=${e.c ? { '--c': e.c } : null} onClick=${e.f}>${e.h ? html`<b>${e.h}</b>` : null}<span>${e.t}</span></button>`)}
     ${act}<${Flip} class="tasks">${ts.map(t => html`<${Task} key=${t.id} t=${t} drag=${moveTask} compact/>`)}<//>
@@ -51,23 +51,25 @@ export function Semana() {
         ${foc.length < 3 ? html`<li class="new"><form onSubmit=${e => { e.preventDefault(); if (v.trim()) { setF([...foc, { text: v.trim(), done: false }]); set(''); } }}><input name="foco-semana" autocomplete="off" aria-label="Novo foco da semana" placeholder=${foc.length ? 'Mais um foco' : 'O primeiro foco da semana'} value=${v} onInput=${e => set(e.target.value)}/>${v.trim() ? html`<button class="btn sm dark">Definir</button>` : null}</form></li>` : null}</ol></div>
     </div></section>
     <div class="board" ref=${bd} tabindex="0" aria-label="Quadro da semana, role para o lado. Arraste as tarefas entre os dias; no celular, segure e arraste.">
-      ${ds.map((d, i) => { const ts = S.tasksBy[d] || [], p = planned(ts), c = capFor(S, d); return html`<${Column} key=${d} d=${d} title=${WD[i]} capm=${c} ts=${ts} evs=${items(d)} sub=${p > c ? `passou ${hm(p - c)}` : p ? hm(p) : c ? 'livre' : 'cheio'}/>`; })}
+      ${ds.map((d, i) => { const ts = S.tasksBy[d] || [], p = planned(ts), c = capFor(S, d); return html`<${Column} key=${d} d=${d} title=${WD[i]} capm=${c} ts=${ts} evs=${items(d)} sub=${p > c ? c ? `${hm(p - c)} a mais` : 'cheio' : p ? hm(p) : c ? 'livre' : 'cheio'}/>`; })}
       <${Column} key="none" d=${null} title="Sem data" ts=${none} sub=${none.length ? String(none.length) : ''} act=${none.length && ds[6] >= now ? html`<button class="btn sm ghost" onClick=${() => spread(ds)}><${Icon} n="semana" s=${16}/>Distribuir</button>` : null}/>
     </div></div>`;
 }
 
-export function ReviewSheet({ d }) {
-  const S = get(), id = weekId(d), R = S.reviews[id] || {}, st = weekStats(d), nw = addDays(weekStart(d), 7);
-  const [f, set] = useDraft(() => ({ went: R.went || '', change: R.change || '', carry: true }));
+export function ReviewSheet({ d, so }) {
+  const S = get(), id = weekId(d), R = S.reviews[id] || {}, st = weekStats(d), nw = addDays(weekStart(d), 7), ni = weekId(nw), NF = S.reviews[ni]?.focus || [], planeja = nw <= addDays(today(), 7) && nw >= weekStart(today()) && !NF.length, idea = S.goalsL.filter(g => g.status === 'active' && g.focus).map(nextStep).filter(Boolean).map(s => s.text).slice(0, 3);
+  const [f, set] = useDraft(() => ({ went: R.went || '', change: R.change || '', carry: true, tres: ['', '', ''] })), poe = (i, v) => set({ tres: f.tres.map((x, j) => j === i ? v : x) });
   const save = () => {
-    const ops = [['reviews', id, { ...R, went: f.went, change: f.change, closed: true, stats: { done: st.done.length, total: st.ts.length, hd: st.hd, due: st.due, mood: st.mood } }]];
-    if (f.carry) st.open.forEach(t => ops.push(['tasks', t.id, { ...t, date: nw }]));
-    write(ops, 'Semana revisada.'); closeSheet(); sunrise();
+    const T = f.tres.map(x => x.trim()).filter(Boolean), ops = so ? [] : [['reviews', id, { ...R, went: f.went, change: f.change, closed: true, stats: { done: st.done.length, total: st.ts.length, hd: st.hd, due: st.due, mood: st.mood } }]];
+    if (planeja && T.length) ops.push(['reviews', ni, { ...(S.reviews[ni] || {}), focus: T.map(text => ({ text, done: false })) }]);
+    if (f.carry && !so) st.open.forEach(t => ops.push(['tasks', t.id, { ...t, date: nw }]));
+    if (ops.length) write(ops, so ? 'Semana planejada.' : T.length ? 'Semana fechada, e a próxima já tem rumo.' : 'Semana revisada.'); closeSheet(); if (ops.length) sunrise(); if (planeja && T.length && ui.page === 'hoje' && nw <= today()) location.hash = 'semana';
   };
-  return html`<${Sheet} title=${`Semana de ${range(weekStart(d), addDays(weekStart(d), 6))}`} tone="ceu" onSubmit=${save} foot=${html`<button class="btn">Fechar a semana</button>`}>
-    <div class="stats"><div><b><${Num} v=${st.done.length}/><small> de ${st.ts.length}</small></b><span>tarefas</span></div><div><b><${Num} v=${st.due ? Math.round(st.hd / st.due * 100) : 0}/><small>%</small></b><span>dos hábitos</span></div><div>${st.mood ? html`<${Face} m=${Math.round(st.mood)} s=${40}/>` : html`<b>–</b>`}<span>humor médio</span></div></div>
+  return html`<${Sheet} title=${so ? 'Planejar a semana' : `Semana de ${range(weekStart(d), addDays(weekStart(d), 6))}`} tone="ceu" onSubmit=${save} foot=${html`<button class="btn">${so ? 'Pronto' : 'Fechar a semana'}</button>`}>
+    ${so ? null : html`<div class="stats"><div><b><${Num} v=${st.done.length}/><small> de ${st.ts.length}</small></b><span>tarefas</span></div><div><b><${Num} v=${st.due ? Math.round(st.hd / st.due * 100) : 0}/><small>%</small></b><span>dos hábitos</span></div><div>${st.mood ? html`<${Face} m=${Math.round(st.mood)} s=${40}/>` : html`<b>–</b>`}<span>humor médio</span></div></div>
     ${st.done.length ? html`<p class="soft">Você fez: ${st.done.slice(0, 6).map(t => t.title).join(', ')}${st.done.length > 6 ? ` e mais ${st.done.length - 6}` : ''}.</p>` : null}
     <${Text} area label="O que funcionou?" rows=${3} value=${f.went} onInput=${v => set({ went: v })} placeholder="Repetir isto na próxima…"/>
     <${Text} area label="O que você muda na próxima semana?" rows=${3} value=${f.change} onInput=${v => set({ change: v })} placeholder="Uma mudança pequena já serve…"/>
-    ${st.open.length ? html`<label class="chk"><input type="checkbox" checked=${f.carry} onChange=${e => set({ carry: e.target.checked })}/>Levar ${st.open.length === 1 ? 'a tarefa aberta' : `as ${st.open.length} tarefas abertas`} para segunda, ${fmt.day(nw)}</label>` : null}<//>`;
+    ${st.open.length ? html`<label class="chk"><input type="checkbox" checked=${f.carry} onChange=${e => set({ carry: e.target.checked })}/>Levar ${st.open.length === 1 ? 'a tarefa aberta' : `as ${st.open.length} tarefas abertas`} para segunda, ${fmt.day(nw)}</label>` : null}`}
+    ${planeja ? html`<fieldset class="tres"><legend>Três coisas para ${nw <= today() ? 'esta semana' : `a semana de ${fmt.short(nw)}`}</legend>${f.tres.map((v, i) => html`<div key=${i}><b aria-hidden="true">${i + 1}</b><input name=${'tres-' + i} autocomplete="off" aria-label=${`Foco ${i + 1} da semana`} placeholder=${idea[i] ? `Ex.: ${idea[i].toLowerCase()}` : ['O que não pode faltar', 'Mais uma', 'E a última'][i]} value=${v} onInput=${e => poe(i, e.target.value)}/></div>`)}</fieldset>` : null}<//>`;
 }

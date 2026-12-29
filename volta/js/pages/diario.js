@@ -1,5 +1,5 @@
 import { html, useState, useRef, Num, Icon, Face, cx, Empty } from '../ui.js';
-import { get, ui } from '../store.js';
+import { get, ui, abreDia, openSheet } from '../store.js';
 import { MON, ymd, monthDays, today, fmt, cap, rel, addDays, diff } from '../dates.js';
 import { buzz, calm } from '../fx.js';
 import { MOODS, hm, num, mark, dayStat } from '../model.js';
@@ -24,12 +24,12 @@ function Pixels({ only, go }) {
 }
 export function Diario() {
   const [only, setOnly] = useState(null), [mem, setMem] = useState(null);
-  const S = get(), y = S.cfg.year, now = today(), [q, set] = useState(''), go = d => { ui.date = d; location.hash = 'hoje'; }, I = insights(S);
+  const S = get(), y = S.cfg.year, now = today(), [q, set] = useState(''), go = abreDia, I = insights(S);
   const E = Object.entries(S.days).filter(([d, v]) => v.note || v.good).filter(([, v]) => !q || `${v.note || ''} ${v.good || ''}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a[0] < b[0] ? 1 : -1);
   const n = Object.entries(S.days).filter(([d, v]) => d.startsWith(y + '-') && v.mood).length, has = Object.values(S.days).some(v => v.note || v.good), cnt = [1, 2, 3, 4, 5].map(m => Object.entries(S.days).filter(([d, v]) => v.mood === m && (d.startsWith(y + '-') || (now < ymd(y, 0, 1) && d.slice(0, 7) === now.slice(0, 7)))).length);
   const recall = () => { const L = Object.entries(S.days).filter(([d, v]) => (v.note || v.good) && d !== mem && d !== now); if (L.length) { buzz(10); setMem(L[Math.floor(Math.random() * L.length)][0]); } }, M = mem && S.days[mem];
   return html`<div class="page diario"><section class="field ceu2"><div class="wrap head"><div><h1>Seu ano em humores</h1><p class="sub">${n ? html`<b><${Num} v=${n}/></b> ${n === 1 ? 'dia registrado' : 'dias registrados'} em ${y}` : 'Cada quadrado é um dia. Passe o dedo ou o mouse para lembrar.'}</p></div>
-    <div class="acts">${has ? html`<button class="btn ghost" onClick=${recall}><${Icon} n="dado" s=${18}/>Relembrar um dia</button>` : null}<button class="btn dark" onClick=${() => go(now)}>Registrar hoje</button></div>
+    <div class="acts">${has ? html`<button class="btn ghost" onClick=${recall}><${Icon} n="dado" s=${18}/>Relembrar um dia</button>` : null}<button class="btn ghost" onClick=${() => openSheet('mes', {})}><${Icon} n="ano" s=${18}/>Meu mês</button><button class="btn ghost" onClick=${() => openSheet('ano', {})}><${Icon} n="sol" s=${18}/>Meu ano</button><button class="btn dark" onClick=${() => go(now)}>Registrar hoje</button></div>
     ${M ? html`<div class="memo" key=${mem}>${M.mood ? html`<${Face} m=${M.mood} s=${54}/>` : html`<${Icon} n="caderno" s=${40}/>`}<div><small>${cap(fmt.full(mem))}, ${rel(mem)}</small><p>${M.note || M.good}</p>${M.note && M.good ? html`<p class="good"><${Icon} n="sol" s=${16}/>${M.good}</p>` : null}</div><button class="mini" onClick=${() => go(mem)}>Abrir</button></div>` : null}
     <div class="wfull"><${Pixels} only=${only} go=${go}/>
     <div class="lg">${MOODS.map((m, i) => html`<button type="button" aria-pressed=${only === i + 1 ? 'true' : 'false'} class=${cx(only && only !== i + 1 && 'dim')} onClick=${() => setOnly(only === i + 1 ? null : i + 1)}><i class=${'m' + (i + 1)}></i>${m}<small>${cnt[i]}</small></button>`)}</div></div></div></section>

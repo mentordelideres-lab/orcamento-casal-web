@@ -81,3 +81,32 @@ export const TEMPLATES = [
   { area: 'proposito', way: 'pr-doar', title: 'Contribuir com uma causa', why: 'Fazer parte de algo maior', unit: 'horas', target: 24, steps: st(['Escolher a causa', 1], ['Visitar ou conversar com o projeto', 2]) },
   { area: 'proposito', way: 'pr-obra', title: 'Escrever a história da família', why: 'Para ninguém esquecer', steps: st(['Listar quem entrevistar', 0], ['Gravar as primeiras conversas', 2], ['Juntar as fotos', 5], ['Entregar o caderno', 11]) },
 ].map(t => ({ ...t, kind: WAYS.find(w => w.id === t.way).kind }));
+
+// ---------- meta escrita à mão: "Ler 12 livros" já entra como 0 de 12 ----------
+const liso = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), EXT = { dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, doze: 12, quinze: 15, vinte: 20, trinta: 30, cinquenta: 50, cem: 100 };
+const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const NUM = '(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?|' + Object.keys(EXT).join('|') + ')( mil\\b)?', nu = (a, mil) => (EXT[a] || parseFloat(/^\d{1,3}(\.\d{3})+/.test(a) ? a.replace(/\./g, '').replace(',', '.') : a.replace(',', '.'))) * (mil ? 1000 : 1);
+// Devolve só o que dá para afirmar pelo texto. Sem número reconhecido, a meta fica por passos, como antes.
+export function metaDe(texto, hoje) {
+  const title = String(texto).trim().replace(/\s+/g, ' '), o = { title }; let p = liso(title), m;
+  if (hoje && (m = p.match(new RegExp(`[\\s,–-]*\\b(?:ate|em)\\s+(?:o\\s+)?(?:fi(?:m|nal)\\s+de\\s+)?(${MESES.join('|')})(?:\\s+de\\s+(\\d{4}))?\\b`)))) { const i = MESES.indexOf(m[1]), fim = y => `${y}-${String(i + 1).padStart(2, '0')}-${String(new Date(y, i + 1, 0).getDate()).padStart(2, '0')}`, y = +hoje.slice(0, 4); o.due = m[2] ? fim(+m[2]) : fim(y) < hoje ? fim(y + 1) : fim(y); p = p.replace(m[0], ' ').trim(); }
+  p = p.replace(/\b(em|ate|para|durante|no ano de) 20\d\d\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const acha = re => { m = p.match(new RegExp(re.replace('#', NUM))); return m && nu(m[1], m[2]) > 0 ? nu(m[1], m[2]) : 0; }, way = (id, x) => { const w = WAYS.find(k => k.id === id); return { ...o, way: id, kind: w.kind, area: w.area, ...x }; }; let n;
+  if ((n = acha('\\b#\\s?(?:x|vez(?:es)?)\\s?(?:por|na|ao|no|a|/)\\s?(?:semana|mes)\\b')) && n <= 31) { const w = /corr|trein|academ|exerc|caminh|nad|pedal|yoga|pilates|danc|muscul/.test(p) ? 'sa-rotina' : /estud|pratic|ingles|idioma|viol|piano|ler\b|leitura/.test(p) ? 'ap-pratica' : /rez|orar|medit|terapia/.test(p) ? 'pr-pratica' : 'la-hobby', mes = /mes\b/.test(m[0]); return mes || n <= 7 ? way(w, { per: n, by: mes ? 'm' : 'w', ...(w === 'la-hobby' ? { area: undefined } : {}) }) : o; }
+  if (/\b(por|ao|cada|todo) (dia|semana|mes|noite)\b/.test(p)) return o;
+  if ((n = acha('^(?:nao gastar|gastar|limitar|reduzir).*?(?:r\\$ ?)?#'))) { const c = /comer|comid|restaurante|ifood|delivery|lanche|fora\b/.test(p) ? 'Comer fora' : /mercado/.test(p) ? 'Mercado' : /uber|transporte|gasolina/.test(p) ? 'Transporte' : /roupa|compra/.test(p) ? 'Compras' : ''; return c && /menos de|ate|no maximo|mais de|maximo|limit/.test(p) ? way('di-teto', { cat: c, max: n }) : o; }
+  if ((n = acha('^(?:quitar|pagar|sair d).*?(?:r\\$ ?)?#')) && /divida|cartao|emprestimo|financiamento|cheque/.test(p) && n >= 50) return way('di-dividas', { debts: [n, /cartao/.test(p) ? 'Cartão' : /emprestimo/.test(p) ? 'Empréstimo' : /financiamento/.test(p) ? 'Financiamento' : /cheque/.test(p) ? 'Cheque especial' : 'Dívida'] });
+  if ((n = acha('^(?:juntar|guardar|economizar|poupar|investir|ter|fazer|montar|chegar a|acumular)\\b[^\\d]*?(?:r\\$ ?)?#(?: ?(?:reais|conto))?')) && (/r\$|reais|conto| mil\b/.test(p) || /^(juntar|guardar|economizar|poupar|investir|acumular)\b/.test(p)) && n >= 20) return way(/renda extra|faturar/.test(p) ? 'di-renda' : 'di-juntar', { unit: 'R$', target: n });
+  if ((n = acha('^(?:ganhar|faturar|vender)\\b[^\\d]*?r\\$ ?#')) || (n = acha('^(?:ganhar|faturar)\\b[^\\d]*?#'))) return n >= 100 ? way('di-renda', { unit: 'R$', target: n }) : o;
+  if ((n = acha('#\\s?(?:kg|quilos?)\\b'))) return /^(perder|emagrecer|eliminar)/.test(p) ? way('sa-medida', { unit: 'kg', target: n }) : o;
+  if ((n = acha('\\b#\\s?(?:km|quilometros)\\b'))) return way('sa-medida', { unit: 'km', target: n });
+  if ((n = acha('\\b#\\s?horas?\\b'))) return /estud|curso|aula|praticar|ler\b/.test(p) ? way('ap-horas', { unit: 'h', target: n }) : /volunt|doar|ajudar/.test(p) ? way('pr-doar', { unit: 'horas', target: n }) : o;
+  if ((n = acha('\\b#\\s+(?:(?:novos|novas|bons|boas|grandes)\\s+)?([a-z]{3,}s)\\b')) && n >= 2 && n <= 1e5 && Number.isInteger(n)) {
+    const s = m[3], u = title.normalize('NFC').split(' ').find(w => liso(w).replace(/[^a-z]/g, '') === s)?.toLowerCase().replace(/[^\p{L}]/gu, '') || s; if (/^(anos?|dias?|meses|semanas|minutos|horas|vezes|reais|graus|passos|litros|copos|pessoas|filhos|mais|quilos)$/.test(s)) return o;
+    if (/^(livros|cursos|romances|biografias|classicos)$/.test(s)) return n <= 400 ? way('ap-lista', { target: n }) : o;
+    if (/^(clientes|vendas|propostas|publicacoes)$/.test(s)) return way('tr-numero', { unit: u, target: n });
+    if (/^(filmes|series|lugares|cidades|paises|estados|praias|trilhas|shows|museus|restaurantes|experiencias|viagens|parques)$/.test(s)) return n <= 400 ? way('la-lista', { target: n }) : o;
+    return { ...o, kind: 'number', unit: u, target: n };
+  }
+  return o;
+}

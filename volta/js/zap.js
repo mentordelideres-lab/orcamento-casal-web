@@ -1,7 +1,7 @@
 // WhatsApp e avisos: monta a mensagem pronta para enviar, prepara os avisos da agenda e ensina a trazer conversas.
 // Nada sai sozinho daqui: a pessoa vê o texto, muda o que quiser e toca em enviar no próprio WhatsApp.
 import { html, Icon, Check, cx, Sheet, Text, Pick, Seg, useDraft } from './ui.js';
-import { get, cfg, toast, openSheet } from './store.js';
+import { get, env, cfg, toast, openSheet, closeSheet } from './store.js';
 import { today, addDays, fmt, cap, dow } from './dates.js';
 import { brl, nextStep, progress, habitDue } from './model.js';
 import { bills, dueSoon, step } from './contas.js';
@@ -27,8 +27,8 @@ const digits = s => { const d = String(s || '').replace(/\D/g, '').replace(/^0+/
 export const waLink = (text, to) => `https://wa.me/${to ? digits(to) : ''}?text=${encodeURIComponent(text.length > 1800 ? text.slice(0, 1790) + '…' : text)}`;
 const EMPTY = { hoje: 'Nada marcado para hoje.', semana: 'A semana está livre.', contas: 'Nenhuma conta com dia de vencimento. Ponha o dia em Dinheiro.', lista: 'Esta lista está vazia.', metas: 'Ainda não há metas em andamento.' };
 
-export function ZapSheet({ kind = 'hoje', list }) {
-  const S = get(), [f, set] = useDraft(() => ({ k: kind, l: list || S.listsL[0]?.id || '', t: null, me: !!S.cfg.zap, n: S.cfg.zap || '' })), base = message(S, f.k, f.l), full = base.includes('\n') ? base : '', t = f.t ?? full, ok = !f.me || digits(f.n).length >= 12, to = f.me && ok ? f.n : '';
+export function ZapSheet({ kind = 'hoje', list, texto }) {
+  const S = get(), [f, set] = useDraft(() => ({ k: kind, l: list || S.listsL[0]?.id || '', t: texto || null, me: !texto && !!S.cfg.zap, n: S.cfg.zap || '' })), base = message(S, f.k, f.l), full = base.includes('\n') ? base : '', t = f.t ?? full, ok = !f.me || digits(f.n).length >= 12, to = f.me && ok ? f.n : '';
   const go = e => { if (!t.trim()) { e.preventDefault(); return; } if (f.me && !ok) { e.preventDefault(); return toast('Confira o número, com DDD.'); } if (f.me && f.n !== S.cfg.zap) cfg({ zap: f.n }); };
   const copy = () => navigator.clipboard.writeText(t).then(() => toast('Mensagem copiada.')).catch(() => toast('Não consegui copiar. Selecione o texto e copie.'));
   return html`<${Sheet} wide title="WhatsApp e avisos" tone="ver" foot=${html`<button type="button" class="btn ghost" disabled=${!t.trim()} onClick=${copy}><${Icon} n="copiar" s=${18}/>Copiar</button><a class=${cx('btn', !t.trim() && 'off')} href=${waLink(t, to)} target="_blank" rel="noopener" aria-disabled=${!t.trim() ? 'true' : 'false'} onClick=${go}><${Icon} n="celular" s=${18}/>Abrir no WhatsApp</a>`}>
@@ -37,31 +37,42 @@ export function ZapSheet({ kind = 'hoje', list }) {
     ${full || f.t ? html`<${Text} area wide label="Mensagem" rows=${Math.max(4, Math.min(11, t.split('\n').length + 1))} value=${t} onInput=${v => set({ t: v })}/>` : html`<p class="soft">${EMPTY[f.k]}</p>`}
     <div class="fld wide"><${Seg} label="Para quem" value=${f.me ? 'me' : 'x'} opts=${[['x', 'Escolher a conversa'], ['me', 'Para mim']]} onChange=${v => set({ me: v === 'me' })}/></div>
     ${f.me ? html`<${Text} wide label="Seu WhatsApp, com DDD" type="tel" inputmode="tel" autocomplete="tel" value=${f.n} onInput=${v => set({ n: v })} placeholder="31 99999-9999" hint="Abre a conversa com você. O número fica só nos seus dados do app."/>` : null}
-    <div class="zmore"><button type="button" onClick=${() => openSheet('avisos', {})}><${Icon} n="relogio" s=${24}/><span><b>Receber avisos no celular</b><small>Tarefas, contas e prazos tocam na hora, pela sua agenda.</small></span></button><button type="button" onClick=${() => openSheet('trazer', {})}><${Icon} n="baixar" s=${24}/><span><b>Trazer algo do WhatsApp</b><small>Cole mensagens, ou abra a conversa exportada, um print ou PDF.</small></span></button></div><//>`;
+    <div class="zmore"><button type="button" onClick=${() => openSheet('avisos', {})}><${Icon} n="relogio" s=${24}/><span><b>Receber avisos no celular</b><small>Tarefas, contas, prazos e hábitos tocam na hora, pela sua agenda.</small></span></button><button type="button" onClick=${() => openSheet('trazer', {})}><${Icon} n="baixar" s=${24}/><span><b>Trazer algo do WhatsApp</b><small>Cole mensagens, ou abra a conversa exportada, um print ou PDF.</small></span></button></div><//>`;
 }
 
 // ---------- avisos pela agenda do celular ----------
-const G = [['t', 'Tarefas com data', '30 minutos antes, ou às 8h se não tiver hora'], ['b', 'Contas a pagar', 'às 9h da véspera'], ['c', 'Prazos', '7 dias antes e na véspera'], ['e', 'Compromissos do ano', 'na véspera, ou 1 hora antes se tiver hora'], ['g', 'Prazo das metas', '7 dias antes']];
-export function avisos(S, on) { // [id, título, dia inicial, dia final, hora, minutos, alarmes]
+const G = [['t', 'Tarefas com data', '30 minutos antes, ou às 8h se não tiver hora'], ['b', 'Contas a pagar', 'às 9h da véspera'], ['c', 'Prazos', '7 dias antes e na véspera'], ['e', 'Compromissos do ano', 'na véspera, ou 1 hora antes se tiver hora'], ['g', 'Prazo das metas', '7 dias antes'], ['h', 'Hábitos do dia', 'todo dia, na hora que você escolher'], ['s', 'Planejar a semana', 'segunda às 8h'], ['m', 'Fechar o mês', 'dia 1º às 9h']];
+const DIAS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+export function avisos(S, on, hora = '20:00') { // [id, título, dia inicial, dia final, hora, minutos, alarmes, repetição]
   const n = today(), L = [], y = S.cfg.year, D = '-PT15H';
   if (on.t) S.tasksL.filter(t => t.date && t.date >= n && !t.done).forEach(t => L.push(['t' + t.id, t.title, t.date, t.date, t.time, t.mins || 30, [t.time ? '-PT30M' : 'PT8H']]));
   if (on.b) for (let i = 0, m = n.slice(0, 7); i < 13; i++, m = step(m, 1)) bills(S, m).filter(b => !b.pay && b.d >= n).forEach(b => L.push([`b${b.id}-${m}`, `Pagar: ${b.t}`, b.d, b.d, null, 0, [D]]));
   if (on.c) S.careL.filter(c => c.due >= n).forEach(c => L.push([c.id, c.name, c.due, c.due, null, 0, ['-P6DT15H', D]]));
   if (on.e) S.eventsL.filter(e => e.end >= n).forEach(e => L.push([e.id, e.title, e.start, e.end, e.start === e.end ? e.time : null, 60, [e.time && e.start === e.end ? '-PT1H' : D]]));
   if (on.g) S.goalsL.filter(g => g.status === 'active' && g.due >= n).forEach(g => L.push([g.id, `Prazo: ${g.title}`, g.due, g.due, null, 0, ['-P6DT15H']]));
+  const ate = `;UNTIL=${y > +n.slice(0, 4) ? y : n.slice(0, 4)}1231T235900`;
+  if (on.h) for (let i = 0; i < 7; i++) { const d = addDays(n, i), H = S.habitsL.filter(h => h.mode === 'times' || (h.days || []).includes(dow(d))).map(h => h.title); if (H.length) L.push([`hab-${dow(d)}`, `Hábitos: ${H.slice(0, 3).join(', ')}${H.length > 3 ? ` e mais ${H.length - 3}` : ''}`, d, d, hora, 10, ['PT0M'], `FREQ=WEEKLY;BYDAY=${DIAS[dow(d)]}${ate}`]); }
+  if (on.s) { const d = addDays(n, (7 - dow(n)) % 7); L.push(['semana', 'Planejar a semana', d, d, '08:00', 10, ['PT0M'], `FREQ=WEEKLY;BYDAY=MO${ate}`]); }
+  if (on.m) { const d = step(n.slice(0, 7), 1) + '-01'; L.push(['mes', 'O mês fechou: veja quanto sobrou', d, d, '09:00', 10, ['PT0M'], `FREQ=MONTHLY;BYMONTHDAY=1${ate}`]); }
   return L;
 }
-export function ics(S, on) {
+// Impressão curta de cada aviso, para saber o que mudou desde o último arquivo. O dia de quem se repete não conta.
+const marca = ([, t, a, b, h, m, al, rr]) => { const s = [t, rr ? '' : a + b, h, m, al, rr].join('|'); let x = 5381; for (let i = 0; i < s.length; i++) x = (x * 33 ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
+const LIGA = { t: true, b: true, c: true, e: true, g: false, h: true, s: true, m: true };
+export function mudaram(S, on = S.cfg.avisos?.on || LIGA, hora = S.cfg.avisos?.hora) { const L = avisos(S, on, hora), v = S.cfg.avisos?.s || {}, N = L.filter(x => v[x[0]] !== marca(x)); return { L, N, n: N.length }; }
+export function ics(S, on, L = avisos(S, on)) {
   const d = s => s.replace(/-/g, ''), esc = s => String(s).replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n'), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
   const fold = s => { const o = [], E = new TextEncoder(); let c = '', b = 0; for (const ch of s) { const k = E.encode(ch).length; if (b + k > 73) { o.push(c); c = ' '; b = 1; } c += ch; b += k; } o.push(c); return o; };
   const end = (day, h, m) => { const t = +h.slice(0, 2) * 60 + +h.slice(3) + m; return `${d(addDays(day, Math.floor(t / 1440)))}T${hhm(t % 1440).replace(':', '')}00`; };
-  const ev = ([id, t, a, b, h, m, al]) => ['BEGIN:VEVENT', `UID:${id}@volta`, `DTSTAMP:${stamp}`, ...(h ? [`DTSTART:${d(a)}T${h.replace(':', '')}00`, `DTEND:${end(a, h, m)}`] : [`DTSTART;VALUE=DATE:${d(a)}`, `DTEND;VALUE=DATE:${d(addDays(b, 1))}`, 'TRANSP:TRANSPARENT']), `SUMMARY:${esc(t)}`, ...al.flatMap(x => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(t)}`, `TRIGGER:${x}`, 'END:VALARM']), 'END:VEVENT'];
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${APP}//PT-BR`, 'CALSCALE:GREGORIAN', ...avisos(S, on).flatMap(ev), 'END:VCALENDAR'].flatMap(fold).join('\r\n');
+  const casa = env.site ? `${location.origin}${location.pathname}` : '', ev = ([id, t, a, b, h, m, al, rr]) => ['BEGIN:VEVENT', `UID:${id}@volta`, `DTSTAMP:${stamp}`, `SEQUENCE:${Math.floor(Date.now() / 6e4) - 3e7}`, ...(h ? [`DTSTART:${d(a)}T${h.replace(':', '')}00`, `DTEND:${end(a, h, m)}`, ...(rr ? [`RRULE:${rr}`, 'TRANSP:TRANSPARENT'] : [])] : [`DTSTART;VALUE=DATE:${d(a)}`, `DTEND;VALUE=DATE:${d(addDays(b, 1))}`, 'TRANSP:TRANSPARENT']), `SUMMARY:${esc(t)}`, ...(casa ? [`URL:${casa}`] : []), ...al.flatMap(x => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(t)}`, `TRIGGER:${x}`, 'END:VALARM']), 'END:VEVENT'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${APP}//PT-BR`, 'CALSCALE:GREGORIAN', ...L.flatMap(ev), 'END:VCALENDAR'].flatMap(fold).join('\r\n');
 }
 export function AvisosSheet() {
-  const S = get(), [f, set] = useDraft(() => ({ on: { t: true, b: true, c: true, e: true, g: false } })), N = Object.fromEntries(G.map(([k]) => [k, avisos(S, { [k]: true }).length])), tot = avisos(S, f.on).length;
-  return html`<${Sheet} title="Avisos no celular" tone="ver" onSubmit=${() => { saveFile(`realizario-avisos-${S.cfg.year}.ics`, ics(S, f.on), 'text/calendar'); }} foot=${html`<button type="button" class="btn ghost" onClick=${() => openSheet('zap', {})}>Voltar</button><button class="btn" disabled=${!tot}>${tot ? `Baixar ${tot} ${tot === 1 ? 'aviso' : 'avisos'}` : 'Nada para avisar'}</button>`}>
+  const S = get(), A = S.cfg.avisos, [f, set] = useDraft(() => ({ on: { ...LIGA, ...(A?.on || {}) }, hora: A?.hora || '20:00', tudo: !A })), N = Object.fromEntries(G.map(([k]) => [k, avisos(S, { [k]: true }).length])), D = mudaram(S, f.on, f.hora), L = f.tudo ? D.L : D.N, tot = L.length;
+  const save = () => { if (!tot) return; saveFile(`realizario-avisos-${today()}.ics`, ics(S, f.on, L), 'text/calendar'); cfg({ avisos: { em: today(), on: f.on, hora: f.hora, s: Object.fromEntries(D.L.slice(0, 1500).map(x => [x[0], marca(x)])) } }); closeSheet(); };
+  return html`<${Sheet} title="Avisos no celular" tone="ver" onSubmit=${save} foot=${html`<button type="button" class="btn ghost" onClick=${() => openSheet('zap', {})}>Voltar</button><button class="btn" disabled=${!tot}>${tot ? `Baixar ${tot} ${tot === 1 ? 'aviso' : 'avisos'}` : A && !f.tudo ? 'Tudo em dia' : 'Nada para avisar'}</button>`}>
     <p>O app gera um arquivo de agenda. Você abre no celular e o aviso toca mesmo com o app fechado.</p>
-    <ul class="its">${G.map(([k, t, d]) => html`<li key=${k}><${Check} on=${!!f.on[k]} label=${t} onClick=${() => set({ on: { ...f.on, [k]: !f.on[k] } })}/><div><b>${t}</b><small>${N[k] ? `${N[k]} ${N[k] === 1 ? 'item' : 'itens'}: ${d}` : 'nenhum por enquanto'}</small></div></li>`)}</ul>
-    <details class="how"><summary>Como abrir no celular</summary><ol><li>iPhone: toque no arquivo baixado e em Adicionar Todos. Os avisos tocam no horário indicado.</li><li>Android: abra o Google Agenda no computador, Configurações, Importar. O Google usa os avisos padrão da sua agenda.</li><li>Mudou muita coisa? Baixe de novo. Para não repetir, use uma agenda separada e apague a antiga antes.</li></ol></details><//>`;
+    ${A ? html`<${Seg} label="O que baixar" value=${f.tudo ? 't' : 'n'} opts=${[['n', `Só o que mudou (${D.n})`], ['t', 'Tudo de novo']]} onChange=${v => set({ tudo: v === 't' })}/><p class="soft">Último arquivo em ${fmt.day(A.em)}. Abra na mesma agenda: o que mudou de data costuma trocar de lugar, sem repetir.</p>` : null}
+    <ul class="its">${G.map(([k, t, d]) => html`<li key=${k}><${Check} on=${!!f.on[k]} label=${t} onClick=${() => set({ on: { ...f.on, [k]: !f.on[k] } })}/><div><b>${t}</b><small>${k === 'h' ? N[k] ? 'todo dia, com o nome de cada um' : 'nenhum hábito por enquanto' : k === 's' || k === 'm' ? d : N[k] ? `${N[k]} ${N[k] === 1 ? 'item' : 'itens'}: ${d}` : 'nenhum por enquanto'}</small></div>${k === 'h' && N[k] && f.on.h ? html`<input type="time" class="hra" name="hora-habitos" aria-label="Hora do aviso de hábitos" value=${f.hora} onChange=${e => e.target.value && set({ hora: e.target.value })}/>` : null}</li>`)}</ul>
+    <details class="how"><summary>Como abrir no celular</summary><ol><li>iPhone: toque no arquivo baixado e em Adicionar Todos. Os avisos tocam no horário indicado.</li><li>Android: abra o Google Agenda no computador, Configurações, Importar. O Google usa os avisos padrão da sua agenda.</li><li>Dica: crie uma agenda só para isso, chamada Realizário. Fica fácil esconder ou apagar.</li></ol></details><//>`;
 }
