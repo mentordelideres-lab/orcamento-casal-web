@@ -20,6 +20,7 @@ REALIZARIO_URL=https://xxxx.supabase.co REALIZARIO_CHAVE=sb_publishable_xxx bash
 ```
 
 4. Enviar `site/pronto` para a hospedagem. O arquivo `_headers` segue o formato do Cloudflare Pages e do Netlify.
+   Para teste, uma cópia montada está na pasta `realizario/` do ramo `main` (GitHub Pages). Lá não existe `_headers`: a política de conteúdo e o `noindex` vão em `<meta>` logo depois do `<meta charset>` de cada página. Para atualizar, montar de novo e trocar só essa pasta.
 5. Criar a primeira conta no app e torná-la dona, no editor SQL:
 
 ```sql
