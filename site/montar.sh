@@ -4,9 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"; : "${REALIZARIO_URL:?falta o endereço do banco}" "${REALIZARIO_CHAVE:?falta a chave pública}"
 case "$REALIZARIO_CHAVE" in sb_secret_*|*service_role*) echo "Esta é a chave secreta. Use a chave publicável."; exit 1;; esac
-P=pronto; rm -rf "./$P"; mkdir -p $P/app $P/painel/base
+P=pronto; rm -rf "./$P"; mkdir -p $P/app $P/painel/base/css $P/painel/base/fonte
 cp -r index.html termos.html venda.css venda.js vivo.js img $P/; cp -r painel/. $P/painel/
-cp -r ../volta/{index.html,css,js,data} $P/app/; cp ../volta/js/{preact-htm,icons,rede,numero}.js ../volta/css/app.css $P/painel/base/
+cp -r ../volta/{index.html,licencas.txt,css,fonte,js,data} $P/app/; cp ../volta/js/{preact-htm,icons,rede,numero}.js ../volta/css/app.css $P/painel/base/; cp ../volta/css/fonte.css $P/painel/base/css/; cp ../volta/fonte/* $P/painel/base/fonte/
 python3 - "$P" "$REALIZARIO_URL" "$REALIZARIO_CHAVE" <<'PY'
 import json, sys
 p, u, k = sys.argv[1:]
@@ -17,7 +17,7 @@ open(p + '/_headers', 'w').write(f"""/*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' {u.rstrip('/')}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' {u.rstrip('/')}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 /painel/*
   X-Robots-Tag: noindex
 """)

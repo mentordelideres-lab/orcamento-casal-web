@@ -15,7 +15,7 @@ import { Listas, CareSheet, ListSheet } from './pages/listas.js';
 import { Visao, PhotoSheet } from './pages/visao.js';
 import { Diario } from './pages/diario.js';
 import { AiPlan, AiSteps, AiWeek } from './ai.js';
-import { TaskSheet, EventSheet, QuickSheet, SettingsSheet, MoreSheet } from './sheets.js';
+import { TaskSheet, EventSheet, QuickSheet, SettingsSheet, LicencasSheet, MoreSheet } from './sheets.js';
 import { AgendasSheet, FeriadosSheet, CalSheet } from './conexoes.js';
 import { TrazerSheet, Dropping } from './trazer.js';
 import { GastoSheet, MediaSheet } from './gastos.js';
@@ -23,7 +23,7 @@ import { appName } from './nome.js';
 import { Inicio, start } from './inicio.js';
 
 const NAV = [['hoje', 'Hoje', 'sol', Hoje], ['semana', 'Semana', 'semana', Semana], ['ano', 'Ano', 'ano', Ano], ['metas', 'Metas', 'meta', Metas], ['habitos', 'Hábitos', 'habito', Habitos], ['dinheiro', 'Dinheiro', 'dinheiro', Dinheiro], ['listas', 'Listas e prazos', 'lista', Listas], ['visao', 'Visão', 'visao', Visao], ['diario', 'Diário', 'diario', Diario]];
-const SHEETS = { zap: ZapSheet, avisos: AvisosSheet, dias: DiasSheet, limites: LimitesSheet, reserva: ReservaSheet, review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet };
+const SHEETS = { zap: ZapSheet, avisos: AvisosSheet, dias: DiasSheet, limites: LimitesSheet, reserva: ReservaSheet, review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, licencas: LicencasSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet };
 
 // Login, conta e ajuda só são baixados no site próprio.
 const Extra = {};

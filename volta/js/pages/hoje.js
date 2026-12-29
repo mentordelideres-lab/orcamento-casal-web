@@ -4,7 +4,7 @@ import { kindText } from '../feriados.js';
 import { Nudge } from '../conexoes.js';
 import { swipe, buzz } from '../fx.js';
 import { bills, dueSoon, whenDue, pay } from '../contas.js';
-import { get, ui, ping, dayPatch, write, openSheet, toast } from '../store.js';
+import { get, ui, env, cfg, ping, dayPatch, write, openSheet, toast } from '../store.js';
 import { today, addDays, diff, fmt, cap, ymd, yearDays, holidayOn, rel, parseQuick } from '../dates.js';
 import { habitDue, mark, weekCount, habitPlan, areaColor, MOODS, dayStat, hm, load, capFor, uid, brl } from '../model.js';
 
@@ -123,9 +123,9 @@ export function Hoje() {
       </div>
       <aside class="side">
         <section class=${cx('mood', D.mood && 'md' + D.mood)}><h2>Como foi o dia?</h2>
-          <div class="faces" role="radiogroup" aria-label="Humor">${MOODS.map((t, i) => html`<button type="button" role="radio" aria-checked=${D.mood === i + 1 ? 'true' : 'false'} class=${D.mood === i + 1 ? 'on' : ''} disabled=${fut} onClick=${() => { buzz(10); dayPatch(d, { mood: D.mood === i + 1 ? null : i + 1 }); }}><${Face} m=${i + 1}/><span>${t}</span></button>`)}</div>
+          ${env.site && env.mode === 'cloud' && !S.cfg.saude ? html`<div class="saude"><p>Humor, sono e energia são dados de saúde. Com a sua autorização, eles ficam guardados na sua conta, só para mostrar a você como foram os seus dias.</p><div class="row"><button type="button" class="btn sm" onClick=${() => cfg({ saude: now })}>Autorizo e quero registrar</button></div><small>Dá para retirar quando quiser, em Ajustes. <a href="../termos.html#saude" target="_blank" rel="noopener">Como cuidamos disso</a></small></div>` : html`<div class="faces" role="radiogroup" aria-label="Humor">${MOODS.map((t, i) => html`<button type="button" role="radio" aria-checked=${D.mood === i + 1 ? 'true' : 'false'} class=${D.mood === i + 1 ? 'on' : ''} disabled=${fut} onClick=${() => { buzz(10); dayPatch(d, { mood: D.mood === i + 1 ? null : i + 1 }); }}><${Face} m=${i + 1}/><span>${t}</span></button>`)}</div>
           <div class="two"><div><span class="lb">Energia</span><div class="dots5" role="radiogroup" aria-label="Energia de 1 a 5">${[1, 2, 3, 4, 5].map(i => html`<button type="button" role="radio" aria-checked=${D.energy === i ? 'true' : 'false'} aria-label=${`Energia ${i}`} class=${i <= (D.energy || 0) ? 'on' : ''} disabled=${fut} onClick=${() => dayPatch(d, { energy: D.energy === i ? null : i })}/>`)}</div></div>
-          <div><span class="lb">Sono</span><div class="step"><${IconBtn} n="esq" s=${18} label="Menos meia hora" disabled=${fut} onClick=${() => dayPatch(d, { sleep: Math.max(0, (D.sleep ?? 7.5) - .5) })}/><b>${D.sleep != null ? hm(D.sleep * 60) : '–'}</b><${IconBtn} n="dir" s=${18} label="Mais meia hora" disabled=${fut} onClick=${() => dayPatch(d, { sleep: Math.min(16, (D.sleep ?? 6.5) + .5) })}/></div></div></div>
+          <div><span class="lb">Sono</span><div class="step"><${IconBtn} n="esq" s=${18} label="Menos meia hora" disabled=${fut} onClick=${() => dayPatch(d, { sleep: Math.max(0, (D.sleep ?? 7.5) - .5) })}/><b>${D.sleep != null ? hm(D.sleep * 60) : '–'}</b><${IconBtn} n="dir" s=${18} label="Mais meia hora" disabled=${fut} onClick=${() => dayPatch(d, { sleep: Math.min(16, (D.sleep ?? 6.5) + .5) })}/></div></div></div>`}
           <${AutoText} k=${d} key=${'n' + d} label="Sobre o dia" placeholder="O que você quer lembrar deste dia?" value=${D.note} onSave=${v => dayPatch(d, { note: v })}/>
           <${AutoText} k=${d} key=${'g' + d} single label="Uma coisa boa" placeholder="Uma coisa boa de hoje" value=${D.good} onSave=${v => dayPatch(d, { good: v })}/>
         </section>

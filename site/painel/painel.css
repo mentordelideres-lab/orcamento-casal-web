@@ -24,3 +24,4 @@
 @media(max-width:1080px) and (min-width:701px){.rail .brand{display:none}}
 .mes b{display:inline-block}.mes b::first-letter{text-transform:uppercase}@media(max-width:700px){.vd li>div{grid-template-columns:minmax(0,1fr) auto auto}.vd li>div>:nth-child(1){grid-column:1/3}.vd li>div>:nth-child(n+3){grid-column:auto}.vd li>div>.row{grid-column:1/-1}}
 .mini{min-height:44px}
+.falta{list-style:none;margin:0;padding:0;display:grid;gap:8px}.falta li{display:flex;gap:10px;align-items:center}.falta .ic{flex:none;color:var(--bad)}

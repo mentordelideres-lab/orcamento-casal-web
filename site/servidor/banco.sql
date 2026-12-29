@@ -62,7 +62,7 @@ end $$;
 insert into rz.ajustes values
   ('regras', '{"dias_teste":7,"aparelhos":3,"mb":40}'),
   ('planos', '{"mensal":{"preco":19.90,"link":""},"anual":{"preco":119.00,"link":""}}'),
-  ('contato', '{"email":"","zap":"","prazo":"1 dia útil","vendedor":"","documento":"","endereco":""}')
+  ('contato', '{"email":"","zap":"","prazo":"1 dia útil","vendedor":"","documento":"","endereco":"","hospedagem":"","correio":"","pagamento":"","revisado":false}')
 on conflict do nothing;
 
 insert into rz.artigos (titulo, texto, ordem, na_venda) select * from (values
@@ -231,7 +231,7 @@ create or replace function public.votar_artigo(p_id bigint, p_util boolean) retu
 -- ---------- abertas a quem ainda não entrou ----------
 create or replace function public.artigos() returns jsonb language sql stable security definer set search_path = '' as $$ select coalesce(jsonb_agg(jsonb_build_object('id', id, 'titulo', titulo, 'texto', texto, 'tema', tema) order by ordem, id), '[]') from rz.artigos where publicado $$;
 create or replace function public.vitrine() returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('planos', (select v from rz.ajustes where k = 'planos'), 'dias_teste', rz.regra('dias_teste'), 'aparelhos', rz.regra('aparelhos'), 'contato', (select v from rz.ajustes where k = 'contato'),
+  select jsonb_build_object('planos', (select v from rz.ajustes where k = 'planos'), 'dias_teste', rz.regra('dias_teste'), 'aparelhos', rz.regra('aparelhos'), 'contato', (select v - 'revisado' from rz.ajustes where k = 'contato'),
     'perguntas', coalesce((select jsonb_agg(jsonb_build_object('t', titulo, 'x', texto) order by ordem, id) from rz.artigos where publicado and na_venda), '[]')) $$;
 -- Conta uma visita. Só origens cadastradas têm linha própria; o resto cai em "direto".
 create or replace function public.visita(p_origem text default null) returns void language sql security definer set search_path = '' as $$

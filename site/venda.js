@@ -13,5 +13,6 @@ if (C) call('vitrine', {}).then(v => {
   const eco = Math.round((1 - P.anual.preco / (P.mensal.preco * 12)) * 100); txt('[data-eq]', `Equivale a ${brl(Math.round(P.anual.preco / 12 * 100) / 100)} por mês${eco > 0 ? `, ${eco}% a menos` : ''}`);
   if (v.perguntas.length) $('[data-perguntas]').forEach(box => box.replaceChildren(...v.perguntas.map(q => { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = q.t; d.append(s, ...q.x.split('\n').filter(Boolean).map(t => { const p = document.createElement('p'); p.textContent = t; return p; })); return d; })));
   txt('[data-vendedor]', [z.vendedor, z.documento, z.endereco].filter(Boolean).join(', ')); if (z.vendedor) txt('[data-quem]', [z.vendedor, z.documento].filter(Boolean).join(', '));
+  for (const [s, k] of [['[data-hosp]', 'hospedagem'], ['[data-correio]', 'correio'], ['[data-pag]', 'pagamento']]) if (z[k]) txt(s, z[k] + ':');
   if (/^\S+@\S+$/.test(z.email || '')) $('[data-mail]').forEach(a => { a.hidden = false; a.href = 'mailto:' + z.email; a.textContent = z.email; });
 }).catch(() => {});
