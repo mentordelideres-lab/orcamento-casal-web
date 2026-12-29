@@ -1,9 +1,10 @@
 import { html, useState, useEffect, useRef, useLayoutEffect } from './preact-htm.js';
 import { ICONS } from './icons.js';
-import { get, ui, closeSheet, ping, patch, write, openSheet, env, toast } from './store.js';
+import { get, ui, closeSheet, ping, patch, write, openSheet, env, toast, aoSair } from './store.js';
 import { burst, sunrise, grab, swipe, dragged, buzz, calm, Flip, Num } from './fx.js';
 import { today, diff, addDays, yearDays, ymd, MON, fmt, rel, holidayOn, cap } from './dates.js';
 import { areaColor, dayStat, hm } from './model.js';
+import { texto } from './junta.js';
 
 export { html, useState, useEffect, useRef, useLayoutEffect, Flip, Num };
 export const cx = (...a) => a.filter(Boolean).join(' ');
@@ -30,10 +31,15 @@ export const AreaPick = ({ value, onChange, label = 'Área da vida' }) => html`<
 
 // Texto que salva sozinho enquanto a pessoa escreve, sem perder o cursor.
 export function AutoText({ value, onSave, label, rows = 3, single, cls, placeholder, k }) {
-  const [v, setV] = useState(value || ''), t = useRef(), foc = useRef(false), last = useRef(v), sv = useRef(onSave); sv.current = onSave;
-  useEffect(() => { if (!foc.current) { setV(value || ''); last.current = value || ''; } }, [value]);
-  const save = () => { clearTimeout(t.current); t.current = null; if (last.current !== (value || '')) sv.current(last.current); };
-  useEffect(() => { const f = sv.current; return () => { if (t.current) { clearTimeout(t.current); f(last.current); } }; }, [k]);
+  const val = value || '', [v, setV] = useState(val), t = useRef(), foc = useRef(false), last = useRef(val), base = useRef(val), sent = useRef(null), dia = useRef(k), sv = useRef(onSave); sv.current = onSave;
+  useEffect(() => { // o texto mudou por fora (outro aparelho, desfazer). Se a pessoa está escrevendo, junta os dois.
+    const outro = dia.current !== k; dia.current = k; if (val === base.current && !outro) return;
+    if (outro || !foc.current) { last.current = val; setV(val); } else if (val !== sent.current) { last.current = last.current === base.current || single ? (last.current === base.current ? val : last.current) : texto(base.current, last.current, val); setV(last.current); }
+    base.current = val;
+  }, [val, k]);
+  const save = () => { clearTimeout(t.current); t.current = null; if (last.current !== base.current) { sent.current = last.current; sv.current(last.current); } }, sai = useRef(); sai.current = () => { if (t.current) save(); };
+  useEffect(() => { const f = () => sai.current(); aoSair.add(f); return () => aoSair.delete(f); }, []);
+  useEffect(() => { const f = sv.current; return () => { if (t.current) { clearTimeout(t.current); t.current = null; f(last.current); } }; }, [k]);
   const T = single ? 'input' : 'textarea';
   return html`<${T} class=${cls} aria-label=${label} placeholder=${placeholder} rows=${single ? null : rows} value=${v} autocomplete="off"
     onFocus=${() => { foc.current = true; }} onBlur=${() => { foc.current = false; save(); }}

@@ -169,22 +169,28 @@ end $$;
 
 create or replace function public.baixar(p_desde timestamptz default null) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare c rz.contas := rz.eu(); t timestamptz := clock_timestamp(); begin
-  return jsonb_build_object('em', t, 'itens', coalesce((select jsonb_agg(jsonb_build_array(col, id, v)) from rz.dados where uid = c.id and case when p_desde is null then v is not null else em >= p_desde - interval '20 seconds' end), '[]'));
+  return jsonb_build_object('em', t, 'itens', coalesce((select jsonb_agg(jsonb_build_array(col, id, v, em)) from rz.dados where uid = c.id and case when p_desde is null then v is not null else em >= p_desde - interval '20 seconds' end), '[]'));
 end $$;
 
+-- Cada item é [coleção, id, valor, versão]. A versão é o "em" que o aparelho recebeu; se o item mudou depois dela, nada é gravado
+-- e o valor atual volta em "conflitos", para o aparelho juntar as duas mudanças e mandar de novo. Sem o quarto campo, grava direto.
 create or replace function public.salvar(p_itens jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare c rz.contas := rz.eu(); feitos int; begin
+declare c rz.contas := rz.eu(); feitos int := 0; r record; e timestamptz; ok jsonb := '[]'; choque jsonb := '[]'; begin
   if rz.situacao(c) not in ('ativa','cortesia','teste') then perform rz.erro('sem_acesso'); end if;
   if jsonb_typeof(p_itens) is distinct from 'array' or jsonb_array_length(p_itens) > 200 then perform rz.erro('formato'); end if;
   if exists (select 1 from jsonb_array_elements(p_itens) x where jsonb_typeof(x) <> 'array' or coalesce(x->>0, '') not in ('settings','goals','habits','tasks','days','reviews','events','money','dreams','care','lists','vision','photos','agenda','spend')
     or coalesce(x->>1, '') !~ '^[\w-]{1,80}$' or coalesce(jsonb_typeof(x->2), 'x') not in ('object','null') or octet_length((x->2)::text) > 900000) then perform rz.erro('formato'); end if;
-  insert into rz.dados (uid, col, id, v, n) select distinct on (x->>0, x->>1) c.id, x->>0, x->>1, nullif(x->2, 'null'), case when x->2 = 'null' then 0 else octet_length((x->2)::text) end
-    from jsonb_array_elements(p_itens) with ordinality y(x, i) order by x->>0, x->>1, i desc
-    on conflict (uid, col, id) do update set v = excluded.v, n = excluded.n, em = clock_timestamp();
-  get diagnostics feitos = row_count;
+  if exists (select 1 from jsonb_array_elements(p_itens) x where jsonb_array_length(x) > 3 and x->>3 is not null and x->>3 !~ '^\d{4}-\d\d-\d\dT[\d:.]+([+-]\d\d:\d\d|Z)$') then perform rz.erro('formato'); end if;
+  for r in select distinct on (x->>0, x->>1) x->>0 col, x->>1 id, nullif(x->2, 'null') v, case when x->2 = 'null' then 0 else octet_length((x->2)::text) end n, jsonb_array_length(x) < 4 livre, (x->>3)::timestamptz base
+    from jsonb_array_elements(p_itens) with ordinality y(x, i) order by x->>0, x->>1, i desc loop
+    update rz.dados d set v = r.v, n = r.n, em = clock_timestamp() where d.uid = c.id and d.col = r.col and d.id = r.id and (r.livre or d.em = r.base or (d.v is null and r.base is null)) returning d.em into e;
+    if not found then insert into rz.dados as d (uid, col, id, v, n, em) values (c.id, r.col, r.id, r.v, r.n, clock_timestamp()) on conflict (uid, col, id) do nothing returning d.em into e; end if;
+    if found then feitos := feitos + 1; ok := ok || jsonb_build_array(jsonb_build_array(r.col, r.id, e));
+    else choque := choque || (select jsonb_build_array(jsonb_build_array(d.col, d.id, d.v, d.em)) from rz.dados d where d.uid = c.id and d.col = r.col and d.id = r.id); end if;
+  end loop;
   if (select sum(n) from rz.dados where uid = c.id) > rz.regra('mb') * 1048576::bigint then perform rz.erro('cheio'); end if;
   insert into rz.uso (uid, dia, acoes) values (c.id, rz.hoje(), feitos) on conflict (uid, dia) do update set acoes = rz.uso.acoes + feitos;
-  return jsonb_build_object('em', clock_timestamp());
+  return jsonb_build_object('em', clock_timestamp(), 'itens', ok, 'conflitos', choque);
 end $$;
 
 create or replace function public.minha_conta() returns jsonb language plpgsql security definer set search_path = '' as $$

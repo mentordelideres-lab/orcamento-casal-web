@@ -2,7 +2,7 @@ import { ZapSheet, AvisosSheet } from './zap.js';
 import { DiasSheet, LimitesSheet, ReservaSheet } from './contas.js';
 import { render } from './preact-htm.js';
 import { html, useState, useEffect, useLayoutEffect, useRef, Icon, IconBtn, cx } from './ui.js';
-import { get, env, ui, subscribe, boot, openSheet, closeToast, leaveDemo, enterDemo, retry, ping } from './store.js';
+import { get, env, ui, subscribe, boot, openSheet, closeToast, leaveDemo, enterDemo, retry, passageiro, ping } from './store.js';
 import { today } from './dates.js';
 import { demoData } from './demo.js';
 import { Hoje } from './pages/hoje.js';
@@ -43,7 +43,7 @@ function Status() {
   const f = env.failed.size;
   if (env.mode === 'demo') return html`<div class="strip demo" role="status"><p>Este é um exemplo fictício. Nada do que você mudar aqui é salvo.</p><button class="btn sm dark" onClick=${() => { leaveDemo(); ui.date = today(); location.hash = 'hoje'; }}>${env.wasFresh ? 'Começar o meu' : 'Sair do exemplo'}</button></div>`;
   if (env.dead) return html`<div class="strip err" role="alert"><p>A conexão com seus dados caiu. Recarregue a página para continuar.</p></div>`;
-  if (f) return html`<div class="strip err" role="alert"><p>${env.failed.has('local') ? 'O navegador está sem espaço. Apague fotos ou faça um backup.' : `${f} ${f === 1 ? 'mudança não foi salva' : 'mudanças não foram salvas'}.`}</p>${env.mode === 'cloud' ? html`<button class="btn sm dark" onClick=${retry}>Tentar de novo</button>` : null}</div>`;
+  if (f) return html`<div class="strip err" role="alert"><p>${env.failed.has('local') ? 'O navegador está sem espaço. Apague fotos ou faça um backup.' : `${f} ${f === 1 ? 'mudança ainda não foi salva' : 'mudanças ainda não foram salvas'}.${passageiro() ? ' Estou tentando de novo sozinho.' : ''}`}</p>${env.mode === 'cloud' ? html`<button class="btn sm dark" onClick=${retry}>${passageiro() ? 'Tentar agora' : 'Tentar de novo'}</button>` : null}</div>`;
   return null;
 }
 // O marcador do menu desliza até a página atual.

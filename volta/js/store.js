@@ -5,6 +5,8 @@
 import { today, addDays, ymd, dow } from './dates.js';
 import { AREAS, live as feed } from './model.js';
 import { useLocal } from './feriados.js';
+import { juntaItem, juntaTudo, igual, mesmo } from './junta.js';
+import { confere, conferTudo } from './confere.js';
 import { g, build, syncGoogle, mins, merge, icsOps } from './agenda.js';
 
 const COLS = ['settings', 'goals', 'habits', 'tasks', 'days', 'reviews', 'events', 'money', 'dreams', 'care', 'lists', 'vision', 'photos', 'agenda', 'spend'];
@@ -62,33 +64,82 @@ export const ping = () => subs.forEach(f => f());
 export const subscribe = f => { subs.add(f); return () => subs.delete(f); };
 
 // ---------- gravação ----------
+// Cada item na fila guarda como ele estava antes da mudança (base). Se outro aparelho mexeu nele no meio do caminho,
+// as duas mudanças são juntadas (junta.js) em vez de uma apagar a outra.
 let db = null, base = '';
-const queue = new Map(); // "col/id" → { data, busy }
+const queue = new Map(); // "col/id" → { base, data, busy, dirty }
 const line = new Set(); let live = 0; // no máximo 6 gravações ao mesmo tempo: uma lista grande não atropela o banco
+const FIXO = new Set(['settings', 'days', 'reviews', 'vision', 'spend']); // itens com nome fixo: dois aparelhos podem criar o mesmo
+async function grava(c, id, antes, data) { // devolve como o item ficou
+  const ref = db.collection(base + c).doc(id); if (ref.troca) return ref.troca(antes, data);
+  if (!FIXO.has(c) && (!antes || data === null)) { await (data === null ? ref.delete() : ref.set(data)); return data; }
+  let s = await ref.get(); if (s.metadata?.fromCache) { await new Promise(r => setTimeout(r, 700)); s = await ref.get(); if (s.metadata?.fromCache && navigator.onLine === false) throw { code: 'unavailable' }; }
+  const k = `${c}/${id}`, P = prova.get(k), la = s.exists ? confere(c, id, s.data()) : null, fim = juntaItem(c, antes, data, P ? juntaItem(c, P.la, P.fim, la) : la);
+  if (!igual(fim, la)) { await (fim === null ? ref.delete() : ref.set(fim)); if (fim !== null || FIXO.has(c)) { clearTimeout(P?.t); prova.set(k, { la: P ? P.la : la, fim, t: setTimeout(() => rele(k).catch(() => prova.delete(k)), 1200 + Math.random() * 1200) }); } }
+  return fim;
+}
+// Os dois aparelhos leram ao mesmo tempo e o outro gravou por último? Confere pouco depois e devolve o que faltar.
+const prova = new Map(); // o que gravei há pouco e ainda não conferi: { la: como estava, fim: como deixei }
+async function rele(k) {
+  const P = prova.get(k), [c, id] = k.split('/'); if (!P || queue.has(k)) return; const s = await db.collection(base + c).doc(id).get(); if (queue.has(k) || prova.get(k) !== P) return; prova.delete(k); if (s.metadata?.fromCache) return;
+  const v = s.exists ? confere(c, id, s.data()) : null; if (!v && !FIXO.has(c)) return; const r = juntaItem(c, P.la, P.fim, v); if (mesmo(r, v)) return; queue.set(k, { base: v, data: r, dirty: true }); poe(c, id, r); emit(); flush(k);
+}
+const poe = (c, id, v) => { const r = env.mode === 'demo' && keep ? keep.raw : raw, n = { ...r[c] }; if (v === null) delete n[id]; else n[id] = v; if (r === raw) raw = { ...raw, [c]: n }; else keep.raw = { ...keep.raw, [c]: n }; };
 async function flush(k) {
   const q = queue.get(k); if (!q || q.busy) return;
   if (live >= (env.lote || 6)) { line.add(k); return; }
   live++;
   q.busy = true; const [c, id] = k.split('/'), data = q.data; q.dirty = false;
-  const ref = db.collection(base + c).doc(id), go = () => data === null ? ref.delete() : ref.set(data);
+  const go = () => grava(c, id, q.base, data); let mudou = false;
   env.saving++; ping();
   try {
-    await go().catch(async e => { if (e?.code !== 'unavailable') throw e; await new Promise(r => setTimeout(r, 900 + Math.random() * 900)); return go(); });
+    const fim = await go().catch(async e => { if (e?.code !== 'unavailable') throw e; await new Promise(r => setTimeout(r, 900 + Math.random() * 900)); return go(); });
+    if (q.dirty) q.data = juntaItem(c, data, q.data, fim); q.base = fim;
+    if (!igual(fim, data)) { poe(c, id, q.dirty ? q.data : fim); mudou = true; }
     env.failed.delete(k);
   } catch (e) { env.failed.set(k, e?.code || 'erro'); if (e?.code === 'revoked') env.dead = true; }
   env.saving--; q.busy = false; live--;
-  if (q.dirty) flush(k); else if (!env.failed.has(k)) queue.delete(k);
+  if (env.failed.has(k)) { espera(); sozinho(); } else if (q.dirty) flush(k); else { queue.delete(k); if (!queue.size) { calmaria = 0; espera(); } }
   for (const n of line) { if (live >= (env.lote || 6)) break; line.delete(n); flush(n); }
-  ping();
+  mudou ? emit() : ping();
 }
-export const retry = () => { for (const k of [...env.failed.keys()]) { env.failed.delete(k); flush(k); } };
+export const retry = () => { for (const k of [...env.failed.keys()]) { if (k === 'local') { persistLocal(); continue; } env.failed.delete(k); flush(k); } ping(); };
+// Sem internet: tenta de novo sozinho, com intervalos cada vez maiores, e assim que a conexão volta.
+const PASSA = new Set(['unavailable', 'resource_exhausted', 'over_request_rate_limit', 'erro']); let calmaria = 0, relogio = null;
+export const passageiro = () => [...env.failed.values()].every(c => PASSA.has(c));
+function sozinho() { if (relogio || !env.failed.size || !passageiro()) return; relogio = setTimeout(() => { relogio = null; if (navigator.onLine === false) return sozinho(); retry(); }, Math.min(60, 4 * 2 ** calmaria++) * 1000); }
+const jaVolta = () => { if (!env.failed.size || !passageiro()) return; clearTimeout(relogio); relogio = null; calmaria = 0; retry(); };
+addEventListener('online', jaVolta);
 
-function persist(c, id, data) {
-  if (env.mode === 'cloud') { const k = `${c}/${id}`, q = queue.get(k) || {}; q.data = data; q.dirty = true; queue.set(k, q); flush(k); }
+// Mudanças que ainda não chegaram ao banco ficam guardadas neste aparelho, para não sumir se a página fechar.
+const chaveE = () => env.dono ? 'volta:espera:' + env.dono : ''; let temE = false;
+function espera() {
+  const k = chaveE(); if (!k || (!queue.size && !temE)) return;
+  try { if (!queue.size) { localStorage.removeItem(k); temE = false; } else { localStorage.setItem(k, JSON.stringify({ em: Date.now(), l: [...queue].filter(([n]) => !n.startsWith('photos/')).map(([n, q]) => [n, q.base ?? null, q.data]) })); temE = true; } } catch (e) { /* sem espaço ou bloqueado */ }
 }
+export function esqueceEspera() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('volta:espera:')) localStorage.removeItem(k); } catch (e) { /* bloqueado */ } temE = false; }
+function retoma() {
+  const k = chaveE(); if (!k) return; let o; try { o = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return; } if (!o?.l || !Array.isArray(o.l)) return; temE = true;
+  if (env.trava || !(Date.now() - o.em < 14 * 864e5)) return;
+  for (const [n, b, d] of o.l) { const [c, id] = String(n).split('/'); if (!COLS.includes(c) || !/^[\w-]{1,80}$/.test(id || '') || queue.has(n)) continue; const v = d === null ? null : confere(c, id, d); if (d !== null && !v) continue; const atual = raw[c][id] ?? null, fim = juntaItem(c, b, v, atual); if (igual(fim, atual)) continue; queue.set(n, { base: atual, data: fim, dirty: true }); poe(c, id, fim); flush(n); }
+  if (!queue.size) espera();
+}
+// Ao sair ou esconder a página: salva o que está sendo digitado e guarda o que falta enviar.
+export const aoSair = new Set(); let saiu = 0;
+const sai = () => { if (Date.now() - saiu < 50) return; saiu = Date.now(); aoSair.forEach(f => f()); env.despacha?.(); espera(); };
+addEventListener('pagehide', sai); document.addEventListener('visibilitychange', () => { if (document.hidden) sai(); else jaVolta(); });
+
+function persist(c, id, data, antes) {
+  if (env.mode === 'cloud') { const k = `${c}/${id}`, q = queue.get(k) || { base: antes }; q.data = data; q.dirty = true; queue.set(k, q); flush(k); }
+}
+// Neste navegador, sem conta: outra aba aberta pode ter salvado algo. Lê antes de gravar e junta.
+let visto = { s: null, o: {} };
+const leLocal = s => { const j = JSON.parse(s || 'null'); return conferTudo({ ...blank(), ...(j && typeof j === 'object' ? j : {}) }); };
+function outraAba(s) { if (!s || s === visto.s) return false; try { const o = leLocal(s); raw = { ...blank(), ...juntaTudo(visto.o, raw, o) }; visto = { s, o }; return true; } catch (e) { return false; } }
 function persistLocal() {
-  if (env.mode === 'local') { try { localStorage.setItem(KEY, JSON.stringify(raw)); env.failed.delete('local'); } catch (e) { env.failed.set('local', 'cheio'); } }
+  if (env.mode === 'local') { try { outraAba(localStorage.getItem(KEY)); const s = JSON.stringify(raw); localStorage.setItem(KEY, s); visto = { s, o: raw }; env.failed.delete('local'); } catch (e) { env.failed.set('local', 'cheio'); } }
 }
+addEventListener('storage', e => { if (e.key === KEY && env.mode === 'local' && outraAba(e.newValue)) emit(); });
 // ops: [[coleção, id, dados|null], ...]. Devolve a função que desfaz.
 export function write(ops, msg) {
   if (!env.ready) { toast('Ainda abrindo seus dados. Tente de novo em instantes.'); return () => {}; }
@@ -96,11 +147,13 @@ export function write(ops, msg) {
   const back = ops.map(([c, id]) => [c, id, raw[c][id] ?? null]);
   raw = { ...raw }; for (const c of new Set(ops.map(o => o[0]))) raw[c] = { ...raw[c] };
   for (const [c, id, data] of ops) {
-    if (data === null) delete raw[c][id]; else { const { id: _, ...d } = data; raw[c][id] = JSON.parse(JSON.stringify(d)); }
-    persist(c, id, data === null ? null : raw[c][id]);
+    const antes = raw[c][id] ?? null; if (data === null) delete raw[c][id]; else { const { id: _, ...d } = data; raw[c][id] = JSON.parse(JSON.stringify(d)); }
+    persist(c, id, data === null ? null : raw[c][id], antes);
   }
+  const foi = ops.map(([c, id]) => raw[c][id] ?? null);
   persistLocal(); emit();
-  const undo = () => write(back);
+  // Desfazer tira só esta mudança: o que chegou de outro aparelho depois dela continua.
+  const undo = () => write(back.map(([c, id, v], i) => [c, id, juntaItem(c, foi[i], v, raw[c][id] ?? null)]));
   if (msg) toast(msg, { undo });
   return undo;
 }
@@ -129,21 +182,22 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && st
 
 // ---------- exemplo ----------
 export function enterDemo(data) { keep = { raw, mode: env.mode, ready: env.ready }; env.wasFresh = S.fresh; raw = { ...blank(), ...data }; env.mode = 'demo'; env.ready = true; emit(); }
-export function leaveDemo() { if (env.site && env.mode === 'demo' && !env.conta) return location.replace(location.pathname + '?criar'); if (!keep) return; raw = keep.raw; env.mode = keep.mode; env.ready = keep.ready; keep = null; emit(); }
+export function leaveDemo() { if (env.site && env.mode === 'demo' && !env.conta) return location.replace(location.pathname + '?criar'); if (!keep) return; raw = keep.raw; env.mode = keep.mode; env.ready = keep.ready; keep = null; if (env.mode === 'local') try { outraAba(localStorage.getItem(KEY)); } catch (e) { /* bloqueado */ } emit(); }
 
 // ---------- backup ----------
 export const dump = () => ({ app: 'volta', v: 1, at: today(), data: raw });
 export function restore(o) {
   if (o?.app !== 'volta' || !o.data || typeof o.data !== 'object') throw new Error('formato');
-  const ops = [];
-  for (const c of COLS) for (const [id, v] of Object.entries(o.data[c] || {})) if (/^[\w-]{1,80}$/.test(id) && v && typeof v === 'object') ops.push([c, id, v]);
-  return write(ops, `Backup restaurado: ${ops.length} itens.`);
+  const ops = []; let fora = 0;
+  for (const c of COLS) for (const [id, v] of Object.entries(o.data[c] && typeof o.data[c] === 'object' ? o.data[c] : {})) { const x = /^[\w-]{1,80}$/.test(id) && confere(c, id, v); if (x) { ops.push([c, id, x]); if (c === 'spend' && Array.isArray(v?.rows)) fora += v.rows.length - x.rows.length; } else fora++; }
+  if (!ops.length) throw new Error('formato');
+  return write(ops, `Backup restaurado: ${ops.length} ${ops.length === 1 ? 'item' : 'itens'}.${fora ? ` ${fora} ${fora === 1 ? 'estava danificado e ficou' : 'estavam danificados e ficaram'} de fora.` : ''}`);
 }
 export const wipe = () => write(COLS.flatMap(c => Object.keys(raw[c]).map(id => [c, id, null])), 'Tudo apagado.');
 
 // ---------- abertura ----------
 function local() {
-  try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) raw = { ...blank(), ...j }; } catch (e) { /* começa vazio */ }
+  try { const s = localStorage.getItem(KEY); if (s) { raw = leLocal(s); visto = { s, o: raw }; } } catch (e) { /* começa vazio */ }
   env.mode = 'local'; env.ready = true; emit(); kick();
 }
 export async function boot() {
@@ -156,19 +210,19 @@ export async function boot() {
   let me = null;
   try { const [d, u] = await Promise.all([C.use('db'), C.use('user')]); db = d; me = d && u ? await u.id() : null; } catch (e) { /* segue local */ }
   if (!db || !me) { clearTimeout(slow); env.stale = false; return local(); }
-  clearTimeout(slow); env.cloud = true; liga(db, `data/users/${me}/plan/`);
+  clearTimeout(slow); env.cloud = true; env.dono = me; liga(db, `data/users/${me}/plan/`);
 }
 export function liga(d, b) {
   db = d; base = b; const slow = setTimeout(() => { if (!env.opened) { env.stale = true; ping(); } }, 10000);
   const okd = new Set(), set = (c, v) => { if (env.mode === 'demo' && keep) keep.raw = { ...keep.raw, [c]: v }; else raw = { ...raw, [c]: v }; };
   const isReady = () => { if (env.mode === 'demo' && keep) { keep.ready = true; keep.mode = 'cloud'; } else { env.ready = true; env.mode = 'cloud'; } };
   for (const c of COLS) db.collection(base + c).onSnapshot(snap => {
-    const cur = (env.mode === 'demo' && keep ? keep.raw : raw)[c], v = {};
-    for (const d of snap.docs) v[d.id] = d.data();
-    for (const [k, q] of queue) { const [qc, id] = k.split('/'); if (qc === c) { if (q.data === null) delete v[id]; else v[id] = cur[id] ?? q.data; } }
+    const v = {};
+    for (const d of snap.docs) { const x = confere(c, d.id, d.data()); if (x) v[d.id] = x; }
+    for (const [k, q] of queue) { const [qc, id] = k.split('/'); if (qc !== c) continue; const la = q.busy ? undefined : v[id] ?? null; if (la !== undefined && snap.metadata.fromCache === false && !igual(la, q.base ?? null)) { q.data = juntaItem(c, q.base, q.data, la); q.base = la; } if (q.data === null) delete v[id]; else v[id] = q.data; }
     set(c, v);
     if (!snap.metadata.fromCache) okd.add(c);
-    if (okd.size === COLS.length && !env.opened) { env.opened = true; clearTimeout(slow); env.stale = false; isReady(); }
+    if (okd.size === COLS.length && !env.opened) { env.opened = true; clearTimeout(slow); env.stale = false; isReady(); if (env.mode === 'cloud') retoma(); }
     emit(); kick();
   }, e => { clearTimeout(slow); env.dead = true; env.err = e?.code; ping(); });
 }
