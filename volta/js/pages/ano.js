@@ -1,7 +1,7 @@
 import { html, useState, Icon, Dial, cx, Num, Flip } from '../ui.js';
 import { get, ui, openSheet, write, cfg } from '../store.js';
 import { Ferias, irFerias } from '../descanso.js';
-import { kindText } from '../feriados.js';
+import { kindText, semMun } from '../feriados.js';
 import { buzz } from '../fx.js';
 import { today, addDays, diff, ymd, yearDays, MONTHS, MON, monthDays, dow, holidays, holidayOn, folgas, fmt, range, cap, WD, rel } from '../dates.js';
 import { dayStat, progress, pace, uid, areaColor } from '../model.js';
@@ -14,7 +14,7 @@ function Folgas({ y }) {
   return html`<section class="folgas"><div class="fh"><div><h2>Se eu pedir <b class="big"><${Num} v=${n} ms=${300}/></b> ${n === 1 ? 'dia' : 'dias'} de folga em ${y}…</h2>
       <input type="range" min="0" max="20" value=${n} name="folgas" aria-label="Dias de folga que posso pedir" style=${{ '--v': `${n * 5}%` }} onInput=${e => { buzz(4); setN(+e.target.value); }} onChange=${e => cfg({ folga: +e.target.value })}/></div>
       <div class="fr"><b><${Num} v=${days} ms=${500}/></b><span>dias livres em sequência${used ? `, contra ${base} sem pedir nada` : ', só com os feriados'}</span></div></div>
-    <p class="soft">${P.length ? html`Conta os feriados de <b>${P.map(p => p.name).join(' e ')}</b>. ` : 'Contando só os feriados nacionais. '}<button class="link" onClick=${() => openSheet('feriados')}>${P.length ? 'Ver ou ajustar feriados' : 'Incluir a minha cidade'}</button></p>
+    <p class="soft">${P.length ? html`Conta os feriados de <b>${P.map(p => p.name).join(' e ')}</b>${(F => F.length ? html`, menos os municipais${P.length > 1 ? ` de ${F.map(p => p.name).join(' e ')}` : ''}, que ainda faltam` : '')(P.filter(p => semMun(S.cfg, p)))}. ` : 'Contando só os feriados nacionais. '}<button class="link" onClick=${() => openSheet('feriados')}>${P.length ? 'Ver ou ajustar feriados' : 'Incluir a minha cidade'}</button></p>
     ${L.length ? html`<${Flip} class="lw">${L.map(l => { const has = S.eventsL.some(e => e.start <= l.end && e.end >= l.start); return html`<li key=${l.start + l.h.key} data-k=${l.h.date}><div><b>${l.name}</b><small>${range(l.start, l.end)}</small></div>
       <div class="lwd" aria-label=${`${l.days} dias livres, pedindo ${l.cost}`}>${l.ds.map((d, i) => html`<span key=${d} style=${{ '--i': i }} class=${cx(l.bridge.includes(d) && 'br', l.hol.includes(d) && 'hd')}><small>${WD[dow(d)]}</small>${+d.slice(8)}</span>`)}</div>
       <div class="lwf"><small>${l.cost ? html`<b>${l.days} dias</b> pedindo ${l.cost}` : html`<b>${l.days} dias</b> sem pedir nada`}</small>${has ? html`<span class="okt"><${Icon} n="ok" s=${16}/>Tem plano</span>` : html`<button class="btn sm ghost" onClick=${() => plan(l)}>Planejar</button>`}</div></li>`; })}<//>` : html`<p class="soft">Os feriados deste ano já passaram.</p>`}

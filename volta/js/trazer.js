@@ -22,7 +22,7 @@ export async function bring(files, props = {}) {
   try {
     if (!f && !lerFoto()) throw new Error('semfoto');
     if (!f) { const add = props.add ? bag.blobs : [], blobs = [...add]; for (const p of pics.slice(0, 10)) blobs.push(await photo(p)); const name = props.add ? bag.name : (pics[0].name || '').replace(/\.\w+$/, '').slice(0, 60); return openSheet('trazer', { to: props.to, troca: props.troca }, { src: { name, img: blobs.length, key: keep({ blobs, name }) }, file: blobs.length > 1 ? `${blobs.length} fotos` : pics[0].name || 'foto' }); }
-    const src = await readFile(f); if (src.backup) { restore(src.backup); return closeSheet(); } openSheet('trazer', { to: props.to, troca: props.troca }, { src, file: f.name }); if (pics.length) toast('Comecei pelo arquivo. As fotos, traga depois.');
+    const src = await readFile(f); if (src.agenda) return readFiles([f]); if (src.backup) { restore(src.backup); return closeSheet(); } openSheet('trazer', { to: props.to, troca: props.troca }, { src, file: f.name }); if (pics.length) toast('Comecei pelo arquivo. As fotos, traga depois.');
   } catch (e) {
     if (e.message === 'senha') { const buf = await f.arrayBuffer(); return openSheet('trazer', { to: props.to, troca: props.troca }, { lock: keep({ buf, name: f.name.replace(/\.\w+$/, '') }), file: f.name }); }
     openSheet('trazer', { to: props.to, troca: props.troca }, { err: ERR[e.message] || `Não consegui ler este arquivo. Funciona com ${lerFoto() ? 'foto (PNG, JPEG), ' : ''}PDF, planilha (.xlsx, .csv), extrato (.ofx), texto e quadro do Trello (.json).` });

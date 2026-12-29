@@ -1,7 +1,8 @@
 import { html, useState, useRef, Num, Flip, Icon, IconBtn, Bar, Check, cx, Empty, Sheet, Text, Pick, Seg, Field, AreaPick, AreaTag, useDraft } from '../ui.js';
 import { get, ui, openSheet, closeSheet, write, patch, put, env, toast, ping } from '../store.js';
 import { today, addDays, ymd, MON, MONTHS, fmt, weekDays, cap, rel } from '../dates.js';
-import { progress, expected, pace, nextStep, areaColor, TEMPLATES, goalFrom, uid, num, brl, parseNum, capFor, perMonth } from '../model.js';
+import { DeAntes } from '../virada.js';
+import { daMeta, progress, expected, pace, nextStep, areaColor, TEMPLATES, goalFrom, uid, num, brl, parseNum, capFor, perMonth } from '../model.js';
 import { sunrise, burst, buzz } from '../fx.js';
 import { ASK, waysOf, wayOf } from '../jeitos.js';
 import { Side, Detail, WayFields, check, isLive, facts } from '../medidas.js';
@@ -30,7 +31,7 @@ function Trail({ g, exp }) { // um traço por passo; tocar conclui
   return html`<div class="trail trk">${g.steps.map(s => html`<button type="button" key=${s.id} class=${cx(s.done && 'on')} role="checkbox" aria-checked=${s.done ? 'true' : 'false'} aria-label=${s.text} title=${s.text} onClick=${e => { if (!s.done) burst(e.currentTarget, areaColor(g.area)); doneStep(g, s.id); }}><i></i></button>`)}${exp > 0 && exp < 1 ? html`<b class="xp" style=${{ left: `${exp * 100}%` }} title="Onde você estaria no ritmo do prazo"></b>` : null}</div>`;
 }
 function Goal({ g }) {
-  const S = get(), p = progress(g), pc = pace(g), n = nextStep(g), task = n && S.tasksL.find(t => t.stepId === n.id && !t.done && t.date), hs = S.habitsL.filter(h => h.goalId === g.id), F = facts(g);
+  const S = get(), p = progress(g), pc = pace(g), n = nextStep(g), task = n && S.tasksL.find(t => t.stepId === n.id && !t.done && t.date), hs = S.habitsL.filter(h => daMeta(h, g)), F = facts(g);
   return html`<article data-k=${g.id} class=${cx('goal', g.focus && 'foc', g.status)} style=${{ '--c': areaColor(g.area) }}>
     <button class="gt" onClick=${() => openSheet('goal', { id: g.id })}><h3>${g.title}</h3>${F.length ? html`<p class="fx1">${F.slice(0, 3).map(x => x[1]).join(' · ')}</p>` : null}${g.why ? html`<p>${g.why}</p>` : null}</button>
     <div class="gm"><${AreaTag} id=${g.area}/><span class=${cx('pc', pc.k)}>${pc.k === 'warn' ? html`<${Icon} n="alerta" s=${15}/>` : null}${pc.t}</span>${hs.map(h => html`<span class="tag"><${Icon} n="habito" s=${14}/>${h.title}</span>`)}</div>
@@ -47,7 +48,7 @@ export function Metas() {
       <div class="acts">${env.sample ? html`<button class="btn ghost" onClick=${() => openSheet('aiplan', {})}><${Icon} n="ia" s=${18}/>Montar com o Claude</button>` : null}<button class="btn dark" onClick=${() => openSheet('goaledit', {})}><${Icon} n="mais" s=${18}/>Nova meta</button></div>
       <div class="arow">${S.areas.map(a => { const gs = all.filter(g => g.area === a.id && g.status !== 'dropped'), p = gs.length ? gs.reduce((x, g) => x + progress(g), 0) / gs.length : 0; return html`<button class=${cx('ab', f === a.id && 'on', !gs.length && 'nil')} aria-pressed=${f === a.id ? 'true' : 'false'} onClick=${() => set(f === a.id ? '' : a.id)}><div class="tank"><i class=${p > 0 && p < 1 ? 'liq' : ''} style=${{ height: `${p * 100}%` }}></i><${Icon} n=${a.icon} s=${24}/></div><span>${a.name}</span><small>${gs.length ? html`<${Num} v=${p * 100}/>%` : 'sem meta'}</small></button>`; })}</div></div></section>
     <div class="wrap stack">
-      ${!all.length ? html`<${Empty} icon="meta" title="Comece por uma" action="Criar a primeira meta" onAction=${() => openSheet('goaledit', {})}>Escolha uma ideia pronta ou escreva a sua. O app divide em passos e ajuda a encaixar na semana.<//>` : null}
+      ${!all.length ? html`<${DeAntes}/><${Empty} icon="meta" title="Comece por uma" action="Criar a primeira meta" onAction=${() => openSheet('goaledit', {})}>Escolha uma ideia pronta ou escreva a sua. O app divide em passos e ajuda a encaixar na semana.<//>` : null}
       ${foc.length ? html`<section><div class="sh"><h2>Em foco agora</h2><span class="capn">${foc.length > 3 ? 'Mais de três focos dividem sua energia' : `${foc.length} de 3`}</span></div><${Flip} tag="div" class="goals">${foc.map(g => html`<${Goal} key=${g.id} g=${g}/>`)}<//></section>` : null}
       ${rest.length ? html`<section><h2>${foc.length ? 'Depois' : 'Todas'}</h2>${foc.length ? null : html`<p class="soft">Abra até três metas e marque como foco. As outras esperam a vez, sem culpa.</p>`}<${Flip} tag="div" class="goals">${rest.map(g => html`<${Goal} key=${g.id} g=${g}/>`)}<//></section>` : null}
       ${off.length ? html`<section><h2>Conquistadas e pausadas</h2><div class="goals">${off.map(g => html`<${Goal} key=${g.id} g=${g}/>`)}</div></section>` : null}
@@ -57,7 +58,7 @@ export function Metas() {
 
 export function GoalSheet({ id }) {
   const S = get(), g = S.goalsAll.find(x => x.id === id), [v, set] = useState(''), [m, setM] = useState(''); if (!g) return null;
-  const steps = [...g.steps].sort((a, b) => a.done - b.done || (a.m ?? 99) - (b.m ?? 99)), P = p => patch('goals', id, p), p = progress(g), hs = S.habitsAll.filter(h => h.goalId === id);
+  const steps = [...g.steps].sort((a, b) => a.done - b.done || (a.m ?? 99) - (b.m ?? 99)), P = p => patch('goals', id, p), p = progress(g), hs = S.habitsAll.filter(h => daMeta(h, g));
   const add = () => { if (!v.trim()) return; P({ steps: [...g.steps, { id: uid(), text: v.trim(), m: m === '' ? null : +m, done: false }] }); set(''); };
   return html`<${Sheet} wide title=${g.title} tone="pit" foot=${html`<button type="button" class="btn ghost" onClick=${() => openSheet('goaledit', { id })}><${Icon} n="lapis" s=${18}/>Editar</button><button type="button" class="btn ghost" onClick=${() => { P({ status: g.status === 'paused' ? 'active' : 'paused' }); }}>${g.status === 'paused' ? 'Retomar' : 'Pausar'}</button>${g.status === 'done' ? html`<button type="button" class="btn ghost" onClick=${() => P({ status: 'active' })}>Reabrir</button>` : html`<button type="button" class="btn" onClick=${() => { patch('goals', id, { status: 'done', doneAt: today(), focus: false }, 'Meta conquistada. Que dia bom.'); closeSheet(); sunrise(); }}>Conquistei</button>`}`}>
     <div class="gsum"><b><${Num} v=${p * 100}/><small>%</small></b><div><${Bar} v=${p} exp=${expected(g)} color=${areaColor(g.area)}/><p class="soft">${pace(g).t}. Prazo: ${fmt.shortY(g.due)}.</p></div></div>
@@ -90,7 +91,7 @@ export function GoalEdit({ id, area, way }) {
     const { go, habit, mkHabit, payT, maxT, tplA, id: _, ...d } = f, from = parseNum(f.from), i = id || uid(), ops = [], title = f.title.trim();
     ops.push(['goals', i, { ...d, title, from, target: parseNum(f.target), now: g && g.kind === f.kind ? parseNum(f.now) : from, year: +f.due.slice(0, 4) === y ? y : f.year }]);
     if (f.kind === 'freq' && f.by !== 'm' && !id && mkHabit !== false) ops.push(['habits', uid() + 'h', { ...(habit || {}), title: habit?.title || (f.x?.what || title).slice(0, 80), area: f.area, goalId: i, start: today(), min: habit?.min || '', when: habit?.when || '', mode: f.per === 7 ? 'days' : 'times', per: f.per, days: [0, 1, 2, 3, 4, 5, 6], at: Date.now() }]);
-    if (g?.kind === 'freq' && f.kind === 'freq' && f.by !== 'm' && g.per !== f.per) S.habitsAll.filter(h => h.goalId === id && (h.mode === 'times' || h.days?.length === 7)).slice(0, 1).forEach(({ id: hid, ...h }) => ops.push(['habits', hid, { ...h, mode: f.per === 7 ? 'days' : 'times', per: f.per, days: [0, 1, 2, 3, 4, 5, 6] }]));
+    if (g?.kind === 'freq' && f.kind === 'freq' && f.by !== 'm' && g.per !== f.per) S.habitsAll.filter(h => daMeta(h, { ...g, id }) && (h.mode === 'times' || h.days?.length === 7)).slice(0, 1).forEach(({ id: hid, ...h }) => ops.push(['habits', hid, { ...h, mode: f.per === 7 ? 'days' : 'times', per: f.per, days: [0, 1, 2, 3, 4, 5, 6] }]));
     write(ops, id ? 'Meta salva.' : 'Meta criada.'); openSheet('goal', { id: i });
   };
   return html`<${Sheet} wide title=${id ? 'Editar meta' : 'Nova meta'} tone="pit" onSubmit=${save} foot=${html`${id ? html`<button type="button" class="btn ghost danger" onClick=${() => { put('goals', id, null, 'Meta apagada.'); closeSheet(); }}>Apagar</button>` : html`<button type="button" class="btn ghost" onClick=${() => { set({ go: false }); setErr(''); }}>Voltar</button>`}${err ? html`<span class="err" role="alert">${err}</span>` : null}<button class="btn">${id ? 'Salvar' : 'Criar meta'}</button>`}>

@@ -28,6 +28,8 @@ let locMemo = '';
 function derive() {
   const L = c => Object.entries(raw[c]).map(([id, v]) => ({ id, ...v }));
   const cfg = { name: '', year: nowY(), capWeek: 180, capWeekend: 240, areas: {}, word: '', places: [], holX: [], holOff: {}, fac: true, workA: '09:00', workB: '18:00', ...(raw.settings.main || {}) };
+  if (cfg.vira > cfg.year && today() >= `${cfg.vira}-01-01`) cfg.year = cfg.vira; // a pessoa já combinou a virada
+  if (cfg.words) cfg.word = cfg.words[cfg.year] || ''; // a palavra é de cada ano
   const tasksBy = {}, tasksL = L('tasks');
   for (const t of tasksL) (tasksBy[t.date || 'none'] ||= []).push(t);
   for (const k in tasksBy) tasksBy[k].sort((a, b) => (a.done - b.done) || ((b.top ? 1 : 0) - (a.top ? 1 : 0)) || (a.time || '99').localeCompare(b.time || '99') || a.at - b.at);
@@ -112,6 +114,8 @@ const jaVolta = () => { if (!env.failed.size || !passageiro()) return; clearTime
 addEventListener('online', jaVolta);
 
 // Mudanças que ainda não chegaram ao banco ficam guardadas neste aparelho, para não sumir se a página fechar.
+// Sem internet, tudo o que espera já está no aparelho (menos foto): fechar a página não perde nada.
+env.guardado = () => env.failed.size > 0 && passageiro() && ![...queue.keys()].some(k => k.startsWith('photos/')) && temE;
 const chaveE = () => env.dono ? 'volta:espera:' + env.dono : ''; let temE = false;
 function espera() {
   const k = chaveE(); if (!k || (!queue.size && !temE)) return;
@@ -160,6 +164,7 @@ export function write(ops, msg) {
 export const put = (c, id, data, msg) => write([[c, id, data]], msg);
 export const patch = (c, id, p, msg) => write([[c, id, { ...(raw[c][id] || {}), ...p }]], msg);
 export const cfg = p => patch('settings', 'main', p);
+export const palavra = v => ({ word: v, ...(S.cfg.words ? { words: { ...S.cfg.words, [S.cfg.year]: v } } : {}) }); // a palavra do ano
 export const vision = p => patch('vision', 'y' + S.cfg.year, p);
 export const dayPatch = (d, p) => patch('days', d, p);
 

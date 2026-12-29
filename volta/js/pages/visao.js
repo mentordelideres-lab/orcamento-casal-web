@@ -1,5 +1,5 @@
 import { html, useState, useRef, useEffect, Icon, IconBtn, AutoText, cx, Sheet, Text, useDraft } from '../ui.js';
-import { get, env, vision, cfg, put, patch, toast, openSheet, closeSheet, write } from '../store.js';
+import { get, env, vision, cfg, palavra, put, patch, toast, openSheet, closeSheet, write } from '../store.js';
 import { today, ymd, fmt, rel } from '../dates.js';
 import { useTween, buzz, calm } from '../fx.js';
 import { FEEL, WORDS, LOOKBACK, areaColor, uid } from '../model.js';
@@ -51,8 +51,8 @@ export function Visao() {
   const S = get(), y = S.cfg.year, V = S.vision, w = V.wheel || {}, feel = V.feel || [], look = V.look || {}, open = ymd(y, 11, 31), sealed = V.sealed && today() < open;
   const gaps = S.areas.map(a => ({ a, d: (w[a.id]?.want ?? 8) - (w[a.id]?.now ?? 5) })).sort((x, z) => z.d - x.d), top = gaps[0];
   return html`<div class="page visao"><section class="field ros" onPointerMove=${lean} onPointerLeave=${e => e.currentTarget.style.removeProperty('--wd')}><div class="wrap head word"><label for="palavra" class="sub">Minha palavra para ${y}</label>
-      <${AutoText} single cls="bigword" k="w" label="Palavra do ano" placeholder="Qual é?" value=${S.cfg.word} onSave=${v => cfg({ word: v.trim() })}/>
-      ${S.cfg.word ? null : html`<div class="chips">${WORDS.map(x => html`<button class="chip" onClick=${() => cfg({ word: x })}>${x}</button>`)}</div>`}
+      <${AutoText} single cls="bigword" k="w" label="Palavra do ano" placeholder="Qual é?" value=${S.cfg.word} onSave=${v => cfg(palavra(v.trim()))}/>
+      ${S.cfg.word ? null : html`<div class="chips">${WORDS.map(x => html`<button class="chip" onClick=${() => cfg(palavra(x))}>${x}</button>`)}</div>`}
       <div class="feel"><h2>Como quero me sentir</h2><div class="chips">${FEEL.map(f => html`<button class=${cx('chip', feel.includes(f) && 'on')} aria-pressed=${feel.includes(f) ? 'true' : 'false'} onClick=${() => vision({ feel: feel.includes(f) ? feel.filter(x => x !== f) : [...feel, f] })}>${f}</button>`)}</div></div></div></section>
     <div class="wrap stack"><${Photos}/>
       <section><h2>Roda da vida</h2><div class="wheelbox"><div class="wc"><${Wheel} w=${w} mode=${mode} onSet=${(id, v) => vision({ wheel: { ...w, [id]: v } })}/><div class="seg" role="radiogroup" aria-label="O que a roda muda">${[['now', 'Como está hoje'], ['want', 'Onde quero chegar']].map(([k, t]) => html`<button type="button" role="radio" aria-checked=${mode === k ? 'true' : 'false'} class=${mode === k ? 'on' : ''} onClick=${() => setMode(k)}>${t}</button>`)}</div></div><div><p class="soft">Puxe uma fatia com o dedo ou use os controles. Cor cheia é hoje. A sombra é onde você quer chegar. ${V.wheel ? html`A maior distância está em <b>${top.a.name}</b>.` : ''}</p><${WheelSliders} w=${w} onChange=${(id, v) => vision({ wheel: { ...w, [id]: v } })}/></div></div></section>

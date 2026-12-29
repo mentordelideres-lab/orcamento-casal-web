@@ -45,5 +45,5 @@ export function HabitSheet({ id, preset }) {
     <${Text} wide label="Depois de quê?" hint="Grudar em algo que você já faz ajuda a lembrar." value=${f.when} onInput=${v => set({ when: v })} placeholder="escovar os dentes"/>
     <${Text} wide label="Versão mínima" hint="Para o dia ruim. Ela conta como feito." value=${f.min} onInput=${v => set({ min: v })} placeholder="Uma página"/>
     <${AreaPick} value=${f.area} onChange=${v => set({ area: v })}/>
-    <${Pick} wide label="Meta que este hábito sustenta" value=${f.goalId || ''} opts=${[['', 'Nenhuma'], ...S.goalsL.map(g => [g.id, g.title])]} onChange=${v => set({ goalId: v })}/><//>`;
+    <${Pick} wide label="Meta que este hábito sustenta" value=${S.goalsL.some(g => g.id === f.goalId) ? f.goalId : S.goalsL.find(g => f.goalId && g.de === f.goalId)?.id || ''} opts=${[['', 'Nenhuma'], ...S.goalsL.map(g => [g.id, g.title])]} onChange=${v => set({ goalId: v })}/><//>`;
 }

@@ -63,9 +63,10 @@ export const capFor = (S, d) => Math.max(0, (dow(d) > 4 || S.eventsL?.some(e => 
 
 // ---------- metas ----------
 // O que a meta precisa saber do resto do app (hábitos marcados, gastos do mês). Fica em g.$, fora do que é salvo.
+export const daMeta = (h, g) => !!h.goalId && (h.goalId === g.id || h.goalId === g.de); // `de`: a meta do ano anterior, que esta continua
 export function live(g, S) {
   let v = null;
-  if (g.kind === 'freq') { const D = new Set(Object.keys(g.marks || {}).filter(d => g.marks[d])), H = S.habitsAll.filter(h => h.goalId === g.id); if (H.length) for (const d in S.days) if (H.some(h => (S.days[d].h || {})[h.id] > 0)) D.add(d); v = { D: [...D].filter(d => d >= g.start && d <= g.due).sort(), H }; }
+  if (g.kind === 'freq') { const D = new Set(Object.keys(g.marks || {}).filter(d => g.marks[d])), H = S.habitsAll.filter(h => daMeta(h, g)); if (H.length) for (const d in S.days) if (H.some(h => (S.days[d].h || {})[h.id] > 0)) D.add(d); v = { D: [...D].filter(d => d >= g.start && d <= g.due).sort(), H }; }
   if (g.kind === 'cap') { const n = today().slice(0, 7), a = g.start.slice(0, 7), b = g.due.slice(0, 7), M = []; for (let k = +a.slice(0, 4) * 12 + +a.slice(5) - 1; M.length < 24; k++) { const m = `${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`; if (m > b) break; const doc = S.spend[m], x = spent(doc).cats[g.cat] || 0; M.push({ m, v: x, has: !!doc?.rows?.length, past: m < n, cur: m === n, over: x > g.max }); } v = { M }; }
   Object.defineProperty(g, '$', { value: v || {}, enumerable: false, configurable: true }); return g;
 }

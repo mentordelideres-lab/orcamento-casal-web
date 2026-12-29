@@ -6,8 +6,9 @@ export const keepSess = r => ls.set(KEY, r ? JSON.stringify({ a: r.access_token,
 export class Falha extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
 
 export async function http(path, { method = 'POST', body, token, vivo } = {}) {
-  let r; try { r = await fetch(C.url + path, { method, keepalive: vivo, headers: { apikey: C.key, 'content-type': 'application/json', authorization: `Bearer ${token || C.key}` }, body: body === undefined ? undefined : JSON.stringify(body) }); } catch (e) { throw new Falha('unavailable'); }
-  const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* resposta sem corpo útil */ }
+  const t0 = JSON.stringify(body)?.length > 2e5 ? 12e4 : 3e4, corta = new AbortController(), fim = setTimeout(() => corta.abort(), t0); // internet que não responde conta como sem internet
+  let r, t; try { r = await fetch(C.url + path, { signal: corta.signal, method, keepalive: vivo, headers: { apikey: C.key, 'content-type': 'application/json', authorization: `Bearer ${token || C.key}` }, body: body === undefined ? undefined : JSON.stringify(body) }); t = await r.text(); } catch (e) { throw new Falha('unavailable'); } finally { clearTimeout(fim); }
+  let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* resposta sem corpo útil */ }
   if (r.ok) return j;
   if (r.status >= 500 || r.status === 429) throw new Falha(r.status === 429 ? (j?.error_code || 'over_request_rate_limit') : 'unavailable', r.status);
   throw new Falha(j?.error_code || (j?.code === 'P0001' ? j.message : null) || j?.code || 'erro', r.status);

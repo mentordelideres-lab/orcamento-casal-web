@@ -59,7 +59,7 @@ const FUT = /^(proximos |outros )?(lancamentos?|debitos?|pagamentos?|transacoes|
 const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const PAY = /^(pagamentos?|pagto|pgto|pag)\b/;
 export function split(t) { // "LOJA ( 02/05 )" → nome e parcela
-  const m = t.match(/^(.*?)[\s\-–]*(?:\(\s*|\s|\*)(?:parc(?:ela)?\.?\s*)?(\d{1,2})\s*(?:\/|\sde\s|(?<=\d\d)de(?=\d\d))\s*(\d{1,2})\s*\)?$/i); if (!m || !m[1].trim() || +m[2] < 1 || +m[2] > +m[3] || +m[3] < 2 || +m[3] > 48) return { t, p: null };
+  const m = t.match(/^(.*?)[\s\-–]*(?:\(\s*|\s|\*)(?:parc(?:ela)?\.?\s*)?(\d{1,2})(?:\s*(?:\/|\sde\s)|(de)(?=\d\d))\s*(\d{1,2})\s*\)?$/i); if (m) m.splice(3, 1, ...(m[3] && m[2].length < 2 ? [0] : [])); if (!m || !m[1].trim() || +m[2] < 1 || +m[2] > +m[3] || +m[3] < 2 || +m[3] > 48) return { t, p: null };
   return { t: m[1].replace(/[\s(\-–]*(parc(ela)?\.?)?[\s(\-–]*$/i, '').trim(), p: [+m[2], +m[3]] };
 }
 const BRAND = [[/^(dl|pg|pag)? ?\*? ?99 ?(\*$|ride|pop|app|$)/, '99'], [/^(dl|pg)? ?\*? ?uber ?\*? ?one/, 'Uber One'], [/^dl ?\*? ?uber/, 'Uber'], [/^99 ?food ?\*? ?(?=$)/, '99Food'], [/^apple ?\.?com/, 'Apple'], [/^drogasil ?\d*$/, 'Drogasil'], [/^bradesco aut/, 'Bradesco Seguro Auto'], [/^top sp /, 'Bilhete TOP'], [/mercado ?\*? ?(mercado)? ?liv|mercadoli/, 'Mercado Livre'], [/\bpao de acucar\b/, 'Pão de Açúcar'], [/keeta/, 'Keeta'], [/\bifood|^ifd ?\*/, 'iFood'], [/uber ?\*? ?eats/, 'Uber Eats'], [/^uber\b/, 'Uber'], [/raia drogasil/, 'Raia Drogasil'], [/^dia brasil/, 'Dia Supermercado'], [/^amazon ?prime/, 'Amazon Prime'], [/^(amazon|amzn)/, 'Amazon'], [/^netflix/, 'Netflix'], [/^spotify|dl ?\*? ?spotify/, 'Spotify'], [/^google ?\*/, 'Google'], [/shopee/, 'Shopee']];

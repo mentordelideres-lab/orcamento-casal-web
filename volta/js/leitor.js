@@ -94,6 +94,11 @@ function trello(j) { // cada coluna do quadro vira uma lista
   const L = Object.fromEntries((j.lists || []).filter(l => !l.closed).map(l => [l.id, l.name]));
   return [['Lista', 'Nome', 'Prazo', 'Feito'], ...j.cards.filter(c => !c.closed && L[c.idList]).map(c => [L[c.idList], c.name || '', (c.due || '').slice(0, 10), c.dueComplete ? 'sim' : ''])];
 }
+// As agendas dentro de um arquivo. O Google entrega um .zip com uma agenda em cada .ics.
+export async function agendas(f) {
+  const b = await f.arrayBuffer(), h = new Uint8Array(b.slice(0, 2)); if (h[0] !== 0x50 || h[1] !== 0x4b) return [{ name: f.name, text: new TextDecoder().decode(b) }];
+  const z = await unzip(b), L = Object.keys(z.F).filter(k => /\.(ics|ical|ifb)$/i.test(k) && !/__MACOSX/.test(k)); return Promise.all(L.slice(0, 40).map(async k => ({ name: k.split('/').pop(), text: await z.text(k) })));
+}
 // Devolve { name, sheets:[{name, rows}] } para tabela ou { name, text }.
 export async function readFile(f) {
   const name = f.name.replace(/\.\w+$/, '').slice(0, 60), ext = f.name.match(/\.(\w+)$/)?.[1].toLowerCase() || '', buf = await f.arrayBuffer(), h = new Uint8Array(buf.slice(0, 4));
@@ -102,7 +107,7 @@ export async function readFile(f) {
   if (h[0] === 0x25 && h[1] === 0x50 && h[2] === 0x44) return (await import('./papel.js')).pdf(buf, name);
   if (h[0] === 0x50 && h[1] === 0x4b) {
     if (ext === 'numbers' || ext === 'ods') throw new Error('outra'); if (ext === 'xlsx' || ext === 'xlsm') return { name, sheets: await xlsx(buf) };
-    const z = await unzip(buf); if (z.F['xl/workbook.xml']) return { name, sheets: await xlsx(buf) }; // conversa exportada do WhatsApp, tabela do Notion
+    const z = await unzip(buf); if (Object.keys(z.F).some(k => /\.ics$/i.test(k))) return { agenda: true }; if (z.F['xl/workbook.xml']) return { name, sheets: await xlsx(buf) }; // conversa exportada do WhatsApp, tabela do Notion
     const n = Object.keys(z.F).filter(k => /\.(csv|txt|md)$/i.test(k) && !/__MACOSX/.test(k)).sort((a, b) => /_all\.csv$/.test(b) - /_all\.csv$/.test(a) || /csv$/i.test(b) - /csv$/i.test(a))[0]; if (!n) throw new Error('zip');
     const t = await z.text(n), rows = grid(t, /csv$/i.test(n)), nm = /_chat\.txt$/i.test(n) ? name : n.split('/').pop().replace(/\.\w+$/, '').replace(/\s[\da-f]{32}(_all)?$/, '').slice(0, 60); return rows ? { name: nm, sheets: [{ name: '', rows }] } : { name: nm, text: t };
   }
@@ -260,7 +265,7 @@ const FINANC = /\b(prest(acao|acoes)?|emprest(imo)?|financ(iamento|iam|iamen)?|c
 export const financia = t => FINANC.test(plain(t));
 export function parcelaDe(r) { // { t, d, p, o } → { t, a, of } ou null
   const g = typeof r.p === 'string' && r.p.match(/^(\d{1,3})\/(\d{1,3})$/), s = String(r.t || ''), p = plain(s), par = PARC.test(p), kw = par || FINANC.test(p); let m = null;
-  for (const x of s.matchAll(/(^|[^\d/.,-])(\d{1,3})\s*(?:\/|\s(?:de|DE)\s|(?<=\d\d)de(?=\d\d))\s*(\d{1,3})(?![\d/.,]*\d)/g)) { const fim = !/[\p{L}\d]/u.test(s.slice(x.index + x[0].length)); if (kw || fim) m = x; }
+  for (const x of s.matchAll(/(^|[^\d/.,-])(\d{1,3})(?:\s*(?:\/|\s(?:de|DE)\s)|(de)(?=\d\d))\s*(\d{1,3})(?![\d/.,]*\d)/g)) { if (x[3] && x[2].length < 2) continue; x.splice(3, 1); const fim = !/[\p{L}\d]/u.test(s.slice(x.index + x[0].length)); if (kw || fim) m = x; }
   if (!m) return g ? { t: s.trim(), a: +g[1], of: +g[2] } : null;
   const a = g ? +g[1] : +m[2], of = g ? +g[2] : +m[3]; if (a < 1 || a > of || of < 2 || of > (kw ? 420 : 48)) return null;
   if (!g && !r.o) { const colado = /parc[a-z.]*\s*:?\s*$/i.test(plain(s.slice(0, m.index + m[1].length))), dia = r.d && of <= 12 && a <= 31 && Math.abs(Date.parse(`${r.d.slice(0, 4)}-${String(of).padStart(2, '0')}-${String(a).padStart(2, '0')}`) - Date.parse(r.d)) < 9 * 864e5; if (!colado && (dia || (!kw && COMDIA.test(p)))) return null; }

@@ -108,8 +108,9 @@ const DA = { seg: 0, ter: 1, qua: 2, qui: 3, sex: 4, 'sáb': 5, sab: 5, dom: 6 }
 const MES = ['janeiro|jan', 'fevereiro|fev', 'mar[çc]o|mar', 'abril|abr', 'maio|mai', 'junho|jun', 'julho|jul', 'agosto|ago', 'setembro|set', 'outubro|out', 'novembro|nov', 'dezembro|dez'], plano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export function parseQuick(text, base = today()) {
   let t = ` ${text.trim()} `, date = null, time = null, mins = null;
-  const B = '(?<![\\p{L}\\d/])', A = '(?![\\p{L}\\d/])';
-  const take = (re, fn) => { const m = t.match(new RegExp(B + re + A, 'iu')); if (m && fn(m) !== false) t = t.replace(m[0], ' '); };
+  // Sem olhar para trás ((?<!…)): Safari antes do iOS 16.4 não abre o arquivo inteiro por causa disso.
+  const B = '(^|[^\\p{L}\\d/])', A = '(?![\\p{L}\\d/])';
+  const take = (re, fn) => { const x = t.match(new RegExp(`${B}(${re})${A}`, 'iu')); if (!x) return; const m = x.slice(2), i = x.index + x[1].length; if (fn(m, t.slice(0, i)) !== false) t = t.slice(0, i) + ' ' + t.slice(i + m[0].length); };
   const next = w => { const n = (w - dow(base) + 7) % 7; return addDays(base, n || 7); };
   const hr = (h, m = 0) => { if (h > 23 || m > 59) return false; time = `${p2(h)}:${p2(m)}`; };
   // "às 3" quase sempre é da tarde. "às 5h" pode ser um voo cedo: fica como foi escrito.
@@ -120,7 +121,7 @@ export function parseQuick(text, base = today()) {
   if (!mins) take('(?:por\\s+|durante\\s+)?meia\\s+hora', () => { mins = 30; });
   if (!mins) take('(?:por\\s+|durante\\s+)?(\\d{1,3})\\s?min(?:utos)?', m => { if (!+m[1]) return false; mins = +m[1]; });
   if (!mins) take('(?:por|durante)\\s+(\\d{1,2})\\s?h(?:oras?)?(?:\\s?(\\d{2})|(\\s+e\\s+meia))?', m => { if (!+m[1] || +m[1] > 16) return false; mins = +m[1] * 60 + (m[3] ? 30 : +(m[2] || 0)); });
-  if (!mins) take('(?<!(?:[àa]s|das?)\\s+)(\\d{1,2})\\s+horas?(\\s+e\\s+meia)?(?!\\s+d[ae]\\s+(?:manh|tarde|noite|madrug))', m => { if (!+m[1] || +m[1] > 5) return false; mins = +m[1] * 60 + (m[2] ? 30 : 0); });
+  if (!mins) take('(\\d{1,2})\\s+horas?(\\s+e\\s+meia)?(?!\\s+d[ae]\\s+(?:manh|tarde|noite|madrug))', (m, antes) => { if (/\s(?:[àa]s|das?)\s+$/iu.test(antes) || !+m[1] || +m[1] > 5) return false; mins = +m[1] * 60 + (m[2] ? 30 : 0); });
   if (!time) take(`(?:[àa]s\\s+)?${HM}(\\s+e\\s+meia)?${DA_}`, m => hr(turno(+m[1], m[4]), m[3] ? 30 : +(m[2] || 0)));
   if (!time) take('(?:ao\\s+)?meio[\\s-]dia(\\s+e\\s+meia)?', m => hr(12, m[1] ? 30 : 0));
   if (!time) take('(?:[àa]\\s+)?meia[\\s-]noite', () => hr(0));

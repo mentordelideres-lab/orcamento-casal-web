@@ -2,7 +2,7 @@ import { ZapSheet, AvisosSheet } from './zap.js';
 import { DiasSheet, LimitesSheet, ReservaSheet } from './contas.js';
 import { render } from './preact-htm.js';
 import { html, useState, useEffect, useLayoutEffect, useRef, Icon, IconBtn, cx } from './ui.js';
-import { get, env, ui, subscribe, boot, openSheet, closeToast, leaveDemo, enterDemo, retry, passageiro, ping } from './store.js';
+import { get, env, ui, subscribe, boot, openSheet, closeToast, leaveDemo, enterDemo, retry, passageiro, ping, emit } from './store.js';
 import { today } from './dates.js';
 import { demoData } from './demo.js';
 import { Hoje } from './pages/hoje.js';
@@ -19,15 +19,16 @@ import { TaskSheet, EventSheet, QuickSheet, SettingsSheet, LicencasSheet, MoreSh
 import { AgendasSheet, FeriadosSheet, CalSheet } from './conexoes.js';
 import { TrazerSheet, Dropping } from './trazer.js';
 import { GastoSheet, MediaSheet } from './gastos.js';
+import { ViradaSheet } from './virada.js';
 import { appName } from './nome.js';
 import { Inicio, start } from './inicio.js';
 
 const NAV = [['hoje', 'Hoje', 'sol', Hoje], ['semana', 'Semana', 'semana', Semana], ['ano', 'Ano', 'ano', Ano], ['metas', 'Metas', 'meta', Metas], ['habitos', 'Hábitos', 'habito', Habitos], ['dinheiro', 'Dinheiro', 'dinheiro', Dinheiro], ['listas', 'Listas e prazos', 'lista', Listas], ['visao', 'Visão', 'visao', Visao], ['diario', 'Diário', 'diario', Diario]];
-const SHEETS = { zap: ZapSheet, avisos: AvisosSheet, dias: DiasSheet, limites: LimitesSheet, reserva: ReservaSheet, review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, licencas: LicencasSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet };
+const SHEETS = { zap: ZapSheet, avisos: AvisosSheet, dias: DiasSheet, limites: LimitesSheet, reserva: ReservaSheet, review: ReviewSheet, goal: GoalSheet, goaledit: GoalEdit, fit: FitSheet, log: LogSheet, habit: HabitSheet, money: MoneySheet, dream: DreamSheet, save: SaveSheet, care: CareSheet, list: ListSheet, photo: PhotoSheet, aiplan: AiPlan, aisteps: AiSteps, aiweek: AiWeek, task: TaskSheet, event: EventSheet, quick: QuickSheet, settings: SettingsSheet, licencas: LicencasSheet, more: MoreSheet, agendas: AgendasSheet, feriados: FeriadosSheet, cal: CalSheet, trazer: TrazerSheet, gasto: GastoSheet, media: MediaSheet, virada: ViradaSheet };
 
 // Login, conta e ajuda só são baixados no site próprio.
 const Extra = {};
-if (window.REALIZARIO) Promise.all([import('./porta.js'), import('./ajuda.js')]).then(([p, a]) => { Object.assign(Extra, p, a); SHEETS.conta = a.ContaSheet; SHEETS.ajuda = a.AjudaSheet; ping(); });
+if (window.REALIZARIO) Promise.all([import('./porta.js'), import('./ajuda.js'), import('./instala.js')]).then(([p, a, i]) => { Object.assign(Extra, p, a, i); env.NaTela = i.NaTela; i.guardaApp(); SHEETS.conta = a.ContaSheet; SHEETS.ajuda = a.AjudaSheet; ping(); });
 ui.date = today();
 const route = () => { const h = location.hash.slice(1), p = NAV.some(n => n[0] === h) ? h : 'hoje'; if (ui.page !== p) { ui.page = p; window.scrollTo(0, 0); } ping(); };
 ui.page = NAV.some(n => n[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'hoje';
@@ -36,14 +37,16 @@ addEventListener('keydown', e => {
   if (ui.sheet || get().fresh || !env.ready || e.altKey) return;
   if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.target.closest?.('input,textarea,select'))) { e.preventDefault(); openSheet('quick'); }
 });
-let day = today(); setInterval(() => { const n = today(); if (n !== day) { if (ui.date === day) ui.date = n; day = n; ping(); } }, 30000);
+let day = today(); setInterval(() => { const n = today(); if (n !== day) { if (ui.date === day) ui.date = n; day = n; emit(); } }, 30000);
 
 const Mark = () => html`<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="1.6 2.6"/><circle cx="25.5" cy="8.5" r="6" fill="#FFC62E"/></svg>`;
+const quandoFoi = t => { const d = new Date(t), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? `hoje, ${h}` : `${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}, ${h}`; };
 function Status() {
   const f = env.failed.size;
   if (env.mode === 'demo') return html`<div class="strip demo" role="status"><p>Este é um exemplo fictício. Nada do que você mudar aqui é salvo.</p><button class="btn sm dark" onClick=${() => { leaveDemo(); ui.date = today(); location.hash = 'hoje'; }}>${env.wasFresh ? 'Começar o meu' : 'Sair do exemplo'}</button></div>`;
   if (env.dead) return html`<div class="strip err" role="alert"><p>A conexão com seus dados caiu. Recarregue a página para continuar.</p></div>`;
-  if (f) return html`<div class="strip err" role="alert"><p>${env.failed.has('local') ? 'O navegador está sem espaço. Apague fotos ou faça um backup.' : `${f} ${f === 1 ? 'mudança ainda não foi salva' : 'mudanças ainda não foram salvas'}.${passageiro() ? ' Estou tentando de novo sozinho.' : ''}`}</p>${env.mode === 'cloud' ? html`<button class="btn sm dark" onClick=${retry}>${passageiro() ? 'Tentar agora' : 'Tentar de novo'}</button>` : null}</div>`;
+  if (env.fora) return html`<div class="strip" role="status"><p>Sem internet. Esta é a cópia deste aparelho, de ${quandoFoi(env.fora)}.${f ? ` ${f} ${f === 1 ? 'mudança vai' : 'mudanças vão'} para a sua conta quando a conexão voltar.` : ' Pode usar normalmente.'}</p></div>`;
+  if (f) return html`<div class="strip err" role="alert"><p>${env.failed.has('local') ? 'O navegador está sem espaço. Apague fotos ou faça um backup.' : `${f} ${f === 1 ? 'mudança ainda não foi salva' : 'mudanças ainda não foram salvas'}.${passageiro() ? ` ${env.guardado() ? 'Estão guardadas neste aparelho e vão sozinhas quando a internet voltar.' : 'Estou tentando de novo sozinho.'}` : ''}`}</p>${env.mode === 'cloud' ? html`<button class="btn sm dark" onClick=${retry}>${passageiro() ? 'Tentar agora' : 'Tentar de novo'}</button>` : null}</div>`;
   return null;
 }
 // O marcador do menu desliza até a página atual.
@@ -54,11 +57,12 @@ function Rail({ children }) {
 }
 function App() {
   const [, tick] = useState(0); useEffect(() => { const u = subscribe(() => tick(n => n + 1)); tick(n => n + 1); return u; }, []);
+  const titulo = `${appName(get())} ${get().cfg.year}`; useEffect(() => { document.title = titulo; }, [titulo]);
   const S = get(), sh = ui.sheet, Sh = sh && SHEETS[sh.name], T = ui.toast;
   const over = html`${Sh ? html`<${Sh} key=${sh.name + (sh.props?.id || '')} ...${sh.props}/>` : null}<div class="toasts" role="status" aria-live="polite">${T ? html`<div class="toast"><span>${T.text}</span>${T.undo ? html`<button onClick=${() => { T.undo(); closeToast(); }}>Desfazer</button>` : null}</div>` : null}</div><${Dropping}/>`;
-  if (env.mode === 'porta' && Extra.Porta) return html`<${Extra.Porta}/>${over}`;
+  if (env.mode === 'porta' && Extra.Porta) return html`<${Extra.Nova}/><${Extra.Porta}/>${over}`;
   if (!env.ready) return html`<main class="load"><${Mark}/><p>${env.dead ? 'Não consegui abrir seus dados. Recarregue a página.' : env.stale ? 'Está demorando mais que o normal. Continuo tentando…' : 'Abrindo seu ano…'}</p>${env.stale || env.dead ? html`<button class="btn sun" onClick=${() => enterDemo(demoData(S.cfg.year))}>Ver um exemplo enquanto isso</button>` : null}</main>`;
-  const fx = Extra.Faixas ? html`<${Extra.Faixas}/>` : null;
+  const fx = Extra.Faixas ? html`<${Extra.Nova}/><${Extra.Faixas}/>` : null;
   if (S.fresh) return html`<${Status}/>${fx}<${Inicio}/>${over}`;
   const P = NAV.find(n => n[0] === ui.page)[3], link = ([h, t, i]) => html`<a href=${'#' + h} aria-current=${ui.page === h ? 'page' : null}><${Icon} n=${i} s=${22}/><span>${t}</span></a>`;
   return html`<a class="skip" href="#conteudo" onClick=${e => { e.preventDefault(); document.getElementById('conteudo').focus(); }}>Pular para o conteúdo</a>

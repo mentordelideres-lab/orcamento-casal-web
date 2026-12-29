@@ -3,7 +3,8 @@ import { get, ui, ping, openSheet, closeSheet, put, patch, toast } from '../stor
 import { useTween, burst, sunrise, buzz } from '../fx.js';
 import { MON, MONTHS, ymd, today, cap, fmt, monthDays } from '../dates.js';
 import { Mes } from '../gastos.js';
-import { Reserva, reserve, monthsWith } from '../contas.js';
+import { Reserva, reserve, monthsWith, semDia } from '../contas.js';
+import { DeAntes } from '../virada.js';
 import { TrazerBtn, Trouxe, Engano } from '../trazer.js';
 import { cash, spent, brl, parseNum, MONEY_IDEAS, ALL, dreamPer, dreamMonths, uid, num } from '../model.js';
 
@@ -41,9 +42,9 @@ export function Dinheiro() {
       <div class="acts"><button class="btn dark" onClick=${() => openSheet('money', {})}><${Icon} n="mais" s=${18}/>Entrada ou saída</button><${TrazerBtn} to="conta">Trazer planilha<//></div>
       ${L.length ? html`<div class="wfull"><div class="lg"><span><i style=${{ background: '#fff' }}></i>Entra</span><span><i style=${{ background: 'var(--jab)' }}></i>Sai${per ? ', com os sonhos' : ''}</span>${bad ? html`<span class="alert"><${Icon} n="alerta" s=${16}/>${bad === 1 ? `${cap(MONTHS[tight.i])} fica no vermelho` : `${bad} meses no vermelho. O mais apertado é ${MONTHS[tight.i]}`}</span>` : tight && html`<span>O mês mais apertado é ${MONTHS[tight.i]}, com ${brl(tight.v)}</span>`}</div><${Flow} m=${m} extra=${per} y=${y}/></div>` : null}</div></section>
     ${L.length ? html`<div class="wrap"><${Sim} v=${sim} set=${setSim} tot=${tot} base=${base} per=${per}/></div>` : null}
-    <div class="wrap stack"><${Trouxe} only="money"/>
+    <div class="wrap stack"><${Trouxe} only="money"/>${semDia(S) ? html`<div class="note prev"><p><b>O plano ainda não tem mercado, transporte e outros gastos do dia a dia.</b> Sem eles, o que sobra parece maior do que é.</p><button class="btn sm" onClick=${() => openSheet('media', { dia: today().slice(0, 4) === String(y) ? today().slice(0, 7) : `${y}-01` })}>Prever o dia a dia</button></div>` : null}
       ${monthsWith(S).length ? null : html`<section class="real0"><div><h2>E o que já saiu de verdade?</h2><p class="soft">Traga o extrato em PDF, a fatura ou a planilha do banco. O app separa por categoria e compara com o plano.</p></div><div class="row"><${TrazerBtn} to="gasto" cls="btn">Trazer meus gastos<//><button class="btn ghost" onClick=${() => { ui.din = 'mes'; openSheet('gasto', {}); }}><${Icon} n="mais" s=${18}/>Anotar um gasto</button></div></section>`}
-      ${!L.length ? html`<${Empty} icon="dinheiro" title="Comece pelo que entra todo mês" action="Adicionar minha renda" onAction=${() => openSheet('money', { preset: { kind: 'in', name: 'Salário', months: ALL } })}>Depois some as contas fixas e os gastos que só aparecem uma vez no ano. Aproximado já ajuda.<//>` : null}
+      ${!L.length ? html`<${DeAntes}/><${Empty} icon="dinheiro" title="Comece pelo que entra todo mês" action="Adicionar minha renda" onAction=${() => openSheet('money', { preset: { kind: 'in', name: 'Salário', months: ALL } })}>Depois some as contas fixas e os gastos que só aparecem uma vez no ano. Aproximado já ajuda.<//>` : null}
       <div class="duo">${[['in', 'O que entra'], ['out', 'O que sai']].map(([k, t]) => html`<section><div class="sh"><h2>${t}</h2><button class="btn sm ghost" onClick=${() => openSheet('money', { preset: { kind: k } })}><${Icon} n="mais" s=${16}/>Adicionar</button></div>${k === 'out' && rows(k).length ? html`<p class="soft">${rows(k).some(l => l.day) ? '' : 'Diga o dia em que cada conta vence para ser avisado antes. '}<button class="link in" onClick=${() => openSheet('dias', {})}>${rows(k).some(l => l.day) ? 'Mudar dias de vencimento' : 'Pôr os dias'}</button></p>` : null}${rows(k).length ? html`<ul class="mlist">${rows(k).map(Row)}</ul>` : html`<p class="soft">Nada ainda.</p>`}</section>`)}</div>
       ${ideas.length ? html`<section><h2>Esqueceu de algo?</h2><p class="soft">O que costuma pegar de surpresa. Toque, ponha o valor e ajuste os meses.</p><div class="chips">${ideas.map(i => html`<button class="chip" onClick=${() => openSheet('money', { preset: i })}><${Icon} n="mais" s=${14}/>${i.name}</button>`)}</div></section>` : null}
     </div></div>`;

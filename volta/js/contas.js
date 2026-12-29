@@ -36,7 +36,7 @@ export function pay(b) {
 export function unpay(b) { const S = get(), at = b.pay.d.slice(0, 7), rows = rowsOf(S, at).filter(r => r.i !== b.pay.i); write([['spend', at, rows.length ? { rows } : null]], `${b.t} voltou para a pagar.`); }
 export const BillLine = b => { return html`<li key=${b.id + b.d} class=${cx(b.pay && 'done', b.late && 'late')}><${Check} on=${!!b.pay} label=${b.pay ? `Desmarcar ${b.t}` : `Paguei ${b.t}`} onClick=${() => b.auto ? openSheet('gasto', { id: b.pay.i, m: b.pay.d.slice(0, 7) }) : b.pay ? unpay(b) : pay(b)}/><button type="button" onClick=${() => openSheet('money', { id: b.id })}><b>${b.t}</b><small>${b.pay ? (b.auto ? `Achei no extrato, dia ${+b.pay.d.slice(8)}` : `Paga dia ${+b.pay.d.slice(8)}`) : `Dia ${+b.d.slice(8)}${b.late || b.d >= today() ? ', ' + whenDue(b.d) : ''}`}</small></button><span>${brl(b.pay?.v ?? b.v)}</span></li>`; };
 export function Contas({ m }) {
-  const S = get(), y = S.cfg.year, inY = +m.slice(0, 4) === y, k = !inY && m === step(`${y}-01`, -1) ? `${y}-01` : m, ahead = k !== m, L = bills(S, k), todo = L.filter(b => !b.pay), late = todo.filter(b => b.late), sum = a => a.reduce((x, b) => x + b.v, 0), no = S.moneyL.filter(l => l.kind === 'out' && !l.day && l.months.length);
+  const S = get(), y = S.cfg.year, inY = +m.slice(0, 4) === y, k = !inY && m === step(`${y}-01`, -1) ? `${y}-01` : m, ahead = k !== m, L = bills(S, k), todo = L.filter(b => !b.pay), late = todo.filter(b => b.late), sum = a => a.reduce((x, b) => x + b.v, 0), no = S.moneyL.filter(l => l.kind === 'out' && !l.day && l.months.length && !diaADia(l));
   if (!inY && !ahead) return null;
   return html`<section><div class="sh"><h2>${ahead ? 'Contas de janeiro' : 'Contas do mês'}</h2><button type="button" class="btn sm ghost" onClick=${() => openSheet('money', { preset: { kind: 'out', bill: true } })}><${Icon} n="mais" s=${16}/>Nova conta</button></div>
     ${L.length ? html`<p class="soft">${todo.length ? html`${ahead ? 'Já dá para se preparar:' : todo.length === 1 ? 'Falta pagar' : `Faltam ${todo.length}, somando`} <b class="ink">${brl(sum(todo))}</b>${late.length ? html`. <b class="ov">${late.length === 1 ? 'Uma venceu' : `${late.length} venceram`}</b>` : ''}.` : 'Tudo pago neste mês.'}</p><ul class="bills">${L.map(b => html`<${BillLine} ...${b}/>`)}</ul>` : html`<p class="soft">Diga o dia em que cada conta vence e o app avisa antes.</p>`}
@@ -86,7 +86,7 @@ export function closing(S, m) {
   // Repete: parcela, conta com vencimento, ou algo que aparece uma vez por mês com valor parecido.
   const rep = (rows, prev) => { const c = reps(rows); return r => r.g || r.b || parcelaDe(r) || paidIds.has(r.i) || (c[plain(r.t)] === 1 && (prev ? prev.some(o => o.k === 'out' && plain(o.t) === plain(r.t) && Math.abs(o.v / r.v - 1) < .3) : r.c === 'Casa e contas')); };
   const outs = R.filter(r => r.k === 'out'), isF = rep(R, P[P.length - 1]), fixed = sum(outs.filter(isF)), O = spent({ rows: R.filter(r => r.d <= n) }), varNow = sum(outs.filter(r => r.d <= n && !isF(r)));
-  const frente = m < now ? null : adiante(S, m), due = frente ? frente.total : 0, vPast = avg(P.map((rows, i) => sum(rows.filter(r => r.k === 'out' && !rep(rows, i ? P[i - 1] : P[1])(r))))), rate = day >= 7 ? varNow / day : vPast / D;
+  const frente = m < now ? null : adiante(S, m), due = frente ? frente.total : 0, vPast = avg(P.map((rows, i) => sum(rows.filter(r => r.k === 'out' && !rep(rows, i ? P[i - 1] : P[1])(r))))), vPlan = sum(S.moneyL.filter(l => inY && l.kind === 'out' && !l.day && !l.fx && l.months.includes(+m.slice(5) - 1)).map(l => ({ v: +(l.vals?.[+m.slice(5) - 1] ?? l.amount) || 0 }))), rate = day >= 7 ? varNow / day : (vPast || vPlan) / D;
   const rest = m < now ? 0 : m === now ? rate * (D - day) : vPast || Math.max(0, plan.out - due), inc = m < now ? X.in : Math.max(X.in, plan.in || avg(P.map(r => spent({ rows: r }).in))), out = O.out + (m < now ? 0 : due + rest);
   return { inc, out, spent: O.out, due: m < now ? 0 : due, rest, fixed, vari: X.out - fixed, left: inc - out, closed: m < now, day, D, any: X.n > 0 || B.length > 0 || plan.out > 0, rough: m === now && day < 7 && !past.length };
 }
@@ -105,6 +105,19 @@ export function Mudou({ m, onCat }) {
   const L = [...new Set([...Object.keys(a), ...Object.keys(b)])].map(c => ({ c, d: (b[c] || 0) - (a[c] || 0) })).filter(x => Math.abs(x.d) >= 10).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 6).sort((x, y) => y.d - x.d), mx = Math.max(1, ...L.map(x => Math.abs(x.d))); if (!L.length) return null;
   return html`<section><h2>O que mudou de ${MONTHS[+pm.slice(5) - 1]} para cá</h2>${cur && D < dim(m) ? html`<p class="soft">Comparando até o dia ${D} dos dois meses.</p>` : null}<ul class="mud">${L.map(x => html`<li key=${x.c}><button type="button" onClick=${() => onCat(x.c)}><span>${x.c}</span><i class=${x.d > 0 ? 'mais' : 'menos'}><u style=${{ width: `${Math.abs(x.d) / mx * 50}%` }}></u></i><b>${x.d > 0 ? '+' : '−'}${brl(Math.abs(x.d))}</b></button></li>`)}</ul></section>`;
 }
+
+// ---------- o que foi previsto ----------
+// Mercado, transporte, lazer: gasto de todo dia, sem data para vencer.
+export const DIA = ['Mercado', 'Comer fora', 'Transporte', 'Lazer e viagens'], diaADia = l => CATS.some(c => plain(c) === plain(l.name)) || DIA.includes(planCat(l.name));
+// O plano do mês por categoria. Só se compara o que a pessoa previu; o que ficou sem previsão aparece à parte, e não como excesso.
+export function previsto(S, m, cats = {}) {
+  const mi = +m.slice(5) - 1, inY = +m.slice(0, 4) === S.cfg.year, pc = {}, lim = Object.fromEntries(Object.entries(limitsOf(S)).filter(x => x[1] > 0));
+  if (inY) S.moneyL.filter(l => l.kind === 'out' && l.months.includes(mi)).forEach(l => { const c = planCat(l.name); pc[c] = (pc[c] || 0) + (+(l.vals?.[mi] ?? l.amount) || 0); });
+  const ref = { ...pc, ...lim }, V = Object.entries(cats).filter(x => x[1] > 0), sum = L => r2(L.reduce((a, x) => a + x[1], 0)), fora = V.filter(x => !(x[0] in ref)).sort((a, b) => b[1] - a[1]);
+  return { ref, lim, inY, tem: (inY && S.moneyL.some(l => l.kind === 'out' && !l.fx)) || !!Object.keys(lim).length, so: !Object.keys(pc).length, total: sum(Object.entries(ref)), foi: sum(V.filter(x => x[0] in ref)), fora, livre: sum(fora) };
+}
+export const semDia = S => S.moneyL.some(l => l.kind === 'out') && !S.moneyL.some(l => l.kind === 'out' && DIA.includes(planCat(l.name)));
+export const nomesDe = L => { const n = L.map(x => x[0].toLowerCase()); return n.length < 3 ? n.join(' e ') : `${n[0]}, ${n[1]} e mais ${n.length - 2}`; };
 
 // ---------- limites por categoria ----------
 export const limitsOf = S => ({ ...Object.fromEntries(S.goalsL.filter(g => g.kind === 'cap' && g.status === 'active').map(g => [g.cat, g.max])), ...(S.cfg.limits || {}) });

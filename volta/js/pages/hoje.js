@@ -1,6 +1,7 @@
 import { html, useState, useEffect, useRef, Icon, IconBtn, Check, Task, Face, AutoText, Dial, cx, useWidth, Flip, Num } from '../ui.js';
 import { gaps, clock, hhm, mins } from '../agenda.js';
 import { kindText } from '../feriados.js';
+import { Convite } from '../virada.js';
 import { Nudge } from '../conexoes.js';
 import { swipe, buzz } from '../fx.js';
 import { bills, dueSoon, whenDue, pay } from '../contas.js';
@@ -101,7 +102,7 @@ export function Hoje() {
       ${isT ? null : html`<button class="link" onClick=${() => pick(now)}>Voltar para hoje</button>`}
     <//><div class="wrap dayw"><${DayStrip} d=${d}/><p>${dayLine(S, d)}</p></div></section>
     <div class="cols wrap">
-      <div class="main"><${Nudge}/>
+      <div class="main"><${Convite}/><${Nudge}/>
         ${S.cfg.word ? html`<p class="word">${y === +d.slice(0, 4) ? 'Palavra do ano' : `Palavra de ${y}`}: <b>${S.cfg.word}</b></p>` : null}
         ${late.length ? html`<div class="note warn"><p><b>${late.length === 1 ? 'Uma tarefa ficou' : `${late.length} tarefas ficaram`} para trás.</b> ${late.slice(0, 2).map(t => t.title).join(', ')}${late.length > 2 ? '…' : ''}</p>
           <div class="row"><button class="btn sm" onClick=${() => moveAll(now, 'Trazidas para hoje.')}>Trazer para hoje</button><button class="btn sm ghost" onClick=${() => moveAll(null, 'Guardadas sem data.')}>Guardar sem data</button><button class="btn sm ghost" onClick=${() => moveAll(undefined, 'Tarefas soltas.')}>Deixar ir</button></div></div>` : null}

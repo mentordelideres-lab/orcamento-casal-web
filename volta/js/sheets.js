@@ -1,5 +1,5 @@
 import { html, useState, useRef, useEffect, Icon, IconBtn, cx, Sheet, Text, Pick, Seg, Field, AreaPick, useDraft, Task } from './ui.js';
-import { get, env, ui, ping, put, patch, cfg, write, closeSheet, openSheet, toast, dump, restore, wipe, enterDemo } from './store.js';
+import { get, env, ui, ping, put, patch, cfg, write, closeSheet, openSheet, raio, toast, dump, restore, wipe, enterDemo } from './store.js';
 import { today, addDays, fmt, rel, cap, parseQuick, ymd } from './dates.js';
 import { uid, hm, parseNum } from './model.js';
 import { clock, mins } from './agenda.js';
@@ -7,6 +7,7 @@ import { APP, appName } from './nome.js';
 import { addTask } from './pages/hoje.js';
 import { demoData } from './demo.js';
 import { cashLine, dateLine } from './leitor.js';
+import { temAlgo } from './virada.js';
 import { irFerias } from './descanso.js';
 
 export function TaskSheet({ id }) {
@@ -61,7 +62,7 @@ export function saveFile(name, text, type) {
 const semSaude = () => { const S = get(), { saude, ...m } = S.raw.settings.main || {}; write([['settings', 'main', m], ...Object.entries(S.days).filter(([, d]) => d.mood != null || d.sleep != null || d.energy != null).map(([k, { mood, sleep, energy, ...d }]) => ['days', k, Object.keys(d).length ? d : null])], 'Autorização retirada e registros apagados.'); };
 export function SettingsSheet() {
   const S = get(), [f, set] = useDraft(() => ({ name: S.cfg.name, year: S.cfg.year, w: S.cfg.capWeek, e: S.cfg.capWeekend, areas: Object.fromEntries(S.areas.map(a => [a.id, a.name])), sure: false })), inp = useRef(), y = new Date().getFullYear();
-  const save = () => { cfg({ name: f.name.trim(), year: +f.year, capWeek: +f.w, capWeekend: +f.e, areas: f.areas }); closeSheet(); toast('Ajustes salvos.'); };
+  const save = () => { cfg({ name: f.name.trim(), year: +f.year, capWeek: +f.w, capWeekend: +f.e, areas: f.areas, ...(+f.year === S.cfg.year ? {} : { vira: null }) }); closeSheet(); toast('Ajustes salvos.'); if (+f.year > S.cfg.year && temAlgo(S, S.cfg.year) && !temAlgo(S, +f.year)) raio('virada', { de: S.cfg.year, para: +f.year }); };
   const caps = [60, 120, 180, 240, 300, 360, 480].map(n => [String(n), hm(n)]);
   const where = { cloud: 'Tudo é salvo na sua conta e aparece em qualquer aparelho. Só você vê.', local: 'Tudo é salvo só neste navegador. Faça um backup de vez em quando.', demo: 'Você está no exemplo. Nada é salvo.' }[env.mode];
   return html`<${Sheet} wide title="Ajustes" tone="jab" onSubmit=${save} foot=${html`<button class="btn">Salvar ajustes</button>`}>
@@ -69,7 +70,7 @@ export function SettingsSheet() {
     <div class="g2"><${Pick} label="Tempo livre em dia útil" value=${f.w} opts=${caps} onChange=${v => set({ w: +v })}/><${Pick} label="Tempo livre no fim de semana" value=${f.e} opts=${caps} onChange=${v => set({ e: +v })}/></div><p class="soft">O app avisa quando um dia tem mais tarefas do que cabe nesse tempo.</p>
     <div class="chips"><button type="button" class="btn sm ghost" onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${16}/>Agendas e expediente</button><button type="button" class="btn sm ghost" onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${16}/>Cidade e feriados</button><button type="button" class="btn sm ghost" onClick=${() => openSheet('trazer')}><${Icon} n="baixar" s=${16}/>Trazer listas e gastos</button></div>
     <details><summary>Nomes das áreas da vida</summary><div class="g2">${S.areas.map(a => html`<${Text} key=${a.id} label=${a.id === 'proposito' ? 'Propósito' : a.name} value=${f.areas[a.id]} onInput=${v => set({ areas: { ...f.areas, [a.id]: v } })}/>`)}</div></details>
-    <h3>Seus dados</h3><p class="soft">${where}</p><div class="chips"><button type="button" class="btn sm ghost" onClick=${() => saveFile(`realizario-${today()}.json`, JSON.stringify(dump()), 'application/json')}><${Icon} n="baixar" s=${16}/>Fazer backup</button><button type="button" class="btn sm ghost" onClick=${() => inp.current.click()}><${Icon} n="subir" s=${16}/>Restaurar backup</button><button type="button" class="btn sm ghost" onClick=${() => openSheet('avisos')}><${Icon} n="agendar" s=${16}/>Levar datas e avisos para minha agenda</button>${env.mode === 'demo' ? null : html`<button type="button" class="btn sm ghost" onClick=${() => { closeSheet(); enterDemo(demoData(S.cfg.year)); location.hash = 'hoje'; }}><${Icon} n="olho" s=${16}/>Ver exemplo preenchido</button>`}</div>
+    ${env.site && env.NaTela ? html`<${env.NaTela}/>` : null}<h3>Seus dados</h3><p class="soft">${where}</p><div class="chips"><button type="button" class="btn sm ghost" onClick=${() => saveFile(`realizario-${today()}.json`, JSON.stringify(dump()), 'application/json')}><${Icon} n="baixar" s=${16}/>Fazer backup</button><button type="button" class="btn sm ghost" onClick=${() => inp.current.click()}><${Icon} n="subir" s=${16}/>Restaurar backup</button><button type="button" class="btn sm ghost" onClick=${() => openSheet('avisos')}><${Icon} n="agendar" s=${16}/>Levar datas e avisos para minha agenda</button>${env.mode === 'demo' ? null : html`<button type="button" class="btn sm ghost" onClick=${() => { closeSheet(); enterDemo(demoData(S.cfg.year)); location.hash = 'hoje'; }}><${Icon} n="olho" s=${16}/>Ver exemplo preenchido</button>`}</div>
     <input ref=${inp} id="restaurar" aria-label="Arquivo de backup" type="file" accept=".json,application/json" hidden onChange=${async e => { try { restore(JSON.parse(await e.target.files[0].text())); closeSheet(); } catch (x) { toast(`Este arquivo não é um backup do ${appName(S)}.`); } }}/>
     ${env.mode === 'demo' ? null : f.sure ? html`<div class="note warn"><p><b>Apagar todo o plano?</b> Metas, hábitos, diário e fotos somem do app.</p><div class="row"><button type="button" class="btn sm danger" onClick=${() => { wipe(); closeSheet(); }}>Apagar tudo</button><button type="button" class="btn sm ghost" onClick=${() => set({ sure: false })}>Cancelar</button></div></div>` : html`<button type="button" class="mini" onClick=${() => set({ sure: true })}>Apagar todos os dados</button>`}
     ${env.site && S.cfg.saude ? html`<div class="note"><p>Você autorizou guardar humor, sono e energia em ${fmt.shortY(S.cfg.saude)}.</p><button type="button" class="mini" onClick=${() => { semSaude(); closeSheet(); }}>Retirar e apagar esses registros</button></div>` : null}
