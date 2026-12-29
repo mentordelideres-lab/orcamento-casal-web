@@ -4,9 +4,10 @@ import { html, useState, Num, Icon, IconBtn, Check, Bar, cx, Sheet, Text, useDra
 import { get, write, cfg, patch, openSheet, closeSheet, toast } from './store.js';
 import { MON, MONTHS, today, diff, fmt, cap, monthDays } from './dates.js';
 import { brl, num, parseNum, spent, cash, uid } from './model.js';
-import { CATS, catOf, plain, parcelaDe, financia } from './leitor.js';
+import { CATS, catOf, plain, parcelaDe } from './leitor.js';
 import { nome } from './papel.js';
 import { buzz } from './fx.js';
+import { parcelas } from './parcelas.js';
 
 const p2 = n => String(n).padStart(2, '0'), nice = v => { const e = v >= 1000 ? 50 : v >= 100 ? 10 : 5; return Math.max(e, Math.round(v / e) * e); };
 export const step = (m, n) => { const k = +m.slice(0, 4) * 12 + +m.slice(5) - 1 + n; return `${Math.floor(k / 12)}-${p2(k % 12 + 1)}`; };
@@ -48,20 +49,7 @@ export function DiasSheet() {
   return html`<${Sheet} title="Dia de vencimento" tone="ver" onSubmit=${save} foot=${html`<button class="btn">Salvar</button>`}><p>Só para o que tem data certa. Mercado e lazer podem ficar sem dia.</p>${L.length ? html`<ul class="its">${L.map(l => html`<li key=${l.id}><div><b>${l.name}</b><small>${brl(l.amount)}</small></div><label class="vin">dia<input name=${'dia-' + l.id} inputmode="numeric" maxlength="2" aria-label=${`Dia em que vence ${l.name}`} value=${f.d[l.id]} onInput=${e => set({ d: { ...f.d, [l.id]: e.target.value } })}/></label></li>`)}</ul>` : html`<p class="soft">Ainda não há saídas no plano. Comece adicionando uma conta.</p><button type="button" class="btn" onClick=${() => openSheet('money', { preset: { kind: 'out', bill: true } })}>Adicionar conta</button>`}<//>`;
 }
 
-// ---------- parcelas ----------
-// Junta o que a pessoa parcelou no app com o que veio escrito no extrato ou na fatura ("LOJA 03/10", "EMPRESTIMO PARC 05/24").
-// at: as próximas, uma por mês, a partir da última que o app viu.
 const diaEm = (m, d) => `${m}-${p2(Math.min(d, dim(m)))}`;
-export function parcelas(S) {
-  const n = today(), now = n.slice(0, 7), G = {}, L = [];
-  for (const m of Object.keys(S.spend)) for (const r of rowsOf(S, m)) if (r.g) (G[r.g] ||= []).push(r);
-  for (const a of Object.values(G)) { a.sort((x, y) => x.d < y.d ? -1 : 1); const left = a.filter(r => r.d > n); L.push({ k: a[0].g, t: a[0].t, v: a[0].v, of: a.length, paid: a.length - left.length, left: left.length, sum: left.reduce((s, r) => s + r.v, 0), end: a[a.length - 1].d, at: [], m: (left[0] || a[0]).d.slice(0, 7), i: (left[0] || a[0]).i }); }
-  const ms = monthsWith(S).filter(m => m <= step(now, 1)), T = []; // cada origem (extrato ou cartão) conta com os seus dois últimos meses: a fatura de um cartão não esconde a do outro
-  const org = r => r.ex ? 'ex' : r.cf || ''; for (const og of new Set(ms.flatMap(m => rowsOf(S, m).map(org)))) { const ex = og === 'ex', meus = ms.filter(m => rowsOf(S, m).some(r => org(r) === og && !r.g && !r.b)); for (const m of meus.slice(-2)) for (const r of rowsOf(S, m)) { if (r.g || r.k !== 'out' || org(r) !== og) continue; const q = parcelaDe(r); if (!q) continue; const fin = financia(r.t) || q.of > 24, ini = step(m, 1 - q.a), k = plain(q.t);
-    const o = T.find(o => o.k === k && o.of === q.of && o.m !== m && o.a !== q.a && (fin ? Math.abs(diff(o.ini + '-15', ini + '-15')) < 45 && Math.abs(o.v / r.v - 1) < .15 : Math.abs(o.v - r.v) < .06)), x = { k, t: q.t, v: r.v, a: q.a, of: q.of, ini, m, i: r.i, d: r.d, day: +r.d.slice(8), ex }; if (!o) T.push(x); else if (q.a > o.a) Object.assign(o, x); } }
-  for (const x of T) { const at = []; for (let j = 1; j <= x.of - x.a; j++) { const m = step(x.m, j), d = diaEm(m, x.day); if (d >= n) at.push({ m, n: x.a + j, d }); } const falta = x.d > n ? 1 : 0; L.push({ ...x, t: nome(x.t), k: `${x.k}|${x.of}|${x.ini}|${x.v}|${x.i}`, paid: x.of - at.length - falta, visto: x.a, left: at.length + falta, sum: (at.length + falta) * x.v, end: diaEm(step(x.m, x.of - x.a), x.day), at }); }
-  return L.filter(x => x.left > 0).sort((a, b) => b.sum - a.sum);
-}
 // ---------- o que já está comprometido em um mês ----------
 // Só entra o que tem número: parcela, conta com vencimento e lançamento com data marcada. Mercado e lazer ficam de fora.
 export function adiante(S, m, P = parcelas(S)) {
@@ -83,17 +71,12 @@ export function Adiante({ m, go }) { // os próximos meses, um por linha
   const S = get(), now = today().slice(0, 7), [ab, setAb] = useState(null), [tudo, setT] = useState(false), P = parcelas(S), M = Array.from({ length: 12 }, (_, i) => adiante(S, step(now, i + 1), P)), tem = M.some(x => x.total > 0), semDia = S.moneyL.some(l => l.kind === 'out' && l.day);
   if (!tem) return monthsWith(S).length ? html`<section class="adi"><h2>Próximos meses</h2><p class="soft">Ainda não há parcelas nem contas com vencimento. Elas aparecem aqui quando você traz um extrato ou uma fatura com parcelas, ou diz o dia de cada conta.</p><div class="row"><button type="button" class="btn sm ghost" onClick=${() => openSheet('money', { preset: { kind: 'out', bill: true } })}>Adicionar conta</button><button type="button" class="btn sm ghost" onClick=${() => openSheet('gasto', {})}>Anotar compra parcelada</button></div></section>` : null;
   const V = M.slice(0, tudo ? 12 : 6), top = Math.max(1, ...V.map(x => x.total)), renda = rendaDe(S, V[0].m), K = COR.filter(([k]) => V.some(x => x[k] > 0));
-  return html`<section class="adi"><h2>Próximos meses</h2><p class="soft">O que já tem data para sair${renda ? html`. ${cap(nameM(V[0].m))} começa com <b class="ink">${Math.round(V[0].total / renda * 100)}%</b> da renda comprometida` : ''}. ${semDia ? 'Mercado, lazer e outros gastos do dia a dia não entram.' : 'Diga o dia das contas da casa para elas entrarem aqui também.'}</p>
+  return html`<section class="adi"><h2>Próximos meses</h2><p class="soft">${m < now ? 'De hoje em diante, o que já tem data para sair' : 'O que já tem data para sair'}${renda ? html`. ${cap(nameM(V[0].m))} começa com <b class="ink">${Math.round(V[0].total / renda * 100)}%</b> da renda comprometida` : ''}. ${semDia ? 'Mercado, lazer e outros gastos do dia a dia não entram.' : 'Diga o dia das contas da casa para elas entrarem aqui também.'}</p>
     ${K.length > 1 ? html`<ul class="flg">${K.map(([k, t, c]) => html`<li key=${k}><i class=${c}></i>${t}</li>`)}</ul>` : null}
     <ul class="adl">${V.map(x => html`<li key=${x.m}><button type="button" aria-expanded=${ab === x.m ? 'true' : 'false'} disabled=${!x.total} onClick=${() => { buzz(4); setAb(ab === x.m ? null : x.m); }}><span>${cap(nameM(x.m))}</span><i class="adb" role="img" aria-label=${K.filter(([k]) => x[k]).map(([k, t]) => `${t}: ${brl(x[k])}`).join('; ') || 'nada marcado'}>${K.map(([k, t, c]) => x[k] > 0 ? html`<u class=${c} title=${`${t}: ${brl(x[k])}`} style=${{ width: `${x[k] / top * 100}%` }}></u>` : null)}</i><b>${x.total ? brl(x.total) : 'nada'}</b>${x.total ? html`<${Icon} n="dir" s=${16}/>` : html`<span></span>`}</button>
       ${ab === x.m ? html`<div class="adx"><ul class="adi2">${x.L.map(Item)}</ul>${go && x.m !== m ? html`<button type="button" class="mini" onClick=${() => go(x.m)}>Abrir ${nameM(x.m)}</button>` : null}</div>` : null}</li>`)}</ul>
     <button type="button" class="btn sm ghost" onClick=${() => setT(!tudo)}>${tudo ? 'Ver seis meses' : 'Ver doze meses'}</button></section>`;
 }
-export function Parcelas() {
-  const L = parcelas(get()), sum = L.reduce((a, x) => a + x.sum, 0), per = adiante(get(), step(today().slice(0, 7), 1), L).parcela; if (!L.length) return null;
-  return html`<section><div class="sh"><h2>Parcelas em aberto</h2></div><p class="soft"><b class="ink">${brl(sum)}</b> já comprometidos${per ? html`, ${brl(per)} no mês que vem` : ''}.</p><ul class="parc">${L.map(x => html`<li key=${x.k}><button type="button" onClick=${() => openSheet('gasto', { id: x.i, m: x.m })}><b>${x.t}</b><span>${brl(x.v, 2)}</span><i class="pd" role="img" aria-label=${`${x.paid} de ${x.of} pagas`}>${Array.from({ length: Math.min(24, x.of) }, (_, i) => html`<u class=${i < x.paid / x.of * Math.min(24, x.of) ? 'on' : ''}></u>`)}</i><small>${x.paid} de ${x.of} pagas, ${x.left === 1 ? 'falta 1' : `faltam ${x.left}`}: ${brl(x.sum)} até ${nameM(x.end.slice(0, 7))}${x.visto && x.paid > x.visto ? `. Conta pela data: a última que vi foi a ${x.visto}, em ${nameM(x.m)}` : ''}</small></button></li>`)}</ul></section>`;
-}
-
 // ---------- como o mês fecha ----------
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 export function closing(S, m) {

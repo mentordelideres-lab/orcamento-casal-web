@@ -23,7 +23,7 @@ export function encaixa(spend, L, { fat, uid, im }) {
   return { spend: s, add, dup, tira };
 }
 export const mudou = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(m => a[m] !== b[m]).map(m => ['spend', m, b[m]?.rows?.length ? b[m] : null]);
-export const ficha = (nome, at, fat, tira) => ({ f: String(nome || '').slice(0, 80), at, ...(fat?.total ? { tot: fat.total } : {}), ...(fat?.due ? { due: fat.due } : {}), ...(tira?.length ? { tira } : {}) });
+export const ficha = (nome, at, fat, tira) => ({ f: String(nome || '').slice(0, 80), at, ...(fat?.total ? { tot: fat.total } : {}), ...(fat?.due ? { due: fat.due } : {}), ...(fat?.open ? { ab: true } : {}), ...(tira?.length ? { tira } : {}) });
 export const guarda = (velhas, novas) => ({ ...Object.fromEntries(Object.entries(velhas || {}).slice(-59)), ...novas });
 // Apagar uma fatura devolve o pagamento do extrato, se o extrato ainda estiver aqui.
 export function devolve(S, b, vivo) {

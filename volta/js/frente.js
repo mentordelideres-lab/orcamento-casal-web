@@ -5,7 +5,8 @@ import { today, fmt } from './dates.js';
 import { brl, ALL } from './model.js';
 import { plain, catOf, parcelaDe, ehFatura } from './leitor.js';
 import { nome } from './papel.js';
-import { step, nameM, COR, parcelas, adiante } from './contas.js';
+import { step, nameM, COR, adiante } from './contas.js';
+import { parcelas } from './parcelas.js';
 
 const p2 = n => String(n).padStart(2, '0'), r2 = v => Math.round(v * 100) / 100, plu = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const AUTO = /\b(deb(ito)?\.? ?(aut(om(atico)?)?|em conta|autorizado)|da\b(?= )|deb\.? ?cta)\b/, CONTA = /\b(aluguel|condominio|energia|enel|cemig|copel|cpfl|equatorial|celpe|coelba|cosern|energisa|light|agua|esgoto|sabesp|cagece|sanepar|copasa|embasa|comgas|internet|vivo|claro|tim|telefonica|seguro|unimed|hapvida|amil|bradesco saude|sulamerica|plano de saude|mensalidade|escola|colegio|faculdade|universidade|academia|smart ?fit|netflix|spotify|disney|globoplay|iptu|tarifa|cesta|pacote de? ?serv\w*|anuidade|previdencia|diarista)\b/;

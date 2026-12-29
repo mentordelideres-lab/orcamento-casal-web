@@ -6,7 +6,8 @@ import { brl, num, parseNum, spent, cash, uid, ALL } from './model.js';
 import { CATS, catOf, catR, FATC, plain } from './leitor.js';
 import { TrazerBtn } from './trazer.js';
 import { buzz } from './fx.js';
-import { step, nameM as nm, planCat, monthsWith, limitsOf, Contas, Parcelas, Adiante, adiante, parcelas, Item, Fecha, Mudou, csv } from './contas.js';
+import { step, nameM as nm, planCat, monthsWith, limitsOf, Contas, Adiante, adiante, Item, Fecha, Mudou, csv } from './contas.js';
+import { parcelas, Parcelas } from './parcelas.js';
 import { saveFile } from './sheets.js';
 
 const nameM = (m, y) => nm(m, y);
@@ -36,7 +37,7 @@ export function Mes({ tabs }) {
     <div class="wrap stack real">${fut?.total ? html`<section><h2>Já comprometido em ${nameM(m, y)}</h2><ul class="adi2">${fut.L.map(Item)}</ul></section>` : null}<${Fecha} m=${m}/><${Adiante} m=${m} go=${v => { go(v); window.scrollTo({ top: 0, behavior: 'smooth' }); }}/>
       <div class="rgrid"><section><div class="sh"><h2>Para onde foi</h2><button class="btn sm ghost" onClick=${() => openSheet('limites', {})}>${Object.keys(lim).length ? 'Mudar limites' : 'Definir limites'}</button></div>${over.length ? html`<p class="ovl"><${Icon} n="alerta" s=${18}/>${over.length === 1 ? `${over[0][0]} passou do limite.` : `${over.length} categorias passaram do limite.`}</p>` : null}
         ${C.length ? html`<${Flip} class="cats">${C.map(([c, v]) => html`<li key=${c} data-k=${c}><button class=${cx(cat === c && 'on', cat && cat !== c && 'dim')} aria-pressed=${cat === c ? 'true' : 'false'} onClick=${() => pick(c)}><span>${c}</span><b>${brl(v)}</b>${c === FATC ? html`<small>Traga a fatura para ver as compras no lugar deste valor</small>` : null}<div class="cb2"><i class=${cx(ref[c] && v > ref[c] && 'ov')} style=${{ '--v': v / mx }}></i>${ref[c] ? html`<u style=${{ left: `${ref[c] / mx * 100}%` }} title=${`${lim[c] ? 'Limite' : 'Planejado'}: ${brl(ref[c])}`}></u>` : null}</div>${ref[c] ? html`<small class=${cx(v > ref[c] && 'ov')}>${v > ref[c] ? `${brl(v - ref[c])} acima do ${lim[c] ? 'limite' : 'plano'}` : lim[c] ? `cabem ${brl(ref[c] - v)} no limite de ${brl(ref[c])}` : `de ${brl(ref[c])} planejados`}</small>` : null}</button></li>`)}<//>` : html`<p class="soft">Sem gastos em ${nameM(m, y)}. Traga o extrato ou anote o primeiro.</p>`}</section>
-        <div class="stk2"><${Contas} m=${m}/><${Parcelas}/><${Mudou} m=${m} onCat=${pick}/></div></div>
+        <div class="stk2"><${Contas} m=${m}/><${Parcelas} m=${m} go=${go}/><${Mudou} m=${m} onCat=${pick}/></div></div>
       ${rows.length ? html`<section><div class="sh"><h2>${cat || 'Lançamentos'}</h2>${cat ? html`<button class="mini" onClick=${() => setCat('')}>Ver todas as categorias</button>` : null}</div><ul class="tx">${show.map(r => html`<li key=${r.i}><button onClick=${() => openSheet('gasto', { id: r.i, m })}><time datetime=${r.d}>${fmt.short(r.d).replace(' de ', ' ')}</time><span>${r.t}<small>${catR(r)}${r.p && !/\d\s*\/\s*\d/.test(r.t) ? `, parcela ${r.p}` : ''}${r.o ? `, comprado em ${fmt.short(r.o).replace(' de ', ' ')}` : ''}</small></span><b class=${cx(r.k === 'in' && 'in')}>${r.k === 'in' ? '+' : ''}${brl(r.v, 2)}</b></button></li>`)}</ul>${rows.length > show.length ? html`<button class="btn sm ghost" onClick=${() => setAll(true)}>Ver todos os ${rows.length}</button>` : null}</section>` : null}
       ${has.length ? html`<div class="row"><button class="btn sm ghost" onClick=${() => openSheet('media', {})}><${Icon} n="ia" s=${16}/>Usar isto para planejar ${y}</button><button class="btn sm ghost" onClick=${() => saveFile(`realizario-gastos-${today()}.csv`, csv(S), 'text/csv')}><${Icon} n="baixar" s=${16}/>Baixar planilha</button></div>` : null}</div>`;
 }

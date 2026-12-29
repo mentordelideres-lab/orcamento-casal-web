@@ -28,8 +28,9 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/leitor.js`: entende o que vem de fora (texto colado, `.xlsx`, `.csv`, `.ofx`, `.zip`, quadro do Trello em `.json`) e sugere o destino, no próprio aparelho.
 - `js/papel.js`: PDF e foto. O texto do PDF é lido no aparelho com o [pdf.js](https://mozilla.github.io/pdf.js/) (`js/pdf`, Apache 2.0, carregado só quando precisa). Foto e PDF escaneado são lidos pelo Claude, quando a pessoa pede.
 - `js/trazer.js`: tela de importação, com revisão antes de salvar, sem repetir o que já existe.
+- `js/parcelas.js`: compras parceladas mês a mês. Junta as parcelas da mesma compra em faturas diferentes (data da compra, valor e número de vezes; o nome da loja pode mudar), diz qual cai em cada mês e quantas faltam. Parcela que não está em nenhuma fatura aparece como previsão, e compra que some de duas faturas seguidas para de ser prevista.
 - `js/gastos.js`: gastos de verdade por mês e categoria, comparados com o plano.
-- `js/contas.js`: contas com vencimento, parcelas, limites, previsão do mês, reserva de emergência e planilha. `parcelas` olha cada cartão separado. `adiante` diz o que já está comprometido em um mês: parcelas, contas com vencimento e agendados. Gasto do dia a dia não entra.
+- `js/contas.js`: contas com vencimento, parcelas, limites, previsão do mês, reserva de emergência e planilha. `adiante` diz o que já está comprometido em um mês: parcelas, contas com vencimento e agendados. Gasto do dia a dia não entra.
 - `js/frente.js`: na conferência do extrato, mostra parcelas pagas e que faltam, contas que se repetem e agendados. Parcela só vale com o número escrito (`parcelaDe`, em `leitor.js`); "PIX ANA 03/12" é um dia, não a parcela 3 de 12. Conta que se repete é sugestão, e a pessoa marca.
 - `js/zap.js`: mensagens prontas para o WhatsApp e avisos em `.ics`. Nada é enviado sozinho.
 - `js/fx.js`: movimento, arrastar, deslizar e comemorações. Tudo respeita "reduzir movimento" do aparelho.
