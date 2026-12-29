@@ -1,27 +1,2 @@
-// Os 7 primeiros passos: o que já foi feito, o que cada um abre e o cartão em Hoje. As telas do guia moram em guia.js.
-import { html, Icon, cx, foca } from './ui.js';
-import { env, cfg, openSheet, closeSheet } from './store.js';
-import { today, diff, dow, addDays } from './dates.js';
-import { SETE } from './passos.js';
-
-const vai = h => () => { closeSheet(); location.hash = h; };
-const FEITO = {
-  dinheiro: S => Object.values(S.spend).some(m => m.rows?.length) || S.moneyL.length > 0, agenda: S => S.cfg.places?.length > 0 || Object.keys(S.raw.agenda || {}).length > 0,
-  metas: S => S.goalsL.length > 0, habito: S => S.habitsL.length > 0, cabeca: S => S.listsL.some(l => l.items.length) || S.tasksL.length >= 5, avisos: S => !!S.cfg.avisos?.em, semana: S => Object.values(S.reviews).some(r => r.focus?.length),
-};
-export const ABRE = {
-  dinheiro: () => openSheet('trazer', { to: 'gasto' }), agenda: S => openSheet(S.cfg.places?.length ? 'agendas' : 'feriados'), metas: vai('metas'), habito: vai('habitos'), cabeca: () => openSheet('trazer'), avisos: () => openSheet('avisos'), semana: () => openSheet('review', { d: dow(today()) < 3 ? addDays(today(), -7) : today(), so: true }),
-};
-export const passos = S => SETE.map(x => ({ ...x, ok: !!FEITO[x.k](S) }));
-const some = p => { foca('#conteudo'); cfg(p); };
-
-// O cartão em Hoje. Aparece nas duas primeiras semanas, um passo por vez, e some quando tudo está feito.
-export function comeca(S) {
-  const c = S.cfg, n = today(), uso = c.desde ? diff(c.desde, n) : 99; if (env.mode === 'demo' || c.guiaFim || uso > 14 || c.guiaNao === n) return null;
-  const P = passos(S), f = P.filter(x => x.ok).length, x = P.find(x => !x.ok);
-  if (!x) return html`<section class="nudge comeca"><div><h2>Seu ${c.year} está montado</h2><p>Os sete passos estão feitos. Para comemorar, leve o ano para a parede: um calendário com os seus feriados, férias e datas.</p></div><div class="row"><button class="btn dark" onClick=${() => openSheet('parede')}><${Icon} n="ano" s=${18}/>Fazer meu calendário</button><button class="mini" onClick=${() => some({ guiaFim: n })}>Fechar</button></div></section>`;
-  return html`<section class="nudge comeca"><div><small>${f ? `${f} de 7 passos feitos` : 'Primeiros 7 passos'}</small><div class="p7" aria-hidden="true">${P.map(y => html`<i class=${cx(y.ok && 'on', y === x && 'eu')}></i>`)}</div><h2>${x.t}</h2><p>${x.p}</p></div><div class="row"><button class="btn dark" onClick=${() => ABRE[x.k](S)}>${x.b}</button><button class="mini" onClick=${() => openSheet('guia')}>Ver os 7 passos</button><button class="mini" onClick=${() => some({ guiaNao: n })}>Hoje não</button></div></section>`;
-}
-// Quem acabou de comprar vê as boas-vindas uma vez. Quem usa há duas semanas pode dar a sua opinião.
-export const devoBoas = S => env.site && env.mode === 'cloud' && env.conta?.situacao === 'ativa' && !env.conta.dono && !S.cfg.bemvindo;
-export const devoPedir = S => { const c = S.cfg, n = today(); return env.site && env.mode === 'cloud' && env.conta && !env.conta.dono && !env.conta.avaliacao && c.desde && diff(c.desde, n) >= 14 && !(c.semNota && diff(c.semNota, n) < 60); };
+/*! Realizário. Todos os direitos reservados. Programa protegido pela Lei 9.609/98. */
+import{html as r,Icon as h,cx as f,foca as v}from"./ui.js";import{env as s,cfg as b,openSheet as t,closeSheet as k}from"./store.js";import{today as c,diff as l,dow as $,addDays as w}from"./dates.js";import{SETE as x}from"./passos.js";const u=o=>()=>{k(),location.hash=o},C={dinheiro:o=>Object.values(o.spend).some(e=>e.rows?.length)||o.moneyL.length>0,agenda:o=>o.cfg.places?.length>0||Object.keys(o.raw.agenda||{}).length>0,metas:o=>o.goalsL.length>0,habito:o=>o.habitsL.length>0,cabeca:o=>o.listsL.some(e=>e.items.length)||o.tasksL.length>=5,avisos:o=>!!o.cfg.avisos?.em,semana:o=>Object.values(o.reviews).some(e=>e.focus?.length)},F={dinheiro:()=>t("trazer",{to:"gasto"}),agenda:o=>t(o.cfg.places?.length?"agendas":"feriados"),metas:u("metas"),habito:u("habitos"),cabeca:()=>t("trazer"),avisos:()=>t("avisos"),semana:()=>t("review",{d:$(c())<3?w(c(),-7):c(),so:!0})},L=o=>x.map(e=>({...e,ok:!!C[e.k](o)})),g=o=>{v("#conteudo"),b(o)};function N(o){const e=o.cfg,a=c(),p=e.desde?l(e.desde,a):99;if(s.mode==="demo"||e.guiaFim||p>14||e.guiaNao===a)return null;const d=L(o),m=d.filter(i=>i.ok).length,n=d.find(i=>!i.ok);return n?r`<section class="nudge comeca"><div><small>${m?`${m} de 7 passos feitos`:"Primeiros 7 passos"}</small><div class="p7" aria-hidden="true">${d.map(i=>r`<i class=${f(i.ok&&"on",i===n&&"eu")}></i>`)}</div><h2>${n.t}</h2><p>${n.p}</p></div><div class="row"><button class="btn dark" onClick=${()=>F[n.k](o)}>${n.b}</button><button class="mini" onClick=${()=>t("guia")}>Ver os 7 passos</button><button class="mini" onClick=${()=>g({guiaNao:a})}>Hoje não</button></div></section>`:r`<section class="nudge comeca"><div><h2>Seu ${e.year} está montado</h2><p>Os sete passos estão feitos. Para comemorar, leve o ano para a parede: um calendário com os seus feriados, férias e datas.</p></div><div class="row"><button class="btn dark" onClick=${()=>t("parede")}><${h} n="ano" s=${18}/>Fazer meu calendário</button><button class="mini" onClick=${()=>g({guiaFim:a})}>Fechar</button></div></section>`}const P=o=>s.site&&s.mode==="cloud"&&s.conta?.situacao==="ativa"&&!s.conta.dono&&!o.cfg.bemvindo,z=o=>{const e=o.cfg,a=c();return s.site&&s.mode==="cloud"&&s.conta&&!s.conta.dono&&!s.conta.avaliacao&&e.desde&&l(e.desde,a)>=14&&!(e.semNota&&l(e.semNota,a)<60)};export{F as ABRE,N as comeca,P as devoBoas,z as devoPedir,L as passos};

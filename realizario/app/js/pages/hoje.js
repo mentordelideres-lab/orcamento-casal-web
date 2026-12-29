@@ -1,142 +1,52 @@
-import { html, useState, useEffect, useRef, Icon, IconBtn, Check, Task, Face, AutoText, Dial, cx, useWidth, Flip, Num } from '../ui.js';
-import { gaps, clock, hhm, mins } from '../agenda.js';
-import { kindText } from '../feriados.js';
-import { Recado } from '../ritmo.js';
-import { swipe, buzz } from '../fx.js';
-import { bills, dueSoon, whenDue, pay } from '../contas.js';
-import { get, ui, env, cfg, ping, dayPatch, write, openSheet, toast } from '../store.js';
-import { today, addDays, diff, fmt, cap, ymd, yearDays, holidayOn, rel, parseQuick } from '../dates.js';
-import { habitDue, mark, weekCount, habitPlan, areaColor, MOODS, dayStat, hm, load, capFor, uid, brl } from '../model.js';
-
-export function toggleHabit(h, d, v) {
-  const S = get(), cur = mark(S.days, h, d), nv = v ?? (cur ? 0 : 1);
-  dayPatch(d, { h: { ...(S.days[d]?.h || {}), [h.id]: nv } });
-}
-export function addTask(text, o = {}) {
-  const q = parseQuick(text), S = get(), id = uid();
-  const t = { title: q.title, date: q.date ?? o.date ?? null, time: q.time || o.time || null, mins: q.mins || 30, done: false, top: false, area: o.area || '', goalId: o.goalId || null, stepId: o.stepId || null, note: '', at: Date.now() };
-  write([['tasks', id, t]], o.quiet ? null : `Anotado ${t.date ? 'para ' + (diff(today(), t.date) < 2 && t.date >= today() ? rel(t.date) : fmt.day(t.date)) : 'sem data'}.`);
-  return id;
-}
-export function AddLine({ date, placeholder, label }) {
-  const [v, set] = useState('');
-  return html`<form class="addline" onSubmit=${e => { e.preventDefault(); if (v.trim()) { addTask(v, { date, quiet: parseQuick(v).date == null || parseQuick(v).date === date }); set(''); } }}>
-    <${Icon} n="mais"/><input aria-label=${label || 'Nova tarefa'} name="nova-tarefa" autocomplete="off" placeholder=${placeholder} value=${v} onInput=${e => set(e.target.value)}/>${v.trim() ? html`<button class="btn sm">Adicionar</button>` : null}</form>`;
-}
-
-let beep; // cronômetro fica fora da tela para continuar ao trocar de página
-export const focus = { len: 25, end: 0, left: 25 * 60, on: false, what: '' };
-let iv;
-const tick = () => {
-  focus.left = Math.max(0, Math.round((focus.end - Date.now()) / 1000));
-  if (!focus.left) {
-    clearInterval(iv); focus.on = false; const d = today(), S = get();
-    dayPatch(d, { focus: (S.days[d]?.focus || 0) + focus.len }); toast(`${focus.len} minutos de foco completos. Respire um pouco.`);
-    try { const o = beep.createOscillator(), g = beep.createGain(); o.frequency.value = 660; g.gain.setValueAtTime(.12, beep.currentTime); g.gain.exponentialRampToValueAtTime(.001, beep.currentTime + 1.4); o.connect(g).connect(beep.destination); o.start(); o.stop(beep.currentTime + 1.4); } catch (e) { /* sem som */ }
-    focus.left = focus.len * 60;
-  }
-  ping();
-};
-const start = () => { try { beep ||= new AudioContext(); beep.resume(); } catch (e) { /* sem som */ } focus.on = true; focus.end = Date.now() + focus.left * 1000; clearInterval(iv); iv = setInterval(tick, 500); ping(); };
-const pause = () => { clearInterval(iv); focus.on = false; ping(); };
-const setLen = n => { pause(); focus.len = n; focus.left = n * 60; ping(); };
-function Focus({ tasks }) {
-  const m = String(Math.floor(focus.left / 60)).padStart(2, '0'), s = String(focus.left % 60).padStart(2, '0'), p = 1 - focus.left / (focus.len * 60), tot = get().days[today()]?.focus || 0;
-  return html`<section class="focus" aria-label="Cronômetro de foco" style=${{ '--p': p }}>
-    <h2>Foco</h2><div class="clock" role="timer" aria-label=${`${m}:${s}`}>${[...m].map(c => html`<span>${c}</span>`)}<i>:</i>${[...s].map(c => html`<span>${c}</span>`)}</div>
-    <select aria-label="Em que você vai focar" name="foco-tarefa" value=${focus.what} onChange=${e => { focus.what = e.target.value; ping(); }}><option value="">Escolher tarefa…</option>${tasks.filter(t => !t.done).map(t => html`<option value=${t.id} selected=${t.id === focus.what}>${t.title}</option>`)}</select>
-    <div class="row"><button class="btn dark" onClick=${focus.on ? pause : start}><${Icon} n=${focus.on ? 'pausa' : 'play'} s=${18} fill/>${focus.on ? 'Pausar' : focus.left < focus.len * 60 ? 'Continuar' : 'Começar'}</button>
-    ${focus.left < focus.len * 60 ? html`<${IconBtn} n="reiniciar" label="Zerar cronômetro" onClick=${() => setLen(focus.len)}/>` : [15, 25, 50].map(n => html`<button class=${cx('mini', n === focus.len && 'on')} aria-pressed=${n === focus.len ? 'true' : 'false'} onClick=${() => setLen(n)}>${n}min</button>`)}</div>
-    ${tot ? html`<p>${hm(tot)} de foco hoje</p>` : null}</section>`;
-}
-
-// ---------- a fita do dia: um traço a cada 15 minutos ----------
-const isWork = (S, d, m) => new Date(d + 'T12:00').getDay() % 6 && !(holidayOn(d)?.kind && holidayOn(d).kind !== 'fac') && m >= mins(S.cfg.workA) && m < mins(S.cfg.workB);
-const openBlock = b => openSheet(b[2].type, { id: b[2].id });
-const colorOf = b => b[2].type === 'task' ? (b[2].area ? `var(--d-${b[2].area})` : '#FFC62E') : b[2].color;
-export function DayStrip({ d }) {
-  const S = get(), [ref, w] = useWidth(), [hov, set] = useState(null), B = S.blocks(d), isT = d === today(), N = new Date(), now = N.getHours() * 60 + N.getMinutes(), G = useRef({}).current;
-  const a = Math.min(360, ...B.map(b => Math.floor(b[0] / 60) * 60), isT ? Math.floor(now / 60) * 60 : 360), stp = w > 560 ? 10 : 15, n = (1440 - a) / stp, x = m => (m - a) / (1440 - a) * (w - 16) + 8, H = 62;
-  const at = e => { const b = ref.current.getBoundingClientRect(), m = Math.max(a, Math.min(1439, a + (e.clientX - b.left - 8) / (w - 16) * (1440 - a))); return { m, b: B.find(z => m >= z[0] - 3 && m < z[1] + 3) }; };
-  const free = m => { const nx = B.find(b => b[0] > m); return nx ? `Livre até ${clock(nx[0])}` : 'Livre até o fim do dia'; }, slot = m => Math.floor(m / 15) * 15;
-  const ticks = w ? Array.from({ length: n }, (_, i) => { const m = a + i * stp, b = B.find(z => z[0] < m + stp && z[1] > m), h = b ? 44 : isWork(S, d, m) ? 9 : 17; return html`<rect key=${m} x=${x(m)} y=${H - h} width=${stp === 10 ? 3.4 : 4} height=${h} rx="2" fill=${b ? colorOf(b) : '#fff'} opacity=${(isT && m + stp < now ? .38 : 1) * (b ? 1 : .42)}/>`; }) : null;
-  return html`<div class="strip2" ref=${ref} style=${{ touchAction: 'pan-y' }} onPointerMove=${e => { if (e.pointerType === 'mouse' || G.on) set(at(e)); }} onPointerDown=${e => { G.on = true; set(at(e)); }} onPointerUp=${() => { G.on = false; }} onPointerLeave=${() => { G.on = false; set(null); }} onClick=${e => { const p = at(e); if (p.b) openBlock(p.b); else if (d >= today() && !(isT && p.m < now)) openSheet('quick', { date: d, time: hhm(slot(p.m)) }); }}>
-    <svg width=${w || 10} height=${H + 24} role="img" aria-label=${B.length ? B.map(b => `${clock(b[0])}: ${b[2].t}`).join('; ') : 'Nenhuma hora marcada'}>${ticks}
-      ${[6, 9, 12, 15, 18, 21].filter(h => h * 60 >= a).map(h => html`<text x=${x(h * 60) + 2} y=${H + 19} text-anchor=${h * 60 - a < 30 ? 'start' : 'middle'}>${h}h</text>`)}
-      ${hov ? html`<rect x=${x(hov.m) - 1} y="0" width="2" height=${H} rx="1" fill="#fff"/>` : null}
-      ${isT && w ? html`<g transform=${`translate(${x(now)} 0)`}><rect x="-1.5" y="6" width="3" height=${H - 6} rx="1.5" fill="#FFC62E"/><circle class="pulse2" cy="8" r="8" fill="#FFC62E"/><circle cy="8" r="7" fill="#FFC62E"/></g>` : null}</svg>
-    ${hov ? html`<div class="tip up" style=${{ left: `${Math.max(100, Math.min(w - 100, x(hov.m)))}px` }}><b>${hov.b ? hov.b[2].t : clock(slot(hov.m))}</b><span>${hov.b ? `${clock(hov.b[0])} às ${clock(hov.b[1] % 1440)}` : free(hov.m)}</span>${!hov.b && !(isT && hov.m < now) ? html`<span>Toque para marcar algo</span>` : null}</div>` : null}</div>`;
-}
-function dayLine(S, d) { // o dia em uma frase
-  const B = S.blocks(d).filter(b => b[2].type !== 'task'), N = new Date(), now = d === today() ? N.getHours() * 60 + N.getMinutes() : 0, left = B.filter(b => b[1] > now), fr = gaps(S.blocks(d).map(b => [b[0], b[1]]), Math.max(now, 480), 1320, 60).sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
-  if (!left.length) return now > 1260 ? 'O dia está fechando. Que tal registrar como foi?' : B.length ? 'Acabaram os compromissos de hoje.' : `Nenhuma hora marcada. O dia é ${d === today() ? 'todo seu' : 'livre'}.`;
-  const f = left[0]; return `${left.length === 1 ? (f[0] <= now ? 'Agora' : 'Um compromisso') : `${left.length} compromissos. ${f[0] <= now ? 'Agora' : 'O próximo'}`}: ${f[2].t}${f[0] <= now ? '' : `, às ${clock(f[0])}`}.${fr ? ` Maior respiro: ${clock(Math.ceil(fr[0] / 15) * 15)} às ${clock(fr[1])}.` : ''}`;
-}
-// Dá horário às tarefas soltas nos vãos do dia, fora do expediente. As prioridades escolhem primeiro.
-export function fitDay(d) {
-  const S = get(), N = new Date(), isT = d === today(), we = !(new Date(d + 'T12:00').getDay() % 6) || (holidayOn(d) && holidayOn(d).kind !== 'fac'), busy = S.blocks(d).filter(b => !b[2].done).map(b => [b[0], b[1]]);
-  if (!we) busy.push([mins(S.cfg.workA), mins(S.cfg.workB)]);
-  const st = Math.max(isT ? Math.ceil((N.getHours() * 60 + N.getMinutes() + 5) / 15) * 15 : 0, we ? 540 : 420), ts = (S.tasksBy[d] || []).filter(t => !t.done && !t.time).sort((a, b) => (b.top ? 1 : 0) - (a.top ? 1 : 0)), ops = []; let no = 0;
-  for (const t of ts) { const g = gaps(busy, st, 1350, t.mins || 30)[0]; if (!g) { no++; continue; } const m = Math.ceil(g[0] / 5) * 5; busy.push([m, m + (t.mins || 30) + 10]); ops.push(['tasks', t.id, { ...t, time: hhm(m) }]); }
-  if (!ops.length) return toast('Não sobrou espaço livre neste dia. Tente mover algo para amanhã.');
-  write(ops, `${ops.length === 1 ? 'Uma tarefa ganhou' : `${ops.length} tarefas ganharam`} horário${no ? `. ${no} não ${no === 1 ? 'coube' : 'couberam'}` : ''}.`); buzz(15);
-}
-
-// Dia que passou do que cabe: o que pode ir para o dia seguinte, começando pelo que não é prioridade nem tem hora.
-export function sobra(S, d) {
-  const ts = S.tasksBy[d] || [], c = capFor(S, d); let v = load(ts); if (d < today() || v <= c) return [];
-  const L = []; for (const t of ts.filter(t => !t.done && !t.time).sort((a, b) => (a.top ? 1 : 0) - (b.top ? 1 : 0) || (b.at || 0) - (a.at || 0))) { if (v <= c) break; L.push(t); v -= t.mins || 30; } return L;
-}
-const alivia = (d, L) => { write(L.map(t => ['tasks', t.id, { ...t, date: addDays(d, 1) }]), `${L.length === 1 ? 'Uma tarefa foi' : `${L.length} tarefas foram`} para ${d === today() ? 'amanhã' : fmt.day(addDays(d, 1))}.`); buzz(10); };
-
-const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
-
-export function Hoje() {
-  const S = get(), d = ui.date, now = today(), y = S.cfg.year, n = diff(ymd(y, 0, 1), d) + 1, N = yearDays(y), D = S.days[d] || {}, isT = d === now, fut = d > now;
-  const ts = S.tasksBy[d] || [], hs = S.habitsL.filter(h => habitDue(h, d)), st = dayStat(S, d), ld = load(ts), cheio = sobra(S, d);
-  const late = isT ? S.tasksL.filter(t => t.date && t.date < now && !t.done && diff(t.date, now) < 60) : [];
-  const evs = S.eventsL.filter(e => e.start <= d && e.end >= d), hol = holidayOn(d), cals = S.calBy[d] || [], nowM = new Date().getHours() * 60 + new Date().getMinutes(), care = S.careL.filter(c => isT ? c.due <= addDays(d, 7) : c.due === d), due = isT ? dueSoon(S) : bills(S, d.slice(0, 7)).filter(b => b.d === d && !b.pay);
-  const pick = x => { ui.date = x; ping(); };
-  const moveAll = (to, msg) => write(late.map(t => ['tasks', t.id, to === undefined ? null : { ...t, date: to }]), msg);
-  return html`<div class="page hoje">
-    <section class="field jab hero"><${Dial} sel=${d} onPick=${pick}>
-      <h1>${isT ? `${hello()}${S.cfg.name ? ', ' + S.cfg.name : ''}` : cap(fmt.wdl(d))}</h1>
-      <p class="sub">${isT ? cap(fmt.full(d)) : fmt.day(d)}</p>
-      <div class="daynav"><${IconBtn} n="esq" label="Dia anterior" onClick=${() => pick(addDays(d, -1))}/>
-        <button class="pill" onClick=${() => pick(now)}>${n < 1 ? (n === 0 ? `Falta 1 dia para ${y}` : `Faltam ${1 - n} dias para ${y}`) : n > N ? `${y} completo` : `Dia ${n} de ${N}`}</button>
-        <${IconBtn} n="dir" label="Próximo dia" onClick=${() => pick(addDays(d, 1))}/></div>
-      ${isT ? null : html`<button class="link" onClick=${() => pick(now)}>Voltar para hoje</button>`}
-    <//><div class="wrap dayw"><${DayStrip} d=${d}/><p>${dayLine(S, d)}</p></div></section>
+/*! Realizário. Todos os direitos reservados. Programa protegido pela Lei 9.609/98. */
+import{html as i,useState as X,useRef as ca,Icon as A,IconBtn as E,Check as da,Task as $a,Face as ua,AutoText as Z,Dial as ma,cx as H,useWidth as pa,Flip as fa}from"../ui.js";import{gaps as J,clock as w,hhm as K,mins as B}from"../agenda.js";import{kindText as ha}from"../feriados.js";import{Recado as ga}from"../ritmo.js";import{swipe as ba,buzz as G}from"../fx.js";import{bills as va,dueSoon as ka,whenDue as ya,pay as wa}from"../contas.js";import{get as P,ui as Y,env as aa,cfg as Ca,ping as j,dayPatch as T,write as R,openSheet as q,toast as ea}from"../store.js";import{today as y,addDays as I,diff as Q,fmt as F,cap as ta,ymd as xa,yearDays as Da,holidayOn as N,rel as oa,parseQuick as V}from"../dates.js";import{habitDue as Ma,mark as na,weekCount as Ta,habitPlan as Sa,areaColor as sa,MOODS as Aa,dayStat as Ba,hm as W,load as la,capFor as Pa,uid as qa,brl as Fa}from"../model.js";function _(t,e,o){const l=P(),s=na(l.days,t,e),n=o??(s?0:1);T(e,{h:{...l.days[e]?.h||{},[t.id]:n}})}function ja(t,e={}){const o=V(t),l=P(),s=qa(),n={title:o.title,date:o.date??e.date??null,time:o.time||e.time||null,mins:o.mins||30,done:!1,top:!1,area:e.area||"",goalId:e.goalId||null,stepId:e.stepId||null,note:"",at:Date.now()};return R([["tasks",s,n]],e.quiet?null:`Anotado ${n.date?"para "+(Q(y(),n.date)<2&&n.date>=y()?oa(n.date):F.day(n.date)):"sem data"}.`),s}function Ea({date:t,placeholder:e,label:o}){const[l,s]=X("");return i`<form class="addline" onSubmit=${n=>{n.preventDefault(),l.trim()&&(ja(l,{date:t,quiet:V(l).date==null||V(l).date===t}),s(""))}}>
+    <${A} n="mais"/><input aria-label=${o||"Nova tarefa"} name="nova-tarefa" autocomplete="off" placeholder=${e} value=${l} onInput=${n=>s(n.target.value)}/>${l.trim()?i`<button class="btn sm">Adicionar</button>`:null}</form>`}let x;const r={len:25,end:0,left:1500,on:!1,what:""};let z;const Ha=()=>{if(r.left=Math.max(0,Math.round((r.end-Date.now())/1e3)),!r.left){clearInterval(z),r.on=!1;const t=y(),e=P();T(t,{focus:(e.days[t]?.focus||0)+r.len}),ea(`${r.len} minutos de foco completos. Respire um pouco.`);try{const o=x.createOscillator(),l=x.createGain();o.frequency.value=660,l.gain.setValueAtTime(.12,x.currentTime),l.gain.exponentialRampToValueAtTime(.001,x.currentTime+1.4),o.connect(l).connect(x.destination),o.start(),o.stop(x.currentTime+1.4)}catch{}r.left=r.len*60}j()},Ia=()=>{try{x||(x=new AudioContext),x.resume()}catch{}r.on=!0,r.end=Date.now()+r.left*1e3,clearInterval(z),z=setInterval(Ha,500),j()},ia=()=>{clearInterval(z),r.on=!1,j()},ra=t=>{ia(),r.len=t,r.left=t*60,j()};function Na({tasks:t}){const e=String(Math.floor(r.left/60)).padStart(2,"0"),o=String(r.left%60).padStart(2,"0"),l=1-r.left/(r.len*60),s=P().days[y()]?.focus||0;return i`<section class="focus" aria-label="Cronômetro de foco" style=${{"--p":l}}>
+    <h2>Foco</h2><div class="clock" role="timer" aria-label=${`${e}:${o}`}>${[...e].map(n=>i`<span>${n}</span>`)}<i>:</i>${[...o].map(n=>i`<span>${n}</span>`)}</div>
+    <select aria-label="Em que você vai focar" name="foco-tarefa" value=${r.what} onChange=${n=>{r.what=n.target.value,j()}}><option value="">Escolher tarefa…</option>${t.filter(n=>!n.done).map(n=>i`<option value=${n.id} selected=${n.id===r.what}>${n.title}</option>`)}</select>
+    <div class="row"><button class="btn dark" onClick=${r.on?ia:Ia}><${A} n=${r.on?"pausa":"play"} s=${18} fill/>${r.on?"Pausar":r.left<r.len*60?"Continuar":"Começar"}</button>
+    ${r.left<r.len*60?i`<${E} n="reiniciar" label="Zerar cronômetro" onClick=${()=>ra(r.len)}/>`:[15,25,50].map(n=>i`<button class=${H("mini",n===r.len&&"on")} aria-pressed=${n===r.len?"true":"false"} onClick=${()=>ra(n)}>${n}min</button>`)}</div>
+    ${s?i`<p>${W(s)} de foco hoje</p>`:null}</section>`}const Oa=(t,e,o)=>new Date(e+"T12:00").getDay()%6&&!(N(e)?.kind&&N(e).kind!=="fac")&&o>=B(t.cfg.workA)&&o<B(t.cfg.workB),La=t=>q(t[2].type,{id:t[2].id}),Ua=t=>t[2].type==="task"?t[2].area?`var(--d-${t[2].area})`:"#FFC62E":t[2].color;function Ra({d:t}){const e=P(),[o,l]=pa(),[s,n]=X(null),c=e.blocks(t),$=t===y(),u=new Date,p=u.getHours()*60+u.getMinutes(),m=ca({}).current,h=Math.min(360,...c.map(d=>Math.floor(d[0]/60)*60),$?Math.floor(p/60)*60:360),v=l>560?10:15,C=(1440-h)/v,k=d=>(d-h)/(1440-h)*(l-16)+8,D=62,M=d=>{const g=o.current.getBoundingClientRect(),b=Math.max(h,Math.min(1439,h+(d.clientX-g.left-8)/(l-16)*(1440-h)));return{m:b,b:c.find(a=>b>=a[0]-3&&b<a[1]+3)}},O=d=>{const g=c.find(b=>b[0]>d);return g?`Livre até ${w(g[0])}`:"Livre até o fim do dia"},L=d=>Math.floor(d/15)*15,U=l?Array.from({length:C},(d,g)=>{const b=h+g*v,a=c.find(S=>S[0]<b+v&&S[1]>b),f=a?44:Oa(e,t,b)?9:17;return i`<rect key=${b} x=${k(b)} y=${D-f} width=${v===10?3.4:4} height=${f} rx="2" fill=${a?Ua(a):"#fff"} opacity=${($&&b+v<p?.38:1)*(a?1:.42)}/>`}):null;return i`<div class="strip2" ref=${o} style=${{touchAction:"pan-y"}} onPointerMove=${d=>{(d.pointerType==="mouse"||m.on)&&n(M(d))}} onPointerDown=${d=>{m.on=!0,n(M(d))}} onPointerUp=${()=>{m.on=!1}} onPointerLeave=${()=>{m.on=!1,n(null)}} onClick=${d=>{const g=M(d);g.b?La(g.b):t>=y()&&!($&&g.m<p)&&q("quick",{date:t,time:K(L(g.m))})}}>
+    <svg width=${l||10} height=${D+24} role="img" aria-label=${c.length?c.map(d=>`${w(d[0])}: ${d[2].t}`).join("; "):"Nenhuma hora marcada"}>${U}
+      ${[6,9,12,15,18,21].filter(d=>d*60>=h).map(d=>i`<text x=${k(d*60)+2} y=${D+19} text-anchor=${d*60-h<30?"start":"middle"}>${d}h</text>`)}
+      ${s?i`<rect x=${k(s.m)-1} y="0" width="2" height=${D} rx="1" fill="#fff"/>`:null}
+      ${$&&l?i`<g transform=${`translate(${k(p)} 0)`}><rect x="-1.5" y="6" width="3" height=${D-6} rx="1.5" fill="#FFC62E"/><circle class="pulse2" cy="8" r="8" fill="#FFC62E"/><circle cy="8" r="7" fill="#FFC62E"/></g>`:null}</svg>
+    ${s?i`<div class="tip up" style=${{left:`${Math.max(100,Math.min(l-100,k(s.m)))}px`}}><b>${s.b?s.b[2].t:w(L(s.m))}</b><span>${s.b?`${w(s.b[0])} às ${w(s.b[1]%1440)}`:O(s.m)}</span>${!s.b&&!($&&s.m<p)?i`<span>Toque para marcar algo</span>`:null}</div>`:null}</div>`}function za(t,e){const o=t.blocks(e).filter(u=>u[2].type!=="task"),l=new Date,s=e===y()?l.getHours()*60+l.getMinutes():0,n=o.filter(u=>u[1]>s),c=J(t.blocks(e).map(u=>[u[0],u[1]]),Math.max(s,480),1320,60).sort((u,p)=>p[1]-p[0]-(u[1]-u[0]))[0];if(!n.length)return s>1260?"O dia está fechando. Que tal registrar como foi?":o.length?"Acabaram os compromissos de hoje.":`Nenhuma hora marcada. O dia é ${e===y()?"todo seu":"livre"}.`;const $=n[0];return`${n.length===1?$[0]<=s?"Agora":"Um compromisso":`${n.length} compromissos. ${$[0]<=s?"Agora":"O próximo"}`}: ${$[2].t}${$[0]<=s?"":`, às ${w($[0])}`}.${c?` Maior respiro: ${w(Math.ceil(c[0]/15)*15)} às ${w(c[1])}.`:""}`}function Ga(t){const e=P(),o=new Date,l=t===y(),s=!(new Date(t+"T12:00").getDay()%6)||N(t)&&N(t).kind!=="fac",n=e.blocks(t).filter(m=>!m[2].done).map(m=>[m[0],m[1]]);s||n.push([B(e.cfg.workA),B(e.cfg.workB)]);const c=Math.max(l?Math.ceil((o.getHours()*60+o.getMinutes()+5)/15)*15:0,s?540:420),$=(e.tasksBy[t]||[]).filter(m=>!m.done&&!m.time).sort((m,h)=>(h.top?1:0)-(m.top?1:0)),u=[];let p=0;for(const m of $){const h=J(n,c,1350,m.mins||30)[0];if(!h){p++;continue}const v=Math.ceil(h[0]/5)*5;n.push([v,v+(m.mins||30)+10]),u.push(["tasks",m.id,{...m,time:K(v)}])}if(!u.length)return ea("Não sobrou espaço livre neste dia. Tente mover algo para amanhã.");R(u,`${u.length===1?"Uma tarefa ganhou":`${u.length} tarefas ganharam`} horário${p?`. ${p} não ${p===1?"coube":"couberam"}`:""}.`),G(15)}function Qa(t,e){const o=t.tasksBy[e]||[],l=Pa(t,e);let s=la(o);if(e<y()||s<=l)return[];const n=[];for(const c of o.filter($=>!$.done&&!$.time).sort(($,u)=>($.top?1:0)-(u.top?1:0)||(u.at||0)-($.at||0))){if(s<=l)break;n.push(c),s-=c.mins||30}return n}const Va=(t,e)=>{R(e.map(o=>["tasks",o.id,{...o,date:I(t,1)}]),`${e.length===1?"Uma tarefa foi":`${e.length} tarefas foram`} para ${t===y()?"amanhã":F.day(I(t,1))}.`),G(10)},Wa=()=>{const t=new Date().getHours();return t<5?"Boa madrugada":t<12?"Bom dia":t<18?"Boa tarde":"Boa noite"};function se(){const t=P(),e=Y.date,o=y(),l=t.cfg.year,s=Q(xa(l,0,1),e)+1,n=Da(l),c=t.days[e]||{},$=e===o,u=e>o,p=t.tasksBy[e]||[],m=t.habitsL.filter(a=>Ma(a,e)),h=Ba(t,e),v=la(p),C=Qa(t,e),k=$?t.tasksL.filter(a=>a.date&&a.date<o&&!a.done&&Q(a.date,o)<60):[],D=t.eventsL.filter(a=>a.start<=e&&a.end>=e),M=N(e),O=t.calBy[e]||[],L=new Date().getHours()*60+new Date().getMinutes(),U=t.careL.filter(a=>$?a.due<=I(e,7):a.due===e),d=$?ka(t):va(t,e.slice(0,7)).filter(a=>a.d===e&&!a.pay),g=a=>{Y.date=a,j()},b=(a,f)=>R(k.map(S=>["tasks",S.id,a===void 0?null:{...S,date:a}]),f);return i`<div class="page hoje">
+    <section class="field jab hero"><${ma} sel=${e} onPick=${g}>
+      <h1>${$?`${Wa()}${t.cfg.name?", "+t.cfg.name:""}`:ta(F.wdl(e))}</h1>
+      <p class="sub">${$?ta(F.full(e)):F.day(e)}</p>
+      <div class="daynav"><${E} n="esq" label="Dia anterior" onClick=${()=>g(I(e,-1))}/>
+        <button class="pill" onClick=${()=>g(o)}>${s<1?s===0?`Falta 1 dia para ${l}`:`Faltam ${1-s} dias para ${l}`:s>n?`${l} completo`:`Dia ${s} de ${n}`}</button>
+        <${E} n="dir" label="Próximo dia" onClick=${()=>g(I(e,1))}/></div>
+      ${$?null:i`<button class="link" onClick=${()=>g(o)}>Voltar para hoje</button>`}
+    <//><div class="wrap dayw"><${Ra} d=${e}/><p>${za(t,e)}</p></div></section>
     <div class="cols wrap">
-      <div class="main"><${Recado}/>
-        ${S.cfg.word ? html`<p class="word">${y === +d.slice(0, 4) ? 'Palavra do ano' : `Palavra de ${y}`}: <b>${S.cfg.word}</b></p>` : null}
-        ${late.length ? html`<div class="note warn"><p><b>${late.length === 1 ? 'Uma tarefa ficou' : `${late.length} tarefas ficaram`} para trás.</b> ${late.slice(0, 2).map(t => t.title).join(', ')}${late.length > 2 ? '…' : ''}</p>
-          <div class="row"><button class="btn sm" onClick=${() => moveAll(now, 'Trazidas para hoje.')}>Trazer para hoje</button><button class="btn sm ghost" onClick=${() => moveAll(null, 'Guardadas sem data.')}>Guardar sem data</button><button class="btn sm ghost" onClick=${() => moveAll(undefined, 'Tarefas soltas.')}>Deixar ir</button></div></div>` : null}
-        <section><div class="sh"><h2>Plano do dia</h2><span class="capn">${ts.length ? ld ? `${hm(ld)} pela frente` : 'Tudo feito' : ''}</span></div>
-          <${Flip} class="tasks">${ts.map(t => html`<${Task} key=${t.id} t=${t}/>`)}<//>
-          <${AddLine} date=${d} placeholder=${ts.length ? 'Mais alguma coisa? Ex.: dentista sexta 14h' : 'O que faria este dia valer? Ex.: caminhar 30min'}/>${d >= now && ts.some(t => !t.done && !t.time) ? html`<button class="btn sm ghost fitb" onClick=${() => fitDay(d)}><${Icon} n="relogio" s=${16}/>Dar horário às tarefas</button>` : null}${cheio.length ? html`<div class="note leve"><p><b>Dia cheio.</b> ${isT ? 'Quer passar algo para amanhã?' : 'Quer passar algo para o dia seguinte?'}</p><button class="btn sm" onClick=${() => alivia(d, cheio)}>${cheio.length === 1 ? `Passar “${cheio[0].title.length > 28 ? cheio[0].title.slice(0, 26) + '…' : cheio[0].title}”` : `Passar ${cheio.length} tarefas`}</button></div>` : null}</section>
-        ${evs.length || hol || care.length || due.length || cals.length ? html`<section><div class="sh"><h2>Na agenda</h2><button class="btn sm ghost" onClick=${() => openSheet('agendas')}>Agendas</button></div><ul class="agenda">
-          ${hol ? html`<li><${Icon} n="bandeira"/><span>${hol.name}</span><small>${kindText(hol)}</small></li>` : null}
-          ${cals.map(e => html`<li key=${e.id} class=${cx(isT && e.h && mins(e.h) + e.m < nowM && 'gone')} style=${{ '--c': e.color }}><i class="cd"></i><button class="tl" onClick=${() => openSheet('cal', { id: e.id })}>${e.t}</button><small>${e.h && e.s === d ? clock(mins(e.h)) + (e.m ? ` às ${clock((mins(e.h) + e.m) % 1440)}` : '') : e.e > e.s ? `até ${fmt.day(e.e)}` : 'dia todo'}</small></li>`)}
-          ${evs.map(e => html`<li><${Icon} n=${e.kind === 'viagem' || e.kind === 'ferias' ? 'aviao' : e.kind === 'aniversario' ? 'bolo' : 'agendar'}/><button class="tl" onClick=${() => openSheet('event', { id: e.id })}>${e.title}</button><small>${e.time || (e.end > e.start ? `até ${fmt.day(e.end)}` : 'dia todo')}</small></li>`)}
-          ${care.map(c => html`<li class=${c.due < now ? 'late' : ''}><${Icon} n="relogio"/><button class="tl" onClick=${() => openSheet('care', { id: c.id })}>${c.name}</button><small>${c.due < now ? 'venceu ' : 'vence '}${rel(c.due)}</small></li>`)}
-          ${due.map(b => html`<li key=${b.id + b.d} class=${cx('bl', b.late && 'late')}><${Icon} n="dinheiro"/><button class="tl" onClick=${() => openSheet('money', { id: b.id })}>${b.t}, ${brl(b.v)}<small>${whenDue(b.d)}</small></button><button class="btn sm ghost" onClick=${() => pay(b)}>Paguei</button></li>`)}</ul></section>` : null}
-        <section><div class="sh"><h2>Hábitos</h2>${hs.length ? html`<span class="capn"><span class="ticks" aria-hidden="true">${hs.map((h, i) => html`<i class=${i < st.hd ? 'on' : ''}></i>`)}</span>${st.hd} de ${hs.length}</span>` : null}</div>
-          ${hs.length ? html`<ul class="habs">${hs.map(h => { const m = mark(S.days, h, d); return html`<li key=${h.id} class=${cx(m && 'on')} onPointerDown=${e => swipe(e, { right: () => toggleHabit(h, d) })} style=${{ '--c': areaColor(h.area) }}>
-            <${Check} on=${m > 0} half=${m === .5} label=${h.title} color=${areaColor(h.area)} onClick=${() => toggleHabit(h, d)}/>
-            <div><b>${h.title}</b><small>${m === .5 ? 'Versão mínima feita. Conta.' : h.mode === 'times' ? `${weekCount(S.days, h, d)} de ${h.per} nesta semana` : h.when ? `Depois de ${h.when}` : habitPlan(h)}</small></div>
-            ${!m && h.min ? html`<button class="mini" title=${h.min} onClick=${() => toggleHabit(h, d, .5)}>Só o mínimo</button>` : null}</li>`; })}</ul>`
-          : html`<p class="soft">Nenhum hábito para este dia. <a href="#habitos">Criar um hábito</a></p>`}</section>
+      <div class="main"><${ga}/>
+        ${t.cfg.word?i`<p class="word">${l===+e.slice(0,4)?"Palavra do ano":`Palavra de ${l}`}: <b>${t.cfg.word}</b></p>`:null}
+        ${k.length?i`<div class="note warn"><p><b>${k.length===1?"Uma tarefa ficou":`${k.length} tarefas ficaram`} para trás.</b> ${k.slice(0,2).map(a=>a.title).join(", ")}${k.length>2?"…":""}</p>
+          <div class="row"><button class="btn sm" onClick=${()=>b(o,"Trazidas para hoje.")}>Trazer para hoje</button><button class="btn sm ghost" onClick=${()=>b(null,"Guardadas sem data.")}>Guardar sem data</button><button class="btn sm ghost" onClick=${()=>b(void 0,"Tarefas soltas.")}>Deixar ir</button></div></div>`:null}
+        <section><div class="sh"><h2>Plano do dia</h2><span class="capn">${p.length?v?`${W(v)} pela frente`:"Tudo feito":""}</span></div>
+          <${fa} class="tasks">${p.map(a=>i`<${$a} key=${a.id} t=${a}/>`)}<//>
+          <${Ea} date=${e} placeholder=${p.length?"Mais alguma coisa? Ex.: dentista sexta 14h":"O que faria este dia valer? Ex.: caminhar 30min"}/>${e>=o&&p.some(a=>!a.done&&!a.time)?i`<button class="btn sm ghost fitb" onClick=${()=>Ga(e)}><${A} n="relogio" s=${16}/>Dar horário às tarefas</button>`:null}${C.length?i`<div class="note leve"><p><b>Dia cheio.</b> ${$?"Quer passar algo para amanhã?":"Quer passar algo para o dia seguinte?"}</p><button class="btn sm" onClick=${()=>Va(e,C)}>${C.length===1?`Passar “${C[0].title.length>28?C[0].title.slice(0,26)+"…":C[0].title}”`:`Passar ${C.length} tarefas`}</button></div>`:null}</section>
+        ${D.length||M||U.length||d.length||O.length?i`<section><div class="sh"><h2>Na agenda</h2><button class="btn sm ghost" onClick=${()=>q("agendas")}>Agendas</button></div><ul class="agenda">
+          ${M?i`<li><${A} n="bandeira"/><span>${M.name}</span><small>${ha(M)}</small></li>`:null}
+          ${O.map(a=>i`<li key=${a.id} class=${H($&&a.h&&B(a.h)+a.m<L&&"gone")} style=${{"--c":a.color}}><i class="cd"></i><button class="tl" onClick=${()=>q("cal",{id:a.id})}>${a.t}</button><small>${a.h&&a.s===e?w(B(a.h))+(a.m?` às ${w((B(a.h)+a.m)%1440)}`:""):a.e>a.s?`até ${F.day(a.e)}`:"dia todo"}</small></li>`)}
+          ${D.map(a=>i`<li><${A} n=${a.kind==="viagem"||a.kind==="ferias"?"aviao":a.kind==="aniversario"?"bolo":"agendar"}/><button class="tl" onClick=${()=>q("event",{id:a.id})}>${a.title}</button><small>${a.time||(a.end>a.start?`até ${F.day(a.end)}`:"dia todo")}</small></li>`)}
+          ${U.map(a=>i`<li class=${a.due<o?"late":""}><${A} n="relogio"/><button class="tl" onClick=${()=>q("care",{id:a.id})}>${a.name}</button><small>${a.due<o?"venceu ":"vence "}${oa(a.due)}</small></li>`)}
+          ${d.map(a=>i`<li key=${a.id+a.d} class=${H("bl",a.late&&"late")}><${A} n="dinheiro"/><button class="tl" onClick=${()=>q("money",{id:a.id})}>${a.t}, ${Fa(a.v)}<small>${ya(a.d)}</small></button><button class="btn sm ghost" onClick=${()=>wa(a)}>Paguei</button></li>`)}</ul></section>`:null}
+        <section><div class="sh"><h2>Hábitos</h2>${m.length?i`<span class="capn"><span class="ticks" aria-hidden="true">${m.map((a,f)=>i`<i class=${f<h.hd?"on":""}></i>`)}</span>${h.hd} de ${m.length}</span>`:null}</div>
+          ${m.length?i`<ul class="habs">${m.map(a=>{const f=na(t.days,a,e);return i`<li key=${a.id} class=${H(f&&"on")} onPointerDown=${S=>ba(S,{right:()=>_(a,e)})} style=${{"--c":sa(a.area)}}>
+            <${da} on=${f>0} half=${f===.5} label=${a.title} color=${sa(a.area)} onClick=${()=>_(a,e)}/>
+            <div><b>${a.title}</b><small>${f===.5?"Versão mínima feita. Conta.":a.mode==="times"?`${Ta(t.days,a,e)} de ${a.per} nesta semana`:a.when?`Depois de ${a.when}`:Sa(a)}</small></div>
+            ${!f&&a.min?i`<button class="mini" title=${a.min} onClick=${()=>_(a,e,.5)}>Só o mínimo</button>`:null}</li>`})}</ul>`:i`<p class="soft">Nenhum hábito para este dia. <a href="#habitos">Criar um hábito</a></p>`}</section>
       </div>
       <aside class="side">
-        <section class=${cx('mood', D.mood && 'md' + D.mood)}><h2>Como foi o dia?</h2>
-          ${env.site && env.mode === 'cloud' && !S.cfg.saude ? html`<div class="saude"><p>Humor, sono e energia são dados de saúde. Com a sua autorização, eles ficam guardados na sua conta, só para mostrar a você como foram os seus dias.</p><div class="row"><button type="button" class="btn sm" onClick=${() => cfg({ saude: now })}>Autorizo e quero registrar</button></div><small>Dá para retirar quando quiser, em Ajustes. <a href="../termos.html#saude" target="_blank" rel="noopener">Como cuidamos disso</a></small></div>` : html`<div class="faces" role="radiogroup" aria-label="Humor">${MOODS.map((t, i) => html`<button type="button" role="radio" aria-checked=${D.mood === i + 1 ? 'true' : 'false'} class=${D.mood === i + 1 ? 'on' : ''} disabled=${fut} onClick=${() => { buzz(10); dayPatch(d, { mood: D.mood === i + 1 ? null : i + 1 }); }}><${Face} m=${i + 1}/><span>${t}</span></button>`)}</div>
-          <div class="two"><div><span class="lb">Energia</span><div class="dots5" role="radiogroup" aria-label="Energia de 1 a 5">${[1, 2, 3, 4, 5].map(i => html`<button type="button" role="radio" aria-checked=${D.energy === i ? 'true' : 'false'} aria-label=${`Energia ${i}`} class=${i <= (D.energy || 0) ? 'on' : ''} disabled=${fut} onClick=${() => dayPatch(d, { energy: D.energy === i ? null : i })}/>`)}</div></div>
-          <div><span class="lb">Sono</span><div class="step"><${IconBtn} n="esq" s=${18} label="Menos meia hora" disabled=${fut} onClick=${() => dayPatch(d, { sleep: Math.max(0, (D.sleep ?? 7.5) - .5) })}/><b>${D.sleep != null ? hm(D.sleep * 60) : '–'}</b><${IconBtn} n="dir" s=${18} label="Mais meia hora" disabled=${fut} onClick=${() => dayPatch(d, { sleep: Math.min(16, (D.sleep ?? 6.5) + .5) })}/></div></div></div>`}
-          <${AutoText} k=${d} key=${'n' + d} label="Sobre o dia" placeholder="O que você quer lembrar deste dia?" value=${D.note} onSave=${v => dayPatch(d, { note: v })}/>
-          <${AutoText} k=${d} key=${'g' + d} single label="Uma coisa boa" placeholder="Uma coisa boa de hoje" value=${D.good} onSave=${v => dayPatch(d, { good: v })}/>
+        <section class=${H("mood",c.mood&&"md"+c.mood)}><h2>Como foi o dia?</h2>
+          ${aa.site&&aa.mode==="cloud"&&!t.cfg.saude?i`<div class="saude"><p>Humor, sono e energia são dados de saúde. Com a sua autorização, eles ficam guardados na sua conta, só para mostrar a você como foram os seus dias.</p><div class="row"><button type="button" class="btn sm" onClick=${()=>Ca({saude:o})}>Autorizo e quero registrar</button></div><small>Dá para retirar quando quiser, em Ajustes. <a href="../termos.html#saude" target="_blank" rel="noopener">Como cuidamos disso</a></small></div>`:i`<div class="faces" role="radiogroup" aria-label="Humor">${Aa.map((a,f)=>i`<button type="button" role="radio" aria-checked=${c.mood===f+1?"true":"false"} class=${c.mood===f+1?"on":""} disabled=${u} onClick=${()=>{G(10),T(e,{mood:c.mood===f+1?null:f+1})}}><${ua} m=${f+1}/><span>${a}</span></button>`)}</div>
+          <div class="two"><div><span class="lb">Energia</span><div class="dots5" role="radiogroup" aria-label="Energia de 1 a 5">${[1,2,3,4,5].map(a=>i`<button type="button" role="radio" aria-checked=${c.energy===a?"true":"false"} aria-label=${`Energia ${a}`} class=${a<=(c.energy||0)?"on":""} disabled=${u} onClick=${()=>T(e,{energy:c.energy===a?null:a})}/>`)}</div></div>
+          <div><span class="lb">Sono</span><div class="step"><${E} n="esq" s=${18} label="Menos meia hora" disabled=${u} onClick=${()=>T(e,{sleep:Math.max(0,(c.sleep??7.5)-.5)})}/><b>${c.sleep!=null?W(c.sleep*60):"–"}</b><${E} n="dir" s=${18} label="Mais meia hora" disabled=${u} onClick=${()=>T(e,{sleep:Math.min(16,(c.sleep??6.5)+.5)})}/></div></div></div>`}
+          <${Z} k=${e} key=${"n"+e} label="Sobre o dia" placeholder="O que você quer lembrar deste dia?" value=${c.note} onSave=${a=>T(e,{note:a})}/>
+          <${Z} k=${e} key=${"g"+e} single label="Uma coisa boa" placeholder="Uma coisa boa de hoje" value=${c.good} onSave=${a=>T(e,{good:a})}/>
         </section>
-        <${Focus} tasks=${S.tasksBy[now] || []}/>
+        <${Na} tasks=${t.tasksBy[o]||[]}/>
       </aside>
-    </div></div>`;
-}
+    </div></div>`}export{Ea as AddLine,Ra as DayStrip,se as Hoje,ja as addTask,Ga as fitDay,r as focus,Qa as sobra,_ as toggleHabit};
