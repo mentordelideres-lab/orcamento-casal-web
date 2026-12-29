@@ -12,14 +12,23 @@ function fora(why) { if (env.saindo) return; env.saindo = true; keepSess(null); 
 
 // ---------- porta ----------
 const volta = () => location.origin + location.pathname;
+// O link que chega por e-mail traz um código de uso único, que só vale junto com um segredo guardado no navegador que fez o pedido.
+// Assim, um link montado por outra pessoa não consegue abrir (nem trocar) a conta de ninguém.
+const COFRE = 'rz:pedidos', b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pedidos = () => { try { const l = JSON.parse(ls.get(COFRE)); return Array.isArray(l) ? l.filter(x => x?.v && Date.now() - x.em < 864e5) : []; } catch (e) { return []; } };
+async function segredo(tipo) { const v = b64(crypto.getRandomValues(new Uint8Array(48))), h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)); ls.set(COFRE, JSON.stringify([{ v, tipo, em: Date.now() }, ...pedidos()].slice(0, 5))); return { code_challenge: b64(h), code_challenge_method: 's256' }; }
+async function troca1(code) { // devolve o tipo do pedido, ou null se este navegador não pediu nada
+  let rede = null; for (const p of pedidos()) try { keepSess(await http('/auth/v1/token?grant_type=pkce', { body: { auth_code: code, code_verifier: p.v } })); ls.set(COFRE, null); return p.tipo; } catch (e) { if (e.code === 'unavailable' || e.status === 429) rede = e; }
+  if (rede) throw rede; return null;
+}
 export const origem = () => { const o = new URLSearchParams(location.search).get('de') || ls.get('rz:origem') || ''; return /^[a-z0-9-]{2,40}$/i.test(o) ? o.toLowerCase() : ''; };
 export async function criar({ nome, email, senha }) {
-  const r = await http('/auth/v1/signup?redirect_to=' + encodeURIComponent(volta()), { body: { email, password: senha, data: { nome, origem: origem() } } });
+  const r = await http('/auth/v1/signup?redirect_to=' + encodeURIComponent(volta()), { body: { email, password: senha, data: { nome, origem: origem() }, ...await segredo('conta') } });
   if (r?.access_token) { keepSess(r); await dentro(); return 'dentro'; } return 'confirmar';
 }
 export async function entrar({ email, senha }) { keepSess(await http('/auth/v1/token?grant_type=password', { body: { email, password: senha } })); await dentro(); }
-export const esqueci = email => http('/auth/v1/recover?redirect_to=' + encodeURIComponent(volta()), { body: { email } });
-export const reenviar = email => http('/auth/v1/resend', { body: { type: 'signup', email } });
+export const esqueci = async email => http('/auth/v1/recover?redirect_to=' + encodeURIComponent(volta()), { body: { email, ...await segredo('nova') } });
+export const reenviar = async email => http('/auth/v1/resend?redirect_to=' + encodeURIComponent(volta()), { body: { type: 'signup', email, ...await segredo('conta') } });
 export async function novaSenha(senha) { await http('/auth/v1/user', { method: 'PUT', body: { password: senha }, token: await token() }); if (env.mode === 'porta') await dentro(); }
 export async function sair() { if (env.falta?.()) throw new Falha('falta_salvar'); try { await http('/auth/v1/logout?scope=local', { body: {}, token: await token() }); } catch (e) { /* sai mesmo sem rede */ } esqueceEspera(); keepSess(null); location.replace(location.pathname); }
 // ---------- dados ----------
@@ -66,9 +75,9 @@ export async function abrir() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && env.mode === 'cloud') { puxa().catch(() => {}); renova(); } });
   setInterval(() => { if (!document.hidden && env.mode === 'cloud') puxa().catch(() => {}); }, 60000); addEventListener('online', () => { if (env.mode === 'cloud') puxa().catch(() => {}); });
   const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1)), porta = (tela, aviso) => { env.porta = { tela, aviso }; env.mode = 'porta'; ping(); };
-  if (h.get('error_code') || h.get('access_token')) history.replaceState(null, '', location.pathname);
-  if (h.get('error_code')) return porta('esqueci', diz({ code: h.get('error_code') }));
-  if (h.get('access_token')) { keepSess({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: +h.get('expires_in') || 3600 }); if (h.get('type') === 'recovery') return porta('nova'); }
+  const erro = q.get('error_code') || h.get('error_code'), code = q.get('code'); if (erro || code || h.has('access_token')) history.replaceState(null, '', location.pathname); // chave de acesso escrita no endereço nunca é usada
+  if (erro && !sess()) return porta('esqueci', diz({ code: erro }));
+  if (code) try { const tipo = await troca1(code); if (tipo === 'nova') return porta('nova'); if (!tipo && !sess()) return porta('entrar', DIZ.outro_navegador); } catch (e) { if (!sess()) return porta('entrar', diz(e)); }
   let why = ''; try { why = sessionStorage.getItem('rz:porque') || ''; sessionStorage.removeItem('rz:porque'); } catch (e) { /* segue */ }
   if (!sess()) return porta(q.has('criar') ? 'criar' : 'entrar', why && DIZ[why]);
   try { await dentro(); } catch (e) { if (e.code === 'unavailable') { env.stale = true; ping(); return setTimeout(abrirDeNovo, 4000); } keepSess(null); porta('entrar', DIZ[e.code] || DIZ.sessao_encerrada); }

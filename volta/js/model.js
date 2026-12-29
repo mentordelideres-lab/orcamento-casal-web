@@ -114,7 +114,7 @@ export const nextStep = g => g.steps.filter(s => !s.done).sort((a, b) => (a.m ??
 // ---------- dinheiro ----------
 export const brl = (n, c = 0) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: c, minimumFractionDigits: c }).format(n || 0);
 export const num = (n, c = 1) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: c }).format(n || 0);
-export const parseNum = s => { if (typeof s === 'number') return s; const t = String(s || '').replace(/[^\d,.-]/g, ''); const v = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /\.\d{3}(\D|$)/.test(t) ? t.replace(/\./g, '') : t; return parseFloat(v) || 0; };
+export { parseNum } from './numero.js';
 export function cash(items) {
   const m = Array.from({ length: 12 }, () => ({ in: 0, out: 0 }));
   for (const i of items) for (const k of i.months || []) if (m[k]) m[k][i.kind === 'in' ? 'in' : 'out'] += +(i.vals?.[k] ?? i.amount) || 0;
