@@ -1,7 +1,7 @@
 // WhatsApp e avisos: monta a mensagem pronta para enviar, prepara os avisos da agenda e ensina a trazer conversas.
 // Nada sai sozinho daqui: a pessoa vê o texto, muda o que quiser e toca em enviar no próprio WhatsApp.
 import { html, Icon, Check, cx, Sheet, Text, Pick, Seg, useDraft } from './ui.js';
-import { get, env, cfg, toast, openSheet, closeSheet } from './store.js';
+import { get, env, cfg, write, toast, openSheet, closeSheet } from './store.js';
 import { today, addDays, fmt, cap, dow } from './dates.js';
 import { brl, nextStep, progress, habitDue } from './model.js';
 import { bills, dueSoon, step } from './contas.js';
@@ -60,6 +60,10 @@ export function avisos(S, on, hora = '20:00') { // [id, título, dia inicial, di
 const marca = ([, t, a, b, h, m, al, rr]) => { const s = [t, rr ? '' : a + b, h, m, al, rr].join('|'); let x = 5381; for (let i = 0; i < s.length; i++) x = (x * 33 ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
 const LIGA = { t: true, b: true, c: true, e: true, g: false, h: true, s: true, m: true };
 export function mudaram(S, on = S.cfg.avisos?.on || LIGA, hora = S.cfg.avisos?.hora) { const L = avisos(S, on, hora), v = S.cfg.avisos?.s || {}, N = L.filter(x => v[x[0]] !== marca(x)); return { L, N, n: N.length }; }
+// O arquivo já aberto na agenda não some sozinho: guarda o nome e a data de cada aviso baixado, para dizer o que ainda vai tocar à toa.
+const nomes = L => Object.fromEntries([...L].sort((a, b) => a[2] < b[2] ? -1 : 1).slice(0, 600).map(([id, t, a, b, , , , rr]) => [id, [rr ? '' : b, String(t).slice(0, 80)]]));
+export function sobram(S, on = S.cfg.avisos?.on || LIGA) { const T = S.raw.settings.avisos?.t || {}, n = today(), tem = new Set(avisos(S, on).map(x => x[0])); return Object.entries(T).filter(([id, [d]]) => !tem.has(id) && (!d || d >= n)).map(([id, [d, t]]) => ({ id, d, t, feita: id[0] === 't' && !!S.raw.tasks[id.slice(1)]?.done })).sort((a, b) => (a.d || '9') < (b.d || '9') ? -1 : 1); }
+const junto = L => Object.values(L.reduce((o, x) => { (o[x.t] ||= { t: x.t, d: x.d, n: 0 }).n++; return o; }, {}));
 export function ics(S, on, L = avisos(S, on)) {
   const d = s => s.replace(/-/g, ''), esc = s => String(s).replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n'), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
   const fold = s => { const o = [], E = new TextEncoder(); let c = '', b = 0; for (const ch of s) { const k = E.encode(ch).length; if (b + k > 73) { o.push(c); c = ' '; b = 1; } c += ch; b += k; } o.push(c); return o; };
@@ -68,11 +72,13 @@ export function ics(S, on, L = avisos(S, on)) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${APP}//PT-BR`, 'CALSCALE:GREGORIAN', ...L.flatMap(ev), 'END:VCALENDAR'].flatMap(fold).join('\r\n');
 }
 export function AvisosSheet() {
-  const S = get(), A = S.cfg.avisos, [f, set] = useDraft(() => ({ on: { ...LIGA, ...(A?.on || {}) }, hora: A?.hora || '20:00', tudo: !A })), N = Object.fromEntries(G.map(([k]) => [k, avisos(S, { [k]: true }).length])), D = mudaram(S, f.on, f.hora), L = f.tudo ? D.L : D.N, tot = L.length;
-  const save = () => { if (!tot) return; saveFile(`realizario-avisos-${today()}.ics`, ics(S, f.on, L), 'text/calendar'); cfg({ avisos: { em: today(), on: f.on, hora: f.hora, s: Object.fromEntries(D.L.slice(0, 1500).map(x => [x[0], marca(x)])) } }); closeSheet(); };
+  const S = get(), A = S.cfg.avisos, [f, set] = useDraft(() => ({ on: { ...LIGA, ...(A?.on || {}) }, hora: A?.hora || '20:00', tudo: !A })), N = Object.fromEntries(G.map(([k]) => [k, avisos(S, { [k]: true }).length])), D = mudaram(S, f.on, f.hora), L = f.tudo ? D.L : D.N, tot = L.length, F = A ? sobram(S, f.on) : [], J = junto(F);
+  const poeNomes = (L, F) => ['settings', 'avisos', { t: { ...Object.fromEntries(F.map(x => [x.id, [x.d, x.t]])), ...nomes(L) } }];
+  const save = () => { if (!tot) return; write([poeNomes(D.L, F)]); saveFile(`realizario-avisos-${today()}.ics`, ics(S, f.on, L), 'text/calendar'); cfg({ avisos: { em: today(), on: f.on, hora: f.hora, s: Object.fromEntries(D.L.slice(0, 1500).map(x => [x[0], marca(x)])) } }); closeSheet(); };
   return html`<${Sheet} title="Avisos no celular" tone="ver" onSubmit=${save} foot=${html`<button type="button" class="btn ghost" onClick=${() => openSheet('zap', {})}>Voltar</button><button class="btn" disabled=${!tot}>${tot ? `Baixar ${tot} ${tot === 1 ? 'aviso' : 'avisos'}` : A && !f.tudo ? 'Tudo em dia' : 'Nada para avisar'}</button>`}>
     <p>O app gera um arquivo de agenda. Você abre no celular e o aviso toca mesmo com o app fechado.</p>
     ${A ? html`<${Seg} label="O que baixar" value=${f.tudo ? 't' : 'n'} opts=${[['n', `Só o que mudou (${D.n})`], ['t', 'Tudo de novo']]} onChange=${v => set({ tudo: v === 't' })}/><p class="soft">Último arquivo em ${fmt.day(A.em)}. Abra na mesma agenda: o que mudou de data costuma trocar de lugar, sem repetir.</p>` : null}
+    ${J.length ? html`<div class="note"><p><b>${F.length === 1 ? 'Um aviso ainda vai tocar à toa.' : `${F.length} avisos ainda vão tocar à toa.`}</b> Você concluiu ou tirou do plano, mas o app não consegue apagar da agenda do celular. Procure pelo nome e apague por lá:</p><ul class="apaga">${J.slice(0, 8).map(x => html`<li key=${x.t}><b>${x.t}</b> <span>${x.n > 1 ? `${x.n} datas` : x.d ? fmt.day(x.d) : 'toda semana'}</span></li>`)}</ul>${J.length > 8 ? html`<p>e mais ${J.length - 8}.</p>` : null}<button type="button" class="btn sm ghost" onClick=${() => write([['settings', 'avisos', { t: Object.fromEntries(Object.entries(S.raw.settings.avisos?.t || {}).filter(([id]) => !F.some(x => x.id === id))) }]])}>Já apaguei</button></div>` : null}
     <ul class="its">${G.map(([k, t, d]) => html`<li key=${k}><${Check} on=${!!f.on[k]} label=${t} onClick=${() => set({ on: { ...f.on, [k]: !f.on[k] } })}/><div><b>${t}</b><small>${k === 'h' ? N[k] ? 'todo dia, com o nome de cada um' : 'nenhum hábito por enquanto' : k === 's' || k === 'm' ? d : N[k] ? `${N[k]} ${N[k] === 1 ? 'item' : 'itens'}: ${d}` : 'nenhum por enquanto'}</small></div>${k === 'h' && N[k] && f.on.h ? html`<input type="time" class="hra" name="hora-habitos" aria-label="Hora do aviso de hábitos" value=${f.hora} onChange=${e => e.target.value && set({ hora: e.target.value })}/>` : null}</li>`)}</ul>
     <details class="how"><summary>Como abrir no celular</summary><ol><li>iPhone: toque no arquivo baixado e em Adicionar Todos. Os avisos tocam no horário indicado.</li><li>Android: abra o Google Agenda no computador, Configurações, Importar. O Google usa os avisos padrão da sua agenda.</li><li>Dica: crie uma agenda só para isso, chamada Realizário. Fica fácil esconder ou apagar.</li></ol></details><//>`;
 }

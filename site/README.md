@@ -7,7 +7,7 @@ Página de venda, login, painel de quem administra e banco. O app em si fica em 
 - `painel/`: painel de quem administra. Sem banco, ou com `?exemplo`, abre com dados inventados.
 - `app/`: o que o app só tem no site: `sw.js` (abre sem internet), manifesto e ícones da tela inicial.
 - `servidor/banco.sql`: tabelas, regras e funções. Pode rodar de novo sem perder dados.
-- `montar.sh`: junta tudo em `site/pronto`, a pasta que vai para a hospedagem.
+- `montar.sh`: junta tudo em `site/pronto`, a pasta que vai para a hospedagem. Comprime o código (precisa de Node para o `npx esbuild`); com `LEGIVEL=1`, pula a compressão.
 
 ## Colocar no ar
 

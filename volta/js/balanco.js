@@ -49,11 +49,11 @@ export function AnoSheet({ y: y0 }) {
 // ---------- a festa ----------
 export function FestaSheet({ id }) {
   const S = get(), g = S.goalsAll.find(x => x.id === id), [f, set] = useDraft(() => ({ how: g?.how || '' })); if (!g) return null;
-  const ini = g.start < today() ? g.start : quando(g.at) || today(), d = Math.max(1, diff(ini, today()) + 1), rs = /R\$/.test(g.unit), n = (g.steps || []).filter(s => s.done).length;
+  const cr = quando(g.at), ini = g.start < today() ? g.start : cr >= '2020' && cr < today() ? cr : today(), d = diff(ini, today()) + 1, tempo = d > 1 ? `em ${pl(d, 'dia', 'dias')}` : '', rs = /R\$/.test(g.unit), n = (g.steps || []).filter(s => s.done).length;
   const feito = g.kind === 'number' ? `De ${rs ? brl(g.from) : num(g.from)} a ${rs ? brl(g.now) : `${num(g.now)} ${g.unit}`}` : g.kind === 'list' ? `${pl((g.items || []).filter(i => i.s === 2).length, 'item concluído', 'itens concluídos')}` : g.kind === 'debts' ? 'Tudo quitado' : g.kind === 'freq' ? pl(doneN(g), 'vez', 'vezes') : n ? pl(n, 'passo concluído', 'passos concluídos') : '';
   const fecha = o => { patch('goals', id, { status: 'done', doneAt: g.doneAt || today(), focus: false, ...(f.how.trim() ? { how: f.how.trim() } : {}) }); o ? o() : closeSheet(); };
-  return html`<${Sheet} title="Você conseguiu" tone="sol" onSubmit=${() => fecha()} foot=${html`<button type="button" class="btn ghost" onClick=${() => fecha(() => openSheet('zap', { texto: `Consegui! *${g.title}*${feito ? `\n${feito}, em ${pl(d, 'dia', 'dias')}.` : ''}${f.how.trim() ? `\n${f.how.trim()}` : ''}` }))}><${Icon} n="celular" s=${18}/>Contar para alguém</button><button class="btn">Guardar conquista</button>`}>
-    <div class="festa" style=${{ '--c': areaColor(g.area) }}><h3>${g.title}</h3><p>${[feito, `em ${pl(d, 'dia', 'dias')}`].filter(Boolean).join(', ')}.</p></div>
+  return html`<${Sheet} title="Você conseguiu" tone="sol" onSubmit=${() => fecha()} foot=${html`<button type="button" class="btn ghost" onClick=${() => fecha(() => openSheet('zap', { texto: `Consegui! *${g.title}*${feito ? `\n${[feito, tempo].filter(Boolean).join(', ')}.` : ''}${f.how.trim() ? `\n${f.how.trim()}` : ''}` }))}><${Icon} n="celular" s=${18}/>Contar para alguém</button><button class="btn">Guardar conquista</button>`}>
+    <div class="festa" style=${{ '--c': areaColor(g.area) }}><h3>${g.title}</h3>${feito || tempo ? html`<p>${cap([feito, tempo].filter(Boolean).join(', '))}.</p>` : null}</div>
     ${g.why ? html`<div><span class="lb">Você queria isto por</span><p>${g.why}</p></div>` : null}
     <${Text} area wide rows=${3} label="O que fez dar certo?" value=${f.how} onInput=${v => set({ how: v })} placeholder="Uma frase para reler em dezembro…"/>
     ${g.status === 'done' ? null : html`<button type="button" class="link" onClick=${closeSheet}>Ainda não acabou, quero continuar</button>`}<//>`;

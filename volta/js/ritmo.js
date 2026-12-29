@@ -7,7 +7,7 @@ import { brl, num, spent, progress, mark, weekId, wantN } from './model.js';
 import { step, monthsWith } from './contas.js';
 import { Convite } from './virada.js';
 import { Nudge } from './conexoes.js';
-import { mudaram } from './zap.js';
+import { mudaram, sobram } from './zap.js';
 import { comeca, devoPedir } from './comeco.js';
 
 export const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, E = L => L.length < 2 ? L.join('') : `${L.slice(0, -1).join(', ')} e ${L[L.length - 1]}`;
@@ -71,6 +71,7 @@ export function Recado() {
   const m = fechou(S, n); if (m) { const pula = () => write([['reviews', 'm-' + m, { pulou: 1, at: Date.now() }]]); return html`<${Card} h=${`${cap(nomeMes(m))} fechou`} p="Quanto sobrou, os hábitos, as metas que andaram e o melhor dia. Leva um minuto." acts=${b('sol', `Ver meu ${nomeMes(m)}`, () => openSheet('mes', { m }))} nao=${pula}/>`; }
   const y = anoAberto(S, n); if (y && (n.slice(5) >= '12-26' || n.slice(5, 7) === '01')) return html`<${Card} h=${`Seu ${y}, inteiro`} p="O que você conquistou, repetiu, guardou e viveu." acts=${b('sol', `Ver meu ${y}`, () => openSheet('ano', { y }))} nao=${() => write([['reviews', 'a-' + y, { pulou: 1, at: Date.now() }]])}/>`;
   if (conv) return conv;
+  const sb = demo || !c.avisos || c.semSobra === n ? [] : sobram(S).filter(x => !x.feita && x.d && x.d <= addDays(n, 3)); if (sb.length) return html`<${Card} h=${sb.length === 1 ? 'Um aviso vai tocar à toa' : `${sb.length} avisos vão tocar à toa`} p=${`${sb[0].t} saiu do seu plano, mas continua na agenda do celular${sb.length > 1 ? `, com mais ${sb.length - 1}` : ''}. É preciso apagar por lá.`} acts=${b('relogio', 'Ver quais', () => openSheet('avisos'))} nao=${() => cfg({ semSobra: n })}/>`;
   const wk = weekId(n), foco = S.reviews[wk]?.focus?.length, lw = addDays(weekStart(n), -7), LW = weekDays(lw), usou = LW.some(d => S.days[d] || S.tasksBy[d]?.length), fechada = S.reviews[weekId(lw)]?.closed;
   if (!demo && dow(n) < 3 && uso >= 3 && !foco && c.semana !== wk) return html`<${Card} h="Um minuto para a sua semana" p=${usou && !fechada ? 'Veja como foi a passada e escolha as três coisas desta.' : 'Escolha as três coisas que fazem esta semana valer.'} acts=${b('semana', 'Planejar a semana', () => openSheet('review', { d: lw, so: !usou || fechada }))} nao=${() => cfg({ semana: wk })}/>`;
   const cm = comeca(S); if (cm) return cm; if (c.guiaNao === n && uso <= 14) return null; // pediu sossego hoje

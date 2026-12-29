@@ -33,4 +33,11 @@ open(p + '/_headers', 'w').write(f"""/*
   X-Robots-Tag: noindex
 """)
 PY
+# O que vai ao ar sai comprimido, sem comentários nem nomes internos: fica mais leve e difícil de copiar. LEGIVEL=1 pula esta parte.
+if [ "${LEGIVEL:-}" != 1 ]; then
+  E="npx --yes esbuild@0.28.2 --log-level=error --minify --charset=utf8 --legal-comments=inline --allow-overwrite"; DONO='/*! Realizário. Todos os direitos reservados. Programa protegido pela Lei 9.609/98. */'
+  find $P -name '*.js' ! -path '*/js/pdf/*' ! -name config.js ! -name sw.js ! -name antigo.js ! -name preact-htm.js -print0 | xargs -0 $E --format=esm --target=es2020 --banner:js="$DONO" --outdir=$P --outbase=$P
+  $E $P/app/sw.js --outfile=$P/app/sw.js; $E --target=es5 $P/app/js/antigo.js --outfile=$P/app/js/antigo.js; cp $P/app/js/antigo.js $P/painel/base/antigo.js
+  find $P -name '*.css' ! -name fonte.css -print0 | xargs -0 $E --target=esnext --outdir=$P --outbase=$P
+fi
 echo "Pronto em site/$P"
