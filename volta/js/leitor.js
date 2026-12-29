@@ -230,22 +230,27 @@ export function separa(text) {
 // ---------- categorias de gasto ----------
 export const CATS = ['Mercado', 'Comer fora', 'Transporte', 'Casa e contas', 'Saúde', 'Compras', 'Assinaturas', 'Lazer e viagens', 'Educação', 'Pets', 'Pix e transferências', 'Outros'];
 const RULES = [
+  // Primeiro os nomes que enganam: Drogaria Carrefour não é mercado, Mercadocar é de carro, 99Food não é corrida.
+  ['Saúde', /\bdroga(ria|sil)?\b|drogasil|farmac|rdsaude|oftalmo|\bdental\b|dentsply|ortodont|ortoped|fisioter/], ['Transporte', /mercadocar|auto ?pecas|auto ?center|pneus?\b|lava ?(rapido|jato|car)\b|detran|bradesco (seguro )?auto?\b|seguro (do )?(auto|carro|veiculo)/], ['Comer fora', /99 ?food/], ['Assinaturas', /uber ?\*? ?one\b|apple ?\.?com|game ?pass/],
   ['Assinaturas', /netflix|spotify|disney|\bhbo|\bmax\b|prime ?video|amazon ?prime|youtube|deezer|globoplay|icloud|apple\.com|google (one|storage|\*)|chatgpt|openai|claude|canva|dropbox|paramount|assinatura/],
-  ['Comer fora', /keeta|cacau show|kopenhagen|chocolat|pastel|gourmet|restaur|\bpaes\b|\bpao\b(?! de acucar)|deliv|lanch|hamburg|espet|doceria|confeitaria|ifood|i food|rappi|uber ?\*?eats|restaurante|lanchonete|burger|mc ?donald|subway|pizza|padaria|cafe\b|cafeteria|starbucks|bar\b|boteco|sorvete|acai|sushi|churrasc|outback|habibs|almoco|jantar|lanche|delivery/],
-  ['Mercado', /mercado(?! ?(livre|pago))|super ?m|carrefour|pao de acucar|assai|atacad|extra hiper|hortifruti|sacolao|acougue|feira\b|sams club|big bompreco|zaffari|\bdia\b.*(superm|brasil)|guanabara|cometa|mercadinho|sao luiz|\boxxo\b|am ?pm\b/],
-  ['Transporte', /cloudpark|estapar|zona azul|\bpark(ing)?\b|de estaci|uber|\b99 ?(app|pop|\*|tecnologia)|cabify|posto\b|combustivel|gasolina|etanol|shell|ipiranga|petrobras|estacionamento|pedagio|sem parar|veloe|metro\b|onibus|bilhete unico|oficina|ipva|taxi|blablacar/],
+  ['Comer fora', /keeta|cacau show|kopenhagen|chocolat|paste(l|is)\b|pastel|gourmet|restaur|\bpaes\b|\bpao\b(?! de acucar)|deliv|lanch|hamburg|espet|doceria|confeitaria|ifood|i food|rappi|uber ?\*?eats|restaurante|lanchonete|burger|mc ?donald|subway|pizza|padaria|cafe\b|cafeteria|starbucks|bar\b|boteco|sorvete|acai|sushi|churrasc|outback|habibs|almoco|jantar|lanche|delivery|\bgrill\b|steak|china in box|salgad|\bbolos?\b|gelat[eo]|coffee|\bpollo\b|gastronom|bottega|trattoria|cantina|bistro|galeteria|temaker|tapioca|\bdeli\b|food\b|cervejaria|choperia|\bpub\b/],
+  ['Mercado', /mercado(?! ?(livre|pago))|super ?m|carrefour|pao de acucar|assai|atacad|extra hiper|hortifruti|sacolao|acougue|feira\b|sams club|big bompreco|zaffari|\bdia\b.*(superm|brasil)|guanabara|cometa|mercadinho|sao luiz|\boxxo\b|am ?pm\b|carnes\b|frigorifico|\bsam ?s\b|\bswift\b|markets?\b|emporio|temperos|mercadao|quitanda|peixaria/],
+  ['Transporte', /cloudpark|estapar|zona azul|\bpark(ing)?\b|de estaci|\buber|\b99$|\b99 ?(app|pop|ride|taxi|\*|tecnologia)|locavaga|estacionament|\bta?ri?fa transp|\btop sp\b|bilhete|cabify|posto\b|combustivel|gasolina|etanol|shell|ipiranga|petrobras|estacionamento|pedagio|sem parar|veloe|metro\b|onibus|bilhete unico|oficina|ipva|taxi|blablacar/],
   ['Saúde', /farmacia|drogaria|droga ?(sil|raia)|drogasil|pague menos|pacheco|panvel|hospital|clinica|medic|dentist|odonto|laboratorio|exame|unimed|amil|hapvida|psicolog|terapia|academia|smart ?fit|gympass|wellhub|plano de saude/],
   ['Casa e contas', /aluguel|condominio|energia|\benel\b|cemig|copel|\bcpfl|equatorial|\bluz\b|agua\b|sabesp|cagece|sanepar|\bgas\b|internet|\bvivo\b|\bclaro\b|\btim\b|\boi\b|telefone|celular|iptu|leroy|telhanorte|diarista|faxina|seguro|material de construcao|contas/],
   ['Pets', /\bpet|petz|cobasi|veterinar|racao/], ['Educação', /treinament|escola|colegio|faculdade|universidade|curso|udemy|alura|hotmart|livraria|livros?\b|mensalidade|material escolar|ingles/],
   ['Lazer e viagens', /cinema|cinemark|ingresso|sympla|teatro|show\b|steam|playstation|xbox|hotel|airbnb|booking|decolar|\bgol\b|latam|azul linhas|\bazul\b|passagem|viagem|parque|clube|lazer/],
-  ['Compras', /shopping|store\b|cosmetic|perfumaria|\botica|zerezes|joalheria|papelaria|amazon|mercado ?livre|mercadolivre|shopee|shein|magalu|magazine|americanas|renner|riachuelo|\bcea\b|c&a|zara|aliexpress|kabum|casas bahia|centauro|netshoes|natura|boticario|sephora|roupa|sapato|tenis|loja/],
-  ['Pix e transferências', /\bpix\b|transferencia|\bted\b|\bdoc\b|saque/],
+  ['Compras', /shopping|store\b|cosmetic|perfumaria|\botica|zerezes|joalheria|papelaria|amazon|mercado ?livre|mercadolivre|shopee|shein|magalu|magazine|americanas|renner|riachuelo|\bcea\b|c&a|zara|aliexpress|kabum|casas bahia|centauro|netshoes|natura|boticario|sephora|roupa|sapato|tenis|loja|adidas|\bnike\b|ri ?happy|brinquedo|gocase|tik ?tok shop|floricultura|\bflores\b|vintage|\bsh (?=\w{4})|havan|decathlon|temu\b/],
+  ['Pix e transferências', /^(des|dest|rem|remet)\.?:|\bpix\b|transferencia|\bted\b|\bdoc\b|saque/],
 ];
 // O débito da fatura no extrato, com o nome que cada banco usa ("GASTO C CREDITO", "PAGAMENTO FATURA CARTAO"). As compras estão na fatura.
 const DEBFAT = /^gastos? (c|com|no)?\/? ?(cart(ao|oes)?)? ?(de )?cred(ito)?\b/;
-export const ehFatura = t => { const p = plain(t); return DEBFAT.test(p) || (/fatura|cartao/.test(p) && /pag|fatura/.test(p)); };
+const PAGFAT = /^(int |deb(ito)? ?(aut\w*)? |da )?(pag(amen)?to|pgto|pag|deb(ito)?)?\.? ?(aut\w* )?(da |de |do )?(fatura|cartao (de )?cred(ito)?)\b|pag(amento|to)? ?(da |de )?(fatura|cartao)/;
+export const FATC = 'Fatura do cartão', nomeFatura = p => DEBFAT.test(p) || PAGFAT.test(p);
+export const ehFatura = t => catOf(t) === FATC;
+export const catR = r => r.c === 'Outros' && r.k === 'out' && !r.o && ehFatura(r.t) ? FATC : r.c;
 const SKIP = /pagamento (recebido|de fatura|da fatura|fatura|cartao|efetuado)|pag(to|amento)? ?fatura|^fatura\b|saldo (anterior|do dia|inicial|final)|aplicacao|resgate|\brdb\b|\bcdb\b|poupanca|transferencia entre contas|^gastos? (c|com|no)?\/? ?(cart(ao|oes)?)? ?(de )?cred(ito)?\b/;
-export const catOf = (t, mine = {}) => { const p = plain(t); return mine[p] || RULES.find(r => r[1].test(p))?.[0] || 'Outros'; };
+export const catOf = (t, mine = {}) => { const p = plain(t); return mine[p] || RULES.find(r => r[1].test(p))?.[0] || (nomeFatura(p) ? FATC : 'Outros'); };
 const AREA = [['saude', /exerc|treino|corr(er|ida)|academia|emagre|peso|dormir|sono|saude|aliment|agua|medic|dent|caminh|yoga|fum/], ['dinheiro', /dinheiro|guardar|econom|reserva|divida|investi|poupar|renda|r\$/], ['aprender', /ler\b|livro|estud|curso|ingles|idioma|aprender|faculdade|concurso/], ['trabalho', /trabalho|carreira|empres|negocio|projeto|promo|cliente|emprego|vend/], ['relacoes', /familia|amig|filh|namor|casament|esposa|marido|mae\b|pai\b|avo\b/], ['lazer', /viaj|viagem|praia|hobby|show|passear|conhecer/], ['casa', /casa\b|reforma|mudar|mudanca|apartamento|organizar|quarto|cozinha/]];
 export const areaOf = t => AREA.find(a => a[1].test(plain(t)))?.[0] || 'proposito';
 
@@ -255,7 +260,7 @@ const FINANC = /\b(prest(acao|acoes)?|emprest(imo)?|financ(iamento|iam|iamen)?|c
 export const financia = t => FINANC.test(plain(t));
 export function parcelaDe(r) { // { t, d, p, o } → { t, a, of } ou null
   const g = typeof r.p === 'string' && r.p.match(/^(\d{1,3})\/(\d{1,3})$/), s = String(r.t || ''), p = plain(s), par = PARC.test(p), kw = par || FINANC.test(p); let m = null;
-  for (const x of s.matchAll(/(^|[^\d/.,-])(\d{1,3})\s*(?:\/|\s(?:de|DE)\s)\s*(\d{1,3})(?![\d/.,]*\d)/g)) { const fim = !/[\p{L}\d]/u.test(s.slice(x.index + x[0].length)); if (kw || fim) m = x; }
+  for (const x of s.matchAll(/(^|[^\d/.,-])(\d{1,3})\s*(?:\/|\s(?:de|DE)\s|(?<=\d\d)de(?=\d\d))\s*(\d{1,3})(?![\d/.,]*\d)/g)) { const fim = !/[\p{L}\d]/u.test(s.slice(x.index + x[0].length)); if (kw || fim) m = x; }
   if (!m) return g ? { t: s.trim(), a: +g[1], of: +g[2] } : null;
   const a = g ? +g[1] : +m[2], of = g ? +g[2] : +m[3]; if (a < 1 || a > of || of < 2 || of > (kw ? 420 : 48)) return null;
   if (!g && !r.o) { const colado = /parc[a-z.]*\s*:?\s*$/i.test(plain(s.slice(0, m.index + m[1].length))), dia = r.d && of <= 12 && a <= 31 && Math.abs(Date.parse(`${r.d.slice(0, 4)}-${String(of).padStart(2, '0')}-${String(a).padStart(2, '0')}`) - Date.parse(r.d)) < 9 * 864e5; if (!colado && (dia || (!kw && COMDIA.test(p)))) return null; }
@@ -264,14 +269,22 @@ export function parcelaDe(r) { // { t, d, p, o } → { t, a, of } ou null
 }
 // Parcela 4 de uma compra de maio cai em agosto. Se passar do vencimento, o banco já escreveu a data da parcela.
 export function parcelDay(d, n, due) { const x = addMonths(d, n - 1); return due && x > due ? d : x; }
+// ---------- fatura e extrato ----------
+// O extrato traz o pagamento da fatura; a fatura traz as compras. É o mesmo dinheiro, então só um dos dois conta.
+// pago: { v, d }. fats: [{ v, due }]. Primeiro o valor igual; pagar só uma parte vale perto do vencimento.
+export function casa(pago, fats, usadas = new Set()) {
+  const dd = f => f.due ? diff(f.due, pago.d) : 0, livre = fats.filter(f => !usadas.has(f)); if (!pago.d) return null;
+  const f = livre.find(f => Math.abs(f.v - pago.v) < .015 && (f.due ? Math.abs(dd(f)) <= 12 : pago.d >= f.de && diff(f.de, pago.d) <= 75)) || livre.find(f => f.due && f.v > pago.v && pago.v > f.v * .08 && Math.abs(dd(f)) <= 5);
+  if (f) usadas.add(f); return f || null;
+}
 // ---------- itens finais ----------
 // opt: { flip, list, rules }. Cada item: { K: destino, t, ... , off, why }.
 export function items(src, kind, opt = {}) {
   if (kind === 'misto') return src.R.flatMap((r, i) => items({ ...src, R: [r] }, opt.to?.[i] || r.to, opt));
   if (src.fat) return src.R.map(r => { const v = Math.abs(r.v), i = r.v < 0, due = src.fat.due, o = r.p ? parcelDay(r.d, r.p[0], due) : r.d; // fatura: conta no mês em que é paga, ou no dia de cada compra
-    return { K: 'gasto', t: r.t + (r.p ? ` ${String(r.p[0]).padStart(2, '0')}/${String(r.p[1]).padStart(2, '0')}` : ''), nm: r.t, raw: r.raw, p: r.p, card: r.card, d: due && opt.when !== 'compra' ? due : o, o: r.d, buy: r.d, v, k: i ? 'in' : 'out', c: i ? 'Entrada' : opt.rules?.[plain(r.t)] || catOf(r.t), fat: true }; });
+    return { K: 'gasto', t: r.t + (r.p ? ` ${String(r.p[0]).padStart(2, '0')}/${String(r.p[1]).padStart(2, '0')}` : ''), nm: r.t, raw: r.raw, p: r.p, card: r.card, d: due && opt.when !== 'compra' ? due : o, o: r.d, buy: r.d, v, k: i ? 'in' : 'out', c: i ? 'Entrada' : opt.rules?.[plain(r.t)] || [r.t, r.raw || ''].map(t => catOf(t)).find(c => c !== 'Outros' && c !== FATC) || 'Outros', fat: true, ...(src.fat.id ? { cf: src.fat.id } : {}) }; });
   const R = src.R, L = [], num = R.filter(r => r.v != null && !SKIP.test(plain(r.t))), neg = num.filter(r => r.v < 0).length, signed = src.bank || R.some(r => r.sg && r.v > 0 && src.T?.C.cr != null) || (neg > 0 && neg >= num.length * .25); // extrato: negativo sai. Fatura: positivo é gasto.
-  for (const r of R) {
+  const usadas = new Set(); for (const r of R) {
     if (kind === 'lista') L.push({ K: kind, g: (typeof r.g === 'string' && r.g) || opt.list || 'Minha lista', t: r.t, done: r.done });
     else if (kind === 'tarefa') { const q = r.ai ? { title: r.t, time: r.time, mins: r.mins } : r.txt || !r.date ? parseQuick(r.t) : { title: r.t }, d = r.date ? day(r.date, 'next', r.us) : q.date; L.push({ K: kind, t: q.title || r.t, date: d && d < today() && !r.done ? null : d || null, time: q.time || null, mins: q.mins || 30, done: r.done, late: !!(d && d < today() && !r.done), ...(r.done ? { off: true, why: 'já feita' } : {}) }); }
     else if (kind === 'gasto' || kind === 'conta') {
@@ -279,8 +292,8 @@ export function items(src, kind, opt = {}) {
       if (r.txt) { let x = kind === 'gasto' ? dateLine(t, 'past', r.us) : { t }, c = cashLine(x.t); if (!c) { L.push({ K: kind, t, v: 0, off: true, why: 'sem valor', dead: true }); continue; } if (kind === 'gasto' && !x.d) { const y = dateLine(c.t, 'past', r.us); if (y.d) { x = y; c.t = y.t; } } t = c.t; v = c.v; d = x.d; }
       if (kind === 'conta') { const vals = r.vals; if (!vals && !v) { L.push({ K: kind, t, v: 0, off: true, why: 'sem valor', dead: true }); continue; } const on = vals ? vals.map((x, m) => x ? m : -1).filter(m => m >= 0) : null, same = vals && new Set(on.map(m => vals[m])).size === 1; L.push({ K: kind, t, k: k || (isIn(plain(t)) || (signed && v > 0) ? 'in' : 'out'), v: vals ? (same ? vals[on[0]] : Math.round(on.reduce((a, m) => a + vals[m], 0) / on.length * 100) / 100) : Math.abs(v), months: on || [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], vals: vals && !same ? vals : null }); continue; }
       if (!v) { L.push({ K: kind, t, v: 0, off: true, why: 'sem valor', dead: true }); continue; }
-      i = k ? k === 'in' : signed ? v > 0 : r.txt ? isIn(plain(t)) : v < 0; if (opt.flip) i = !i; const skip = SKIP.test(plain(t));
-      L.push({ K: kind, t: t.replace(/\s+/g, ' ').slice(0, 120), d: d || today(), v: Math.round(Math.abs(v) * 100) / 100, k: i ? 'in' : 'out', c: i ? 'Entrada' : opt.rules?.[plain(t)] || (r.cat ? cap(r.cat.toLowerCase()) : catOf(t)), nod: !d, ...(r.txt || !d ? {} : (q => ({ ex: true, ...(q ? { p: `${q.a}/${q.of}` } : {}) }))(parcelaDe({ t, d }))), ...(skip ? { off: true, why: !i && ehFatura(t) ? 'pagamento da fatura' : 'não é gasto novo' } : d && d > today() ? (diff(today(), d) < 400 ? { ag: true, why: 'agendado' } : { off: true, why: 'data distante' }) : {}) });
+      i = k ? k === 'in' : signed ? v > 0 : r.txt ? isIn(plain(t)) : v < 0; if (opt.flip) i = !i; const pf = !i && ehFatura(t), tem = pf && opt.fats ? casa({ v: Math.abs(v), d }, opt.fats, usadas) : null, skip = !pf && SKIP.test(plain(t)) && !(!i && /fatura/.test(plain(t)) && catOf(t) !== 'Outros');
+      L.push({ K: kind, t: t.replace(/\s+/g, ' ').slice(0, 120), d: d || today(), v: Math.round(Math.abs(v) * 100) / 100, k: i ? 'in' : 'out', c: i ? 'Entrada' : opt.rules?.[plain(t)] || (r.cat ? cap(r.cat.toLowerCase()) : catOf(t)), nod: !d, ...(r.txt || !d ? {} : (q => ({ ex: true, ...(q ? { p: `${q.a}/${q.of}` } : {}) }))(parcelaDe({ t, d }))), ...(pf ? { pf: true } : {}), ...(tem ? { off: true, why: 'as compras desta fatura já estão aqui' } : pf && !(d && d > today()) ? { why: 'fatura sem as compras: entra como um valor só' } : skip ? { off: true, why: 'não é gasto novo' } : d && d > today() ? (diff(today(), d) < 400 ? { ag: true, why: 'agendado' } : { off: true, why: 'data distante' }) : {}) });
     }
     else if (kind === 'prazo') { const q = r.txt ? parseQuick(r.t) : null, x = r.txt ? dateLine(r.t, 'next', r.us) : null, d = r.date ? day(r.date, 'next', r.us) : x?.d || q?.date; L.push({ K: kind, t: x?.d ? x.t : q?.title || r.t, due: d || '', ...(r.ai && r.v ? { v: r.v } : {}), ...(d ? {} : { off: true, dead: true, why: 'sem data' }) }); }
     else if (kind === 'meta') { const d = r.date ? day(r.date, 'next', r.us) : null; L.push({ K: kind, t: r.t, area: areaOf(r.t + ' ' + (r.cat || '')), due: d && d > today() ? d : '', done: r.done, ...(r.done ? { off: true, why: 'já concluída' } : {}) }); }
@@ -294,6 +307,6 @@ export function spendOps(rows, have, uid, im) {
   const n = {}, seen = {}, by = {}, hand = Object.values(have).flatMap(m => m.rows || []).filter(r => r.b || r.g || r.ag), T = d => Date.parse(d) / 864e5; let add = 0, dup = 0;
   for (const m of Object.values(have)) for (const r of m.rows || []) n[key(r)] = (n[key(r)] || 0) + 1;
   rows.forEach((r, j) => { const k = key(r); seen[k] = (seen[k] || 0) + 1; if (seen[k] <= (n[k] || 0)) { dup++; return; } const h = r.k === 'out' ? hand.findIndex(x => Math.abs(x.v - r.v) < .02 && Math.abs(T(dia(x)) - T(dia(r))) <= 6) : -1; if (h >= 0) { hand.splice(h, 1); dup++; return; } add++; // conta paga ou parcela que você já tinha anotado
-    (by[r.d.slice(0, 7)] ||= []).push({ i: uid() + j, d: r.d, t: r.t, v: r.v, k: r.k, c: r.c, ...(r.o && r.o !== r.d ? { o: r.o } : {}), ...(r.p ? { p: Array.isArray(r.p) ? r.p.join('/') : r.p } : {}), ...(r.ex ? { ex: 1 } : {}), ...(r.d > today() && r.ag ? { ag: 1 } : {}), ...(im ? { im } : {}) }); });
+    (by[r.d.slice(0, 7)] ||= []).push({ i: uid() + j, d: r.d, t: r.t, v: r.v, k: r.k, c: r.c, ...(r.o && r.o !== r.d ? { o: r.o } : {}), ...(r.p ? { p: Array.isArray(r.p) ? r.p.join('/') : r.p } : {}), ...(r.cf ? { cf: r.cf } : {}), ...(r.ex ? { ex: 1 } : {}), ...(r.d > today() && r.ag ? { ag: 1 } : {}), ...(im ? { im } : {}) }); });
   return { add, dup, ops: Object.entries(by).map(([m, L]) => ['spend', m, { rows: [...(have[m]?.rows || []), ...L].sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0) }]) };
 }

@@ -56,16 +56,17 @@ export function about(pages) {
 }
 const LATER = /lancamentos? (programados|futuros)|proximas? faturas?|parcelas? (futuras|a vencer)/, AFTER = /^(resumo|taxas?\b|encargos|limites?\b|simulac|opcoes de|formas de pagamento|juros|beneficios|programa de)/, BACK = /^(lancamentos?|transacoes|compras|gastos|despesas|movimenta)/;
 const FUT = /^(proximos |outros )?(lancamentos?|debitos?|pagamentos?|transacoes|movimentacoes|compromissos) (futuros?|programad[oa]s?|agendad[oa]s?|previst[oa]s?|a vencer)\b|^agendamentos?\b|^proximos (lancamentos|debitos|pagamentos)\b/;
+const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const PAY = /^(pagamentos?|pagto|pgto|pag)\b/;
 export function split(t) { // "LOJA ( 02/05 )" → nome e parcela
-  const m = t.match(/^(.*?)[\s\-–]*(?:\(\s*|\s)(?:parc(?:ela)?\.?\s*)?(\d{1,2})\s*(?:\/|\sde\s)\s*(\d{1,2})\s*\)?$/i); if (!m || !m[1].trim() || +m[2] < 1 || +m[2] > +m[3] || +m[3] < 2 || +m[3] > 48) return { t, p: null };
+  const m = t.match(/^(.*?)[\s\-–]*(?:\(\s*|\s|\*)(?:parc(?:ela)?\.?\s*)?(\d{1,2})\s*(?:\/|\sde\s|(?<=\d\d)de(?=\d\d))\s*(\d{1,2})\s*\)?$/i); if (!m || !m[1].trim() || +m[2] < 1 || +m[2] > +m[3] || +m[3] < 2 || +m[3] > 48) return { t, p: null };
   return { t: m[1].replace(/[\s(\-–]*(parc(ela)?\.?)?[\s(\-–]*$/i, '').trim(), p: [+m[2], +m[3]] };
 }
-const BRAND = [[/mercado ?\*? ?(mercado)? ?liv|mercadoli/, 'Mercado Livre'], [/\bpao de acucar\b/, 'Pão de Açúcar'], [/keeta/, 'Keeta'], [/\bifood|^ifd ?\*/, 'iFood'], [/uber ?\*? ?eats/, 'Uber Eats'], [/^uber\b/, 'Uber'], [/raia drogasil/, 'Raia Drogasil'], [/^dia brasil/, 'Dia Supermercado'], [/^amazon ?prime/, 'Amazon Prime'], [/^(amazon|amzn)/, 'Amazon'], [/^netflix/, 'Netflix'], [/^spotify|dl ?\*? ?spotify/, 'Spotify'], [/^google ?\*/, 'Google'], [/shopee/, 'Shopee']];
+const BRAND = [[/^(dl|pg|pag)? ?\*? ?99 ?(\*$|ride|pop|app|$)/, '99'], [/^(dl|pg)? ?\*? ?uber ?\*? ?one/, 'Uber One'], [/^dl ?\*? ?uber/, 'Uber'], [/^99 ?food ?\*? ?(?=$)/, '99Food'], [/^apple ?\.?com/, 'Apple'], [/^drogasil ?\d*$/, 'Drogasil'], [/^bradesco aut/, 'Bradesco Seguro Auto'], [/^top sp /, 'Bilhete TOP'], [/mercado ?\*? ?(mercado)? ?liv|mercadoli/, 'Mercado Livre'], [/\bpao de acucar\b/, 'Pão de Açúcar'], [/keeta/, 'Keeta'], [/\bifood|^ifd ?\*/, 'iFood'], [/uber ?\*? ?eats/, 'Uber Eats'], [/^uber\b/, 'Uber'], [/raia drogasil/, 'Raia Drogasil'], [/^dia brasil/, 'Dia Supermercado'], [/^amazon ?prime/, 'Amazon Prime'], [/^(amazon|amzn)/, 'Amazon'], [/^netflix/, 'Netflix'], [/^spotify|dl ?\*? ?spotify/, 'Spotify'], [/^google ?\*/, 'Google'], [/shopee/, 'Shopee']];
 export function shop(t) { // nome da maquininha → nome que a pessoa reconhece
   if (/^estorno\b/i.test(t)) return `Estorno: ${shop(t.replace(/^estorno\s*(de|da|do|-|:)?\s*/i, '') || 'compra')}`;
   const b = BRAND.find(b => b[0].test(plain(t))); if (b) return b[1];
-  let s = t.replace(/^(mp|mercadopago|pag|pagseguro|ps|pg|ec|ebn|sumup|zp|pp|picpay|stone|ton|iz|infinitepay|htm|hotmart)\s?\*\s?/i, '').replace(/\*/g, ' ').replace(/\s(lj|loja|fil|filial)\.?\s*\d+$/i, '').replace(/\s\d{3,}(\s[A-Z]{2,4})?$/, '').replace(/\s(ltda|eireli|s\/?a|me|epp)\.?$/i, '').replace(/\s+/g, ' ').trim() || t;
+  let s = t.replace(/^99 ?food ?\* ?(99 ?food ?)?/i, '99Food ').replace(/^\d{4,6}\s(?=\p{L})/u, '').replace(/^(dl|mp|mercadopago|pag|pagseguro|ps|pg|ec|ebn|sumup|zp|pp|picpay|stone|ton|iz|infinitepay|htm|hotmart)\s?\*\s?/i, '').replace(/\*/g, ' ').replace(/\s(lj|loja|fil|filial)\.?\s*\d+$/i, '').replace(/\s\d{3,}(\s[A-Z]{2,4})?$/, '').replace(/\s(ltda|eireli|s\/?a|me|epp)\.?$/i, '').replace(/\s+/g, ' ').trim() || t;
   if (s === s.toUpperCase()) s = s.toLowerCase().split(' ').map((w, i) => i && /^(de|do|da|dos|das|e|em|com)$/.test(w) ? w : w.length < 3 && !/^\d/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)).join(' ');
   return s;
 }
@@ -78,9 +79,13 @@ function bill(A, X, cards, out) {
   const sum = L => r2(L.reduce((a, r) => a + r.v, 0)), now = X.filter(r => !r.late), late = X.filter(r => r.late), hit = v => A.totals.some(t => Math.abs(t - v) < .015); let L = now;
   if (late.length && !hit(sum(now)) && hit(sum(X))) L = X; else late.forEach(r => out.push({ t: r.p ? `${shop(r.t)}, parcela ${r.p[0]} de ${r.p[1]}` : shop(r.t), v: r.v, why: 'só entra na próxima fatura' }));
   const s = sum(L), total = A.totals.find(t => Math.abs(t - s) < .015) ?? A.totals[0] ?? null;
-  return { due: A.due, open: A.open, total, sum: s, ok: total != null && Math.abs(total - s) < .015, cards: cards.map((c, i) => ({ ...c, sum: sum(L.filter(r => r.card === i)) })).map((c, i) => ({ ...c, i })).filter(c => L.some(r => r.card === c.i)), out, rows: L.map(r => ({ d: r.d, t: shop(r.t), raw: r.t, v: r.v, card: r.card, p: r.p })) };
+  // O banco às vezes gera o arquivo com o vencimento de um mês e as compras de outro. As datas entregam: compra à vista nunca tem meses.
+  const av = L.filter(r => !r.p && r.v > 0), velhas = A.due ? av.filter(r => diasEntre(r.d, A.due) > 75) : [], okT = total != null && Math.abs(total - s) < .015, conta = {}; velhas.forEach(r => { const m = +r.d.slice(5, 7) - 1; conta[m] = (conta[m] || 0) + 1; });
+  const outra = !okT && av.length >= 4 && velhas.length >= av.length * .5 ? Object.keys(conta).map(Number).sort((a, b) => conta[b] - conta[a]).slice(0, 2).sort((a, b) => a - b) : null;
+  return { id: cards[0]?.f || '', ...(outra ? { outra } : {}), due: A.due, open: A.open, total, sum: s, ok: total != null && Math.abs(total - s) < .015, cards: cards.map((c, i) => ({ ...c, sum: sum(L.filter(r => r.card === i)) })).map((c, i) => ({ ...c, i })).filter(c => L.some(r => r.card === c.i)), out, rows: L.map(r => ({ d: r.d, t: shop(r.t), raw: r.t, v: r.v, card: r.card, p: r.p })) };
 }
 
+const nomeado = (t, A) => /[\p{L}]/u.test(t) || (!!A && /^\d{2,3} ?\*/.test(t)); // "99*" é loja, mesmo sem letra
 // Devolve os lançamentos de um extrato ou fatura. signed = o documento diz o que entrou e o que saiu.
 export function statement(pages) {
   const rows = [], A = about(pages), X = [], cards = [], left = []; let cols = null, cur = null, sec = 0, pend = null, signed = 0, zone = '', card = -1, topo = '', fut = false;
@@ -105,9 +110,9 @@ export function statement(pages) {
       let use = V[0], sg = 0; const near = c => cols.reduce((a, b) => Math.min(Math.abs(b.m - (c.x + c.x2) / 2), Math.abs(b.x2 - c.x2)) < Math.min(Math.abs(a.m - (c.x + c.x2) / 2), Math.abs(a.x2 - c.x2)) ? b : a).k;
       if (cols?.some(c => c.k === 'cr' || c.k === 'db')) { const at = V.map(c => [near(c), c]), a = at.find(([k]) => k === 'cr') || at.find(([k]) => k === 'db') || at.find(([k]) => k === 'v'); if (!a) { pend = null; continue; } use = a[1]; sg = a[0] === 'cr' ? 1 : a[0] === 'db' ? -1 : 0; }
       else if (cols && V.length > 1) use = V.find(c => near(c) === 'v') || V.find(c => !['sd', 'us'].includes(near(c))) || V[0];
-      if (!/[\p{L}]/u.test(t)) { if (!pend || !/[\p{L}]/u.test(pend.t)) { pend = null; continue; } t = `${pend.t} ${t}`; } const d = own || pend?.d || cur; pend = null; if (!d) continue;
+      if (!nomeado(t, A)) { if (!pend || !nomeado(pend.t, A)) { pend = null; continue; } t = `${pend.t} ${t}`; } const d = own || pend?.d || cur; pend = null; if (!d) continue;
       const num = A && t.match(/[•*·.]{2,}\s?(\d{4})\b/)?.[1]; if (num) { card = cards.findIndex(c => c.f === num); if (card < 0) card = cards.push({ f: num, n: '', sub: null }) - 1; }
-      t = t.replace(/[•*·.]{2,}\s?\d{4}\b/g, ' ').replace(/(^|\s)\d{6,}(?=\s|$)/g, ' ').replace(/\s*R\$\s*$/i, '').replace(/\s+/g, ' ').replace(/^[\s\-–:•|]+|[\s\-–:•|]+$/g, ''); if (!/[\p{L}]/u.test(t) || NO.test(plain(t))) continue;
+      t = t.replace(/[•*·.]{2,}\s?\d{4}\b/g, ' ').replace(/(^|\s)\d{6,}(?=\s|$)/g, ' ').replace(/\s*R\$\s*$/i, '').replace(/\s+/g, ' ').replace(/^[\s\-–:•|]+|[\s\-–:•|]+$/g, ''); if (!nomeado(t, A) || NO.test(plain(t))) continue;
       sg = use.sg || sg || sec; if (sg) signed++; const o = split(t), neg = use.sg < 0 || sg > 0 && use.sg > 0 && /\+/.test(use.s);
       if (A && PAY.test(plain(t)) && (use.sg < 0 || /recebido|efetuado|fatura/.test(plain(t)))) { if (!left.some(x => x.v === Math.abs(use.v) && x.t[0] === 'P')) left.push({ t: 'Pagamento da fatura', v: Math.abs(use.v), why: 'você pagou a fatura anterior' }); rows.push([d, t.slice(0, 160), -Math.abs(use.v), sg]); continue; }
       put([d, t.slice(0, 160), (sg < 0 ? -1 : 1) * Math.abs(use.v), sg], { d, t: o.t.slice(0, 120), p: o.p, v: (neg ? -1 : 1) * Math.abs(use.v), card, late: zone === 'late' });

@@ -17,7 +17,9 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/model.js`: áreas, modelos de metas, cálculo de força dos hábitos e do dinheiro.
 - `js/dates.js`: datas, feriados nacionais, cálculo das folgas e leitura de frases como "dentista sexta 14h", "15 de março ao meio-dia" e "caminhar 1h" (de 1h a 5h sem "às" é duração).
 - `js/ferias.js`: sugestões de datas de férias (só conta de calendário, usado também na página de venda). Dias corridos seguem o art. 134 da CLT: até 3 partes, uma com 14 dias ou mais, as outras com 5 ou mais, e nenhuma começa nos dois dias antes de feriado ou folga. A tela fica em `js/descanso.js`.
-- `js/papel.js` e `js/fatura.js`: a fatura em PDF. `papel.js` acha vencimento, total, cartões, parcelas e o que é da próxima fatura, e só chama de fatura quando reconhece uma. `fatura.js` é a conferência: a soma das compras precisa bater com o total escrito. PDF de banco que não dá para separar não é despejado na tela.
+- `js/papel.js` e `js/fatura.js`: a fatura em PDF. `papel.js` acha vencimento, total, cartões, parcelas e o que é da próxima fatura, e só chama de fatura quando reconhece uma. `fatura.js` é a conferência: a soma das compras precisa bater com o total escrito. PDF de banco que não dá para separar não é despejado na tela. Quando o banco gera o arquivo com o vencimento de um mês e as compras de outro, o app avisa e não deixa salvar.
+- `js/varias.js`: vários arquivos de uma vez (até 40): uma linha por fatura ou extrato, com o total conferido, e um botão só para trazer tudo. Arquivo que não serve aparece com o motivo.
+- `js/juntas.js`: extrato e fatura são o mesmo dinheiro. O pagamento da fatura no extrato conta como um valor só ("Fatura do cartão") até a fatura chegar; aí as compras entram no lugar dele, em qualquer ordem. Apagar a fatura devolve o pagamento. O casamento é pelo valor e pela data do vencimento.
 - Cada importação leva uma marca (`im`) nos itens, para poder ser apagada inteira em Trazer de fora.
 - `js/feriados.js`: feriados estaduais, municipais e os que a pessoa inclui.
 - `js/agenda.js`: Google Agenda (pelo conector do Claude, só leitura) e arquivos `.ics`, com repetições.
@@ -27,7 +29,7 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/papel.js`: PDF e foto. O texto do PDF é lido no aparelho com o [pdf.js](https://mozilla.github.io/pdf.js/) (`js/pdf`, Apache 2.0, carregado só quando precisa). Foto e PDF escaneado são lidos pelo Claude, quando a pessoa pede.
 - `js/trazer.js`: tela de importação, com revisão antes de salvar, sem repetir o que já existe.
 - `js/gastos.js`: gastos de verdade por mês e categoria, comparados com o plano.
-- `js/contas.js`: contas com vencimento, parcelas, limites, previsão do mês, reserva de emergência e planilha. `adiante` diz o que já está comprometido em um mês: parcelas, contas com vencimento e agendados. Gasto do dia a dia não entra.
+- `js/contas.js`: contas com vencimento, parcelas, limites, previsão do mês, reserva de emergência e planilha. `parcelas` olha cada cartão separado. `adiante` diz o que já está comprometido em um mês: parcelas, contas com vencimento e agendados. Gasto do dia a dia não entra.
 - `js/frente.js`: na conferência do extrato, mostra parcelas pagas e que faltam, contas que se repetem e agendados. Parcela só vale com o número escrito (`parcelaDe`, em `leitor.js`); "PIX ANA 03/12" é um dia, não a parcela 3 de 12. Conta que se repete é sugestão, e a pessoa marca.
 - `js/zap.js`: mensagens prontas para o WhatsApp e avisos em `.ics`. Nada é enviado sozinho.
 - `js/fx.js`: movimento, arrastar, deslizar e comemorações. Tudo respeita "reduzir movimento" do aparelho.
