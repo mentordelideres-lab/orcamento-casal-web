@@ -105,29 +105,46 @@ export function folgas(y, saldo, { fac = true, from = ymd(y, 0, 1) } = {}) {
 // "dentista sexta 14h 30min" → { title, date, time, mins }
 const DN = { segunda: 0, 'terça': 1, terca: 1, quarta: 2, quinta: 3, sexta: 4, 'sábado': 5, sabado: 5, domingo: 6 };
 const DA = { seg: 0, ter: 1, qua: 2, qui: 3, sex: 4, 'sáb': 5, sab: 5, dom: 6 };
+const MES = ['janeiro|jan', 'fevereiro|fev', 'mar[çc]o|mar', 'abril|abr', 'maio|mai', 'junho|jun', 'julho|jul', 'agosto|ago', 'setembro|set', 'outubro|out', 'novembro|nov', 'dezembro|dez'], plano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export function parseQuick(text, base = today()) {
   let t = ` ${text.trim()} `, date = null, time = null, mins = null;
   const B = '(?<![\\p{L}\\d/])', A = '(?![\\p{L}\\d/])';
   const take = (re, fn) => { const m = t.match(new RegExp(B + re + A, 'iu')); if (m && fn(m) !== false) t = t.replace(m[0], ' '); };
   const next = w => { const n = (w - dow(base) + 7) % 7; return addDays(base, n || 7); };
-  take('(?:por\\s+)?(\\d{1,3})\\s?min(?:utos)?', m => { mins = +m[1]; });
-  take('por\\s+(\\d)\\s?h(?:oras?)?', m => { mins = +m[1] * 60; });
-  take('(?:[àa]s\\s+)?(\\d{1,2})(?:h|:)(\\d{2})?', m => { if (+m[1] > 23 || +(m[2] || 0) > 59 || (m[0].includes(':') && !m[2])) return false; time = `${p2(m[1])}:${m[2] || '00'}`; });
+  const hr = (h, m = 0) => { if (h > 23 || m > 59) return false; time = `${p2(h)}:${p2(m)}`; };
+  // "às 3" quase sempre é da tarde. "às 5h" pode ser um voo cedo: fica como foi escrito.
+  const turno = (h, w) => { w = plano(w || ''); return /noite/.test(w) ? (h === 12 ? 0 : h < 12 && h > 4 ? h + 12 : h) : /tarde/.test(w) ? (h < 12 ? h + 12 : h) : /manha|madrugada/.test(w) ? (h === 12 && /madrugada/.test(w) ? 0 : h) : null; };
+  const HM = '(\\d{1,2})(?:(?:\\s?h(?:oras?)?|:)(\\d{2})?)?', DA_ = '\\s+d[ae]\\s+(manh[ãa]|tarde|noite|madrugada)';
+  take(`(?:das?\\s+)?(\\d{1,2})(?:h|:)?(\\d{2})?\\s*(?:[àa]s|at[ée](?:\\s+[àa]s)?|-|–)\\s*(\\d{1,2})(?:h|:)(\\d{2})?`, m => { // das 14h às 16h
+    const a = +m[1] * 60 + +(m[2] || 0), b = +m[3] * 60 + +(m[4] || 0); if (b <= a || (a < 360 && b - a > 480 && !/^d/i.test(m[0].trim())) || +m[3] > 23 || +(m[2] || 0) > 59 || +(m[4] || 0) > 59) return false; mins = b - a; return hr(+m[1], +(m[2] || 0)); });
+  if (!mins) take('(?:por\\s+|durante\\s+)?meia\\s+hora', () => { mins = 30; });
+  if (!mins) take('(?:por\\s+|durante\\s+)?(\\d{1,3})\\s?min(?:utos)?', m => { if (!+m[1]) return false; mins = +m[1]; });
+  if (!mins) take('(?:por|durante)\\s+(\\d{1,2})\\s?h(?:oras?)?(?:\\s?(\\d{2})|(\\s+e\\s+meia))?', m => { if (!+m[1] || +m[1] > 16) return false; mins = +m[1] * 60 + (m[3] ? 30 : +(m[2] || 0)); });
+  if (!mins) take('(?<!(?:[àa]s|das?)\\s+)(\\d{1,2})\\s+horas?(\\s+e\\s+meia)?(?!\\s+d[ae]\\s+(?:manh|tarde|noite|madrug))', m => { if (!+m[1] || +m[1] > 5) return false; mins = +m[1] * 60 + (m[2] ? 30 : 0); });
+  if (!time) take(`(?:[àa]s\\s+)?${HM}(\\s+e\\s+meia)?${DA_}`, m => hr(turno(+m[1], m[4]), m[3] ? 30 : +(m[2] || 0)));
+  if (!time) take('(?:ao\\s+)?meio[\\s-]dia(\\s+e\\s+meia)?', m => hr(12, m[1] ? 30 : 0));
+  if (!time) take('(?:[àa]\\s+)?meia[\\s-]noite', () => hr(0));
+  if (!time) take('[àa]s\\s+(\\d{1,2})(?:\\s?(?:h|:|horas?)\\s?(\\d{2})?)?(\\s+e\\s+meia)?', m => { const h = +m[1]; return hr(h >= 1 && h <= 4 ? h + 12 : h, m[3] ? 30 : +(m[2] || 0)); });
+  if (!mins) take('([1-5])h(?:(\\d{2})|(\\s+e\\s+meia))?', m => { if (+(m[2] || 0) > 59) return false; mins = +m[1] * 60 + (m[3] ? 30 : +(m[2] || 0)); }); // "caminhar 1h" é duração
+  if (!time) take('(\\d{1,2})(?:h|:)(\\d{2})?', m => m[0].includes(':') && !m[2] ? false : hr(+m[1], +(m[2] || 0)));
   take('depois de amanh[ãa]', () => { date = addDays(base, 2); });
   if (!date) take('amanh[ãa]', () => { date = addDays(base, 1); });
   if (!date) take('hoje', () => { date = base; });
-  if (!date) take('(?:dia\\s+)?(\\d{1,2})/(\\d{1,2})', m => {
-    if (m[2] < 1 || m[2] > 12 || m[1] < 1 || m[1] > 31) return false;
-    const y = +base.slice(0, 4); let d = ymd(y, m[2] - 1, m[1]); if (d < base) d = ymd(y + 1, m[2] - 1, m[1]);
-    if (iso(toDate(d)) !== d) return false; date = d;
+  const marca = (d, m, y) => { // sem ano, vale a próxima vez que essa data existe
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false; const Y = +base.slice(0, 4), ok = x => iso(toDate(x)) === x;
+    if (y) { const x = ymd(y < 100 ? 2000 + y : y, m - 1, d); if (!ok(x)) return false; date = x; return; }
+    for (let k = 0; k < 9; k++) { const x = ymd(Y + k, m - 1, d); if (ok(x) && x >= base) { date = x; return; } } return false;
+  };
+  if (!date) take('(?:no\\s+)?(?:dia\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?', m => marca(+m[1], +m[2], +m[3] || 0));
+  if (!date) take('(?:no\\s+)?(?:dia\\s+)?(\\d{1,2})[-.](\\d{1,2})[-.](\\d{4})', m => marca(+m[1], +m[2], +m[3]));
+  if (!date) take(`(?:no\\s+|em\\s+)?(?:dia\\s+)?(\\d{1,2})[ºo°]?\\s+(?:de\\s+)?(${MES.join('|')})\\.?(?:\\s+(?:de\\s+)?(\\d{4}))?`, m => marca(+m[1], MES.findIndex(r => new RegExp(`^(?:${r})$`, 'i').test(m[2])) + 1, +m[3] || 0));
+  if (!date) take('(?:no\\s+|todo\\s+)?dia\\s+(\\d{1,2})[ºo°]?', m => { // "dia 30" em fevereiro é o último dia do mês
+    const n = +m[1]; if (n < 1 || n > 31) return false; const em = x => { const [y, k] = [+x.slice(0, 4), +x.slice(5, 7) - 1]; return ymd(y, k, Math.min(n, monthDays(y, k))); };
+    const d = em(base); date = d >= base ? d : em(addMonths(base.slice(0, 8) + '01', 1));
   });
-  if (!date) take('dia\\s+(\\d{1,2})', m => {
-    let d = base.slice(0, 8) + p2(m[1]); if (d < base) d = addMonths(base.slice(0, 8) + '01', 1).slice(0, 8) + p2(m[1]);
-    if (iso(toDate(d)) !== d) return false; date = d;
-  });
-  if (!date) take('(?:na |no |pr[óo]xim[ao] )?(segunda|ter[çc]a|quarta|quinta|sexta)(?:-feira)?(?!\\s+(?:via|vez|parte|dose|etapa|fase|prova|aula|série))', m => { date = next(DN[m[1].toLowerCase()]); });
-  if (!date) take('(?:no )?(s[áa]bado|domingo)', m => { date = next(DN[m[1].toLowerCase()]); });
+  if (!date) take('(?:na |no |pr[óo]xim[ao] )?(segunda|ter[çc]a|quarta|quinta|sexta)(?:-feira)?(?:\\s+que\\s+vem)?(?!\\s+(?:via|vez|parte|dose|etapa|fase|prova|aula|série))', m => { date = next(DN[m[1].toLowerCase()]); });
+  if (!date) take('(?:no )?(s[áa]bado|domingo)(?:\\s+que\\s+vem)?', m => { date = next(DN[m[1].toLowerCase()]); });
   if (!date) { const m = t.match(/\s(seg|ter|qua|qui|sex|s[áa]b|dom)\s*$/iu); if (m && t.trim().includes(' ')) { date = next(DA[m[1].toLowerCase()]); t = t.slice(0, m.index); } }
-  t = t.replace(/\s+/g, ' ').replace(/\s+(às|as|em|no|na|de|dia)\s*$/iu, '').trim();
+  t = t.replace(/\s+/g, ' ').replace(/\s+(às|as|em|no|na|de|do|da|dia|ao|à|por|,)\s*$/iu, '').trim();
   return { title: cap(t || text.trim()), date, time, mins };
 }
