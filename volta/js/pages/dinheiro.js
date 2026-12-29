@@ -51,11 +51,11 @@ export function Dinheiro() {
 }
 
 export function MoneySheet({ id, preset }) {
-  const S = get(), it = id && S.moneyL.find(x => x.id === id), [err, setErr] = useState('');
+  const S = get(), it = id && S.moneyAll.find(x => x.id === id), [err, setErr] = useState('');
   const [f, set] = useDraft(() => it ? { ...it, amount: num(it.amount, 2) } : { kind: 'out', name: '', amount: '', months: ALL, ...preset });
   const save = () => { const a = parseNum(f.amount); if (!f.name.trim()) return setErr('Dê um nome.'); if (!(a > 0)) return setErr('Informe o valor.'); if (!f.months.length) return setErr('Escolha pelo menos um mês.');
     if (f.bill && !f.day) return setErr('Diga o dia em que vence.');
-    const { id: _, vals, bill, ...d } = f, day = f.kind === 'out' && +f.day >= 1 && +f.day <= 31 ? +f.day : 0; if (day !== (it?.day || 0)) d.dayAt = today(); d.day = day; const same = vals && it && Math.abs(a - it.amount) < .01 && f.months.join() === it.months.join(); put('money', id || uid(), { ...d, ...(same ? { vals } : {}), name: f.name.trim(), amount: a, year: S.cfg.year, at: it?.at || Date.now() }, 'Salvo.'); closeSheet(); };
+    const { id: _, vals, bill, ...d } = f, day = f.kind === 'out' && +f.day >= 1 && +f.day <= 31 ? +f.day : 0; if (day !== (it?.day || 0)) d.dayAt = today(); d.day = day; const same = vals && it && Math.abs(a - it.amount) < .01 && f.months.join() === it.months.join(); put('money', id || uid(), { ...d, ...(same ? { vals } : {}), name: f.name.trim(), amount: a, year: it?.year || S.cfg.year, at: it?.at || Date.now() }, 'Salvo.'); closeSheet(); };
   return html`<${Sheet} title=${id ? 'Editar' : f.kind === 'in' ? 'Nova entrada' : f.bill ? 'Nova conta' : 'Nova saída'} tone="ver" onSubmit=${save} foot=${html`${id ? html`<button type="button" class="btn ghost danger" onClick=${() => { put('money', id, null, 'Apagado.'); closeSheet(); }}>Apagar</button>` : null}${err ? html`<span class="err" role="alert">${err}</span>` : null}<button class="btn">Salvar</button>`}>
     <${Seg} label="Tipo" value=${f.kind} opts=${[['in', 'Entra'], ['out', 'Sai']]} onChange=${v => set({ kind: v })}/>
     <div class="g2"><${Text} label="Nome" value=${f.name} onInput=${v => set({ name: v })} placeholder=${f.kind === 'in' ? 'Salário' : 'Aluguel'}/><${Text} label="Valor em cada mês (R$)" inputmode="decimal" value=${f.amount} onInput=${v => set({ amount: v })} placeholder="0,00"/></div>

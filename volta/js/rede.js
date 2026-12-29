@@ -3,6 +3,8 @@ export const C = window.REALIZARIO, KEY = 'rz:sessao';
 export const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* sem espaço */ } } };
 export const sess = () => { try { return JSON.parse(ls.get(KEY)); } catch (e) { return null; } };
 export const keepSess = r => ls.set(KEY, r ? JSON.stringify({ a: r.access_token, r: r.refresh_token, x: Date.now() + (r.expires_in || 3600) * 1000 }) : null);
+// De quem é a chave guardada agora. Outra aba pode ter trocado de conta neste mesmo navegador.
+export const quem = () => { try { return JSON.parse(atob(sess().a.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''; } catch (e) { return ''; } };
 export class Falha extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
 
 export async function http(path, { method = 'POST', body, token, vivo } = {}) {
@@ -23,14 +25,14 @@ export async function token(force) {
     try { const r = await http('/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: s.r } }); keepSess(r); return r.access_token; } catch (e) { if (e.code === 'unavailable' || e.status === 429) throw e; throw new Falha('sessao_encerrada'); }
   });
 }
-export async function rpc(fn, args = {}, anon) {
-  const go = t => http('/rest/v1/rpc/' + fn, { body: args, token: t }); if (anon) return go();
+export async function rpc(fn, args = {}, anon, dono) { // com `dono`, só fala com o banco em nome dessa conta
+  const go = t => { if (dono && quem() && quem() !== dono) throw new Falha('outra_conta'); return http('/rest/v1/rpc/' + fn, { body: args, token: t }); }; if (anon) return go();
   try { return await go(await token()); } catch (e) { if (e.status === 401) return go(await token(true)); throw e; }
 }
 
 export const DIZ = {
   invalid_credentials: 'E-mail ou senha não conferem.', email_not_confirmed: 'Falta confirmar seu e-mail. Procure a nossa mensagem, também na caixa de spam.', user_already_exists: 'Já existe uma conta com este e-mail. Entre com a sua senha.', email_exists: 'Já existe uma conta com este e-mail. Entre com a sua senha.',
   weak_password: 'Use uma senha mais forte: 8 caracteres ou mais, com número.', same_password: 'Escolha uma senha diferente da atual.', email_address_invalid: 'Confira o e-mail.', validation_failed: 'Confira o e-mail.', over_email_send_rate_limit: 'Já enviamos vários e-mails. Espere alguns minutos.', over_request_rate_limit: 'Muitas tentativas. Espere um minuto.',
-  unavailable: 'Sem conexão agora. Confira a internet e tente de novo.', sessao_encerrada: 'Este aparelho foi desconectado, porque a conta passou do limite de aparelhos ou alguém saiu por aqui. Entre de novo para continuar.', outro_navegador: 'Se você estava confirmando a conta, está pronto: entre com o e-mail e a senha. Se pediu para trocar a senha, abra o link no mesmo navegador em que fez o pedido.', otp_expired: 'Este link venceu ou já foi usado. Peça outro.', muitos: 'Você já abriu várias conversas hoje. Continue em uma delas.', email_nao_confere: 'O e-mail não confere.', falta_salvar: 'Ainda há mudanças sendo salvas. Espere um instante e tente de novo.', cheio: 'O espaço da conta acabou. Apague algumas fotos.', dono: 'A conta de quem administra não pode ser apagada por aqui.',
+  unavailable: 'Sem conexão agora. Confira a internet e tente de novo.', sessao_encerrada: 'Este aparelho foi desconectado, porque a conta passou do limite de aparelhos ou alguém saiu por aqui. Entre de novo para continuar.', outro_navegador: 'Se você estava confirmando a conta, está pronto: entre com o e-mail e a senha. Se pediu para trocar a senha, abra o link no mesmo navegador em que fez o pedido.', otp_expired: 'Este link venceu ou já foi usado. Peça outro.', muitos: 'Você já abriu várias conversas hoje. Continue em uma delas.', email_nao_confere: 'O e-mail não confere.', falta_salvar: 'Há mudanças que ainda não chegaram à sua conta. Se você sair agora, elas se perdem.', cheio: 'O espaço da conta acabou. Apague algumas fotos.', dono: 'A conta de quem administra não pode ser apagada por aqui.',
 };
 export const diz = e => DIZ[e?.code] || 'Não deu certo agora. Tente de novo em instantes.';

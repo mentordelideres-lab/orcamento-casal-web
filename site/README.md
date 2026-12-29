@@ -4,6 +4,7 @@ Página de venda, login, painel de quem administra e banco. O app em si fica em 
 
 - `index.html`, `venda.css`, `venda.js`, `termos.html`: página de venda e termos. Preço, dias de teste, perguntas e dados do vendedor vêm do painel. Os termos são rascunho e precisam de revisão jurídica: os prazos de guarda e as empresas citadas têm de bater com a operação real.
 - `painel/`: painel de quem administra. Sem banco, ou com `?exemplo`, abre com dados inventados.
+- `app/`: o que o app só tem no site: `sw.js` (abre sem internet), manifesto e ícones da tela inicial.
 - `servidor/banco.sql`: tabelas, regras e funções. Pode rodar de novo sem perder dados.
 - `montar.sh`: junta tudo em `site/pronto`, a pasta que vai para a hospedagem.
 
@@ -34,6 +35,16 @@ insert into rz.donos select id from rz.contas where email = 'voce@exemplo.com';
 - O painel mostra cadastro, uso e pagamentos, nunca o conteúdo do plano. Quem tem a senha do banco consegue ver tudo.
 - Aviso automático de pagamento ainda não existe. A função `rz.registra_venda` está pronta para recebê-lo e não repete a mesma venda.
 - Dependem do Claude e não funcionam no site: ler foto ou print, organizar texto com o Claude e puxar o Google Agenda direto.
+
+## Sem internet
+
+`montar.sh` preenche `app/sw.js` com a lista de arquivos e uma versão calculada pelo conteúdo. Cada versão tem a sua cópia inteira, e a nova só entra quando a pessoa abre o app ou toca em Atualizar. A hospedagem precisa entregar `app/sw.js` sem cache (já está em `_headers`). O plano da pessoa fica copiado em IndexedDB e é apagado ao sair da conta. O que ela muda sem internet espera na fila de `volta/js/store.js` e é juntado com o que veio de outros aparelhos.
+
+O leitor de PDF (2,4 MB) só entra na cópia depois do primeiro uso.
+
+## Todo ano
+
+A página de venda fala de 2027 em `index.html`, `vivo.js` (`Y`) e nas imagens. Em outubro, trocar para o ano seguinte. O app muda sozinho.
 
 ## A página de venda interativa
 

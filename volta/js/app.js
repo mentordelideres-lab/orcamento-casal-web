@@ -19,7 +19,7 @@ import { TaskSheet, EventSheet, QuickSheet, SettingsSheet, LicencasSheet, MoreSh
 import { AgendasSheet, FeriadosSheet, CalSheet } from './conexoes.js';
 import { TrazerSheet, Dropping } from './trazer.js';
 import { GastoSheet, MediaSheet } from './gastos.js';
-import { ViradaSheet } from './virada.js';
+import { ViradaSheet, fechaVirada } from './virada.js';
 import { appName } from './nome.js';
 import { Inicio, start } from './inicio.js';
 
@@ -45,8 +45,9 @@ function Status() {
   const f = env.failed.size;
   if (env.mode === 'demo') return html`<div class="strip demo" role="status"><p>Este é um exemplo fictício. Nada do que você mudar aqui é salvo.</p><button class="btn sm dark" onClick=${() => { leaveDemo(); ui.date = today(); location.hash = 'hoje'; }}>${env.wasFresh ? 'Começar o meu' : 'Sair do exemplo'}</button></div>`;
   if (env.dead) return html`<div class="strip err" role="alert"><p>A conexão com seus dados caiu. Recarregue a página para continuar.</p></div>`;
+  if (env.trava && (f || env.presas)) { const n = f || env.presas; return html`<div class="strip" role="status"><p>${n} ${n === 1 ? 'mudança está guardada neste aparelho e entra na conta' : 'mudanças estão guardadas neste aparelho e entram na conta'} quando o acesso voltar.</p></div>`; }
   if (env.fora) return html`<div class="strip" role="status"><p>Sem internet. Esta é a cópia deste aparelho, de ${quandoFoi(env.fora)}.${f ? ` ${f} ${f === 1 ? 'mudança vai' : 'mudanças vão'} para a sua conta quando a conexão voltar.` : ' Pode usar normalmente.'}</p></div>`;
-  if (f) return html`<div class="strip err" role="alert"><p>${env.failed.has('local') ? 'O navegador está sem espaço. Apague fotos ou faça um backup.' : `${f} ${f === 1 ? 'mudança ainda não foi salva' : 'mudanças ainda não foram salvas'}.${passageiro() ? ` ${env.guardado() ? 'Estão guardadas neste aparelho e vão sozinhas quando a internet voltar.' : 'Estou tentando de novo sozinho.'}` : ''}`}</p>${env.mode === 'cloud' ? html`<button class="btn sm dark" onClick=${retry}>${passageiro() ? 'Tentar agora' : 'Tentar de novo'}</button>` : null}</div>`;
+  if (f) return html`<div class="strip err" role="alert"><p>${env.failed.has('local') ? 'O navegador está sem espaço. Apague fotos ou faça um backup.' : `${f} ${f === 1 ? 'mudança ainda não foi salva' : 'mudanças ainda não foram salvas'}.${passageiro() ? ` ${env.guardado() ? f === 1 ? 'Está guardada neste aparelho e vai sozinha quando a conexão voltar.' : 'Estão guardadas neste aparelho e vão sozinhas quando a conexão voltar.' : 'Estou tentando de novo sozinho.'}` : ''}`}</p>${env.mode === 'cloud' ? html`<button class="btn sm dark" onClick=${retry}>${passageiro() ? 'Tentar agora' : 'Tentar de novo'}</button>` : null}</div>`;
   return null;
 }
 // O marcador do menu desliza até a página atual.
@@ -57,6 +58,7 @@ function Rail({ children }) {
 }
 function App() {
   const [, tick] = useState(0); useEffect(() => { const u = subscribe(() => tick(n => n + 1)); tick(n => n + 1); return u; }, []);
+  const vira = env.ready && ['cloud', 'local'].includes(env.mode) && !env.trava && (get().goalsL.some(g => g.seg) || (get().raw.settings.main?.vira || 0) === get().cfg.year); useEffect(() => { if (vira) fechaVirada(); }, [vira]);
   const titulo = `${appName(get())} ${get().cfg.year}`; useEffect(() => { document.title = titulo; }, [titulo]);
   const S = get(), sh = ui.sheet, Sh = sh && SHEETS[sh.name], T = ui.toast;
   const over = html`${Sh ? html`<${Sh} key=${sh.name + (sh.props?.id || '')} ...${sh.props}/>` : null}<div class="toasts" role="status" aria-live="polite">${T ? html`<div class="toast"><span>${T.text}</span>${T.undo ? html`<button onClick=${() => { T.undo(); closeToast(); }}>Desfazer</button>` : null}</div>` : null}</div><${Dropping}/>`;

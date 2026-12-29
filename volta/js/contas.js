@@ -16,11 +16,14 @@ export const planCat = n => CATS.find(c => plain(c) === plain(n)) || catOf(n);
 export const monthsWith = S => Object.keys(S.spend).filter(m => /^\d{4}-\d\d$/.test(m) && S.spend[m].rows?.length).sort();
 const rowsOf = (S, m) => S.spend[m]?.rows || [], dim = m => monthDays(+m.slice(0, 4), +m.slice(5) - 1), r2 = v => Math.round(v * 100) / 100;
 
+// As linhas do plano no ano daquele mês. Na virada, janeiro já usa os valores novos e dezembro continua com os dele.
+const doAno = (S, m) => { const y = +m.slice(0, 4); return y === S.cfg.year ? S.moneyL : S.moneyAll.filter(l => l.year === y); };
+
 // ---------- contas do mês ----------
 const words = t => plain(t).split(' ').filter(w => w.length > 3 && !/^(conta|pagamento|pagto|debito|parcela|seguro|plano|mensal)$/.test(w));
 export function bills(S, m) {
   const mi = +m.slice(5) - 1, near = [step(m, -1), m, step(m, 1)].flatMap(k => rowsOf(S, k)), used = new Set();
-  const L = S.moneyL.filter(l => l.kind === 'out' && l.day && l.year === +m.slice(0, 4) && l.months.includes(mi)).map(l => ({ id: l.id, t: l.name, v: +(l.vals?.[mi] ?? l.amount) || 0, d: `${m}-${p2(Math.min(l.day, dim(m)))}`, since: l.dayAt || '', pay: near.find(r => r.b === l.id && r.bm === m) }));
+  const L = doAno(S, m).filter(l => l.kind === 'out' && l.day && l.months.includes(mi)).map(l => ({ id: l.id, t: l.name, v: +(l.vals?.[mi] ?? l.amount) || 0, d: `${m}-${p2(Math.min(l.day, dim(m)))}`, since: l.dayAt || '', pay: near.find(r => r.b === l.id && r.bm === m) }));
   L.forEach(b => b.pay && used.add(b.pay.i));
   for (const b of L) if (!b.pay) { const w = words(b.t), r = near.find(r => r.k === 'out' && !r.b && !r.g && !used.has(r.i) && ((Math.abs(r.v - b.v) < .02 && Math.abs(diff(r.d, b.d)) <= 5) || (w.length && r.d.slice(0, 7) === m && Math.abs(diff(r.d, b.d)) <= 10 && Math.abs(r.v / b.v - 1) < .35 && w.some(x => plain(r.t).split(' ').includes(x))))); if (r) { used.add(r.i); b.pay = r; b.auto = true; } }
   L.forEach(b => { b.late = !b.pay && b.d < today() && b.d >= b.since; });
@@ -36,8 +39,8 @@ export function pay(b) {
 export function unpay(b) { const S = get(), at = b.pay.d.slice(0, 7), rows = rowsOf(S, at).filter(r => r.i !== b.pay.i); write([['spend', at, rows.length ? { rows } : null]], `${b.t} voltou para a pagar.`); }
 export const BillLine = b => { return html`<li key=${b.id + b.d} class=${cx(b.pay && 'done', b.late && 'late')}><${Check} on=${!!b.pay} label=${b.pay ? `Desmarcar ${b.t}` : `Paguei ${b.t}`} onClick=${() => b.auto ? openSheet('gasto', { id: b.pay.i, m: b.pay.d.slice(0, 7) }) : b.pay ? unpay(b) : pay(b)}/><button type="button" onClick=${() => openSheet('money', { id: b.id })}><b>${b.t}</b><small>${b.pay ? (b.auto ? `Achei no extrato, dia ${+b.pay.d.slice(8)}` : `Paga dia ${+b.pay.d.slice(8)}`) : `Dia ${+b.d.slice(8)}${b.late || b.d >= today() ? ', ' + whenDue(b.d) : ''}`}</small></button><span>${brl(b.pay?.v ?? b.v)}</span></li>`; };
 export function Contas({ m }) {
-  const S = get(), y = S.cfg.year, inY = +m.slice(0, 4) === y, k = !inY && m === step(`${y}-01`, -1) ? `${y}-01` : m, ahead = k !== m, L = bills(S, k), todo = L.filter(b => !b.pay), late = todo.filter(b => b.late), sum = a => a.reduce((x, b) => x + b.v, 0), no = S.moneyL.filter(l => l.kind === 'out' && !l.day && l.months.length && !diaADia(l));
-  if (!inY && !ahead) return null;
+  const S = get(), y = S.cfg.year, inY = +m.slice(0, 4) === y, k = !inY && m === step(`${y}-01`, -1) && !bills(S, m).length ? `${y}-01` : m, ahead = k !== m, L = bills(S, k), todo = L.filter(b => !b.pay), late = todo.filter(b => b.late), sum = a => a.reduce((x, b) => x + b.v, 0), no = inY || ahead ? S.moneyL.filter(l => l.kind === 'out' && !l.day && l.months.length && !diaADia(l)) : [];
+  if (!inY && !ahead && !L.length) return null;
   return html`<section><div class="sh"><h2>${ahead ? 'Contas de janeiro' : 'Contas do mês'}</h2><button type="button" class="btn sm ghost" onClick=${() => openSheet('money', { preset: { kind: 'out', bill: true } })}><${Icon} n="mais" s=${16}/>Nova conta</button></div>
     ${L.length ? html`<p class="soft">${todo.length ? html`${ahead ? 'Já dá para se preparar:' : todo.length === 1 ? 'Falta pagar' : `Faltam ${todo.length}, somando`} <b class="ink">${brl(sum(todo))}</b>${late.length ? html`. <b class="ov">${late.length === 1 ? 'Uma venceu' : `${late.length} venceram`}</b>` : ''}.` : 'Tudo pago neste mês.'}</p><ul class="bills">${L.map(b => html`<${BillLine} ...${b}/>`)}</ul>` : html`<p class="soft">Diga o dia em que cada conta vence e o app avisa antes.</p>`}
     ${no.length ? html`<div class="row"><button type="button" class="btn sm ghost" onClick=${() => openSheet('dias', {})}>${L.length ? `Pôr o dia em mais ${no.length}` : 'Preencher os dias de vencimento'}</button></div>` : null}</section>`;
@@ -55,7 +58,7 @@ const diaEm = (m, d) => `${m}-${p2(Math.min(d, dim(m)))}`;
 export function adiante(S, m, P = parcelas(S)) {
   const n = today(), y = S.cfg.year, L = [];
   for (const r of rowsOf(S, m)) if (r.k === 'out' && r.d > n) { const q = r.g ? { t: r.t, a: +(r.p || '').split('/')[0], of: +(r.p || '').split('/')[1] } : parcelaDe(r); L.push({ k: q ? 'parcela' : 'agendado', t: r.g ? r.t : nome(q?.t || r.t), v: r.v, d: r.d, n: q?.a, of: q?.of, go: ['gasto', { id: r.i, m }] }); }
-  const B = +m.slice(0, 4) > y ? segue(S, m) : bills(S, m).filter(b => !b.pay);
+  const B = +m.slice(0, 4) > y && !doAno(S, m).length ? segue(S, m) : bills(S, m).filter(b => !b.pay);
   for (const x of P) for (const a of x.at) if (a.m === m && !B.some(b => Math.abs(b.v - x.v) < .02 && words(b.t).some(w => plain(x.t).includes(w)))) L.push({ k: 'parcela', t: x.t, v: x.v, d: a.d, n: a.n, of: x.of, prev: true, go: ['gasto', { id: x.i, m: x.m }] });
   for (const b of B) L.push({ k: 'conta', t: b.t, v: b.v, d: b.d, late: b.late, go: ['money', { id: b.id }] });
   L.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : b.v - a.v); const sum = k => r2(L.filter(x => !k || x.k === k).reduce((a, x) => a + x.v, 0));
@@ -63,7 +66,7 @@ export function adiante(S, m, P = parcelas(S)) {
 }
 // Depois do ano do plano, a conta que se repete o ano todo continua.
 const segue = (S, m) => S.moneyL.filter(l => l.kind === 'out' && l.day && l.year === S.cfg.year && (l.fx || l.months.length === 12) && l.months.includes(11)).map(l => ({ id: l.id, t: l.name, v: +(l.vals?.[11] ?? l.amount) || 0, d: diaEm(m, l.day) }));
-export const rendaDe = (S, m) => { const y = S.cfg.year, p = +m.slice(0, 4) === y ? cash(S.moneyL)[+m.slice(5) - 1].in : 0; return p || avg(monthsWith(S).filter(k => k < today().slice(0, 7)).slice(-3).map(k => spent({ rows: rowsOf(S, k) }).in).filter(Boolean)); };
+export const rendaDe = (S, m) => { const p = cash(doAno(S, m))[+m.slice(5) - 1].in; return p || avg(monthsWith(S).filter(k => k < today().slice(0, 7)).slice(-3).map(k => spent({ rows: rowsOf(S, k) }).in).filter(Boolean)); };
 const quantos = x => x.n ? `parcela ${x.n} de ${x.of}, ${x.of - x.n ? `${x.of - x.n === 1 ? 'fica 1' : `ficam ${x.of - x.n}`} depois` : 'a última'}` : x.k === 'conta' ? 'conta do mês' : 'agendado';
 export const Item = x => html`<li key=${x.t + x.d + x.v + (x.n || '')}><button type="button" onClick=${() => openSheet(...x.go)}><time>${+x.d.slice(8)}</time><span><b>${x.t}</b><small>${quantos(x)}</small></span><b>${brl(x.v, x.v % 1 ? 2 : 0)}</b></button></li>`;
 export const COR = [['parcela', 'Parcelas', 'fa'], ['conta', 'Contas', 'fb'], ['agendado', 'Agendados', 'fc']];
@@ -80,13 +83,13 @@ export function Adiante({ m, go }) { // os próximos meses, um por linha
 // ---------- como o mês fecha ----------
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 export function closing(S, m) {
-  const n = today(), now = n.slice(0, 7), y = S.cfg.year, inY = +m.slice(0, 4) === y, plan = inY ? cash(S.moneyL)[+m.slice(5) - 1] : { in: 0, out: 0 }, R = rowsOf(S, m), X = spent({ rows: R }), B = bills(S, m), paidIds = new Set(B.filter(b => b.pay).map(b => b.pay.i));
+  const n = today(), now = n.slice(0, 7), PL = doAno(S, m), plan = cash(PL)[+m.slice(5) - 1], R = rowsOf(S, m), X = spent({ rows: R }), B = bills(S, m), paidIds = new Set(B.filter(b => b.pay).map(b => b.pay.i));
   const past = monthsWith(S).filter(k => k < m).slice(-3), P = past.map(k => rowsOf(S, k)), D = dim(m), day = m === now ? +n.slice(8) : m < now ? D : 0;
   const reps = L => L.reduce((o, r) => { const k = plain(r.t); o[k] = (o[k] || 0) + 1; return o; }, {}), sum = L => L.reduce((a, r) => a + r.v, 0);
   // Repete: parcela, conta com vencimento, ou algo que aparece uma vez por mês com valor parecido.
   const rep = (rows, prev) => { const c = reps(rows); return r => r.g || r.b || parcelaDe(r) || paidIds.has(r.i) || (c[plain(r.t)] === 1 && (prev ? prev.some(o => o.k === 'out' && plain(o.t) === plain(r.t) && Math.abs(o.v / r.v - 1) < .3) : r.c === 'Casa e contas')); };
   const outs = R.filter(r => r.k === 'out'), isF = rep(R, P[P.length - 1]), fixed = sum(outs.filter(isF)), O = spent({ rows: R.filter(r => r.d <= n) }), varNow = sum(outs.filter(r => r.d <= n && !isF(r)));
-  const frente = m < now ? null : adiante(S, m), due = frente ? frente.total : 0, vPast = avg(P.map((rows, i) => sum(rows.filter(r => r.k === 'out' && !rep(rows, i ? P[i - 1] : P[1])(r))))), vPlan = sum(S.moneyL.filter(l => inY && l.kind === 'out' && !l.day && !l.fx && l.months.includes(+m.slice(5) - 1)).map(l => ({ v: +(l.vals?.[+m.slice(5) - 1] ?? l.amount) || 0 }))), rate = day >= 7 ? varNow / day : (vPast || vPlan) / D;
+  const frente = m < now ? null : adiante(S, m), due = frente ? frente.total : 0, vPast = avg(P.map((rows, i) => sum(rows.filter(r => r.k === 'out' && !rep(rows, i ? P[i - 1] : P[1])(r))))), vPlan = sum(PL.filter(l => l.kind === 'out' && !l.day && !l.fx && l.months.includes(+m.slice(5) - 1)).map(l => ({ v: +(l.vals?.[+m.slice(5) - 1] ?? l.amount) || 0 }))), rate = day >= 7 ? varNow / day : (vPast || vPlan) / D;
   const rest = m < now ? 0 : m === now ? rate * (D - day) : vPast || Math.max(0, plan.out - due), inc = m < now ? X.in : Math.max(X.in, plan.in || avg(P.map(r => spent({ rows: r }).in))), out = O.out + (m < now ? 0 : due + rest);
   return { inc, out, spent: O.out, due: m < now ? 0 : due, rest, fixed, vari: X.out - fixed, left: inc - out, closed: m < now, day, D, any: X.n > 0 || B.length > 0 || plan.out > 0, rough: m === now && day < 7 && !past.length };
 }
@@ -111,12 +114,12 @@ export function Mudou({ m, onCat }) {
 export const DIA = ['Mercado', 'Comer fora', 'Transporte', 'Lazer e viagens'], diaADia = l => CATS.some(c => plain(c) === plain(l.name)) || DIA.includes(planCat(l.name));
 // O plano do mês por categoria. Só se compara o que a pessoa previu; o que ficou sem previsão aparece à parte, e não como excesso.
 export function previsto(S, m, cats = {}) {
-  const mi = +m.slice(5) - 1, inY = +m.slice(0, 4) === S.cfg.year, pc = {}, lim = Object.fromEntries(Object.entries(limitsOf(S)).filter(x => x[1] > 0));
-  if (inY) S.moneyL.filter(l => l.kind === 'out' && l.months.includes(mi)).forEach(l => { const c = planCat(l.name); pc[c] = (pc[c] || 0) + (+(l.vals?.[mi] ?? l.amount) || 0); });
+  const mi = +m.slice(5) - 1, inY = +m.slice(0, 4) === S.cfg.year, PL = doAno(S, m), pc = {}, lim = Object.fromEntries(Object.entries(limitsOf(S)).filter(x => x[1] > 0));
+  PL.filter(l => l.kind === 'out' && l.months.includes(mi)).forEach(l => { const c = planCat(l.name); pc[c] = (pc[c] || 0) + (+(l.vals?.[mi] ?? l.amount) || 0); });
   const ref = { ...pc, ...lim }, V = Object.entries(cats).filter(x => x[1] > 0), sum = L => r2(L.reduce((a, x) => a + x[1], 0)), fora = V.filter(x => !(x[0] in ref)).sort((a, b) => b[1] - a[1]);
-  return { ref, lim, inY, tem: (inY && S.moneyL.some(l => l.kind === 'out' && !l.fx)) || !!Object.keys(lim).length, so: !Object.keys(pc).length, total: sum(Object.entries(ref)), foi: sum(V.filter(x => x[0] in ref)), fora, livre: sum(fora) };
+  return { ref, lim, inY, tem: PL.some(l => l.kind === 'out' && !l.fx) || !!Object.keys(lim).length, so: !Object.keys(pc).length, total: sum(Object.entries(ref)), foi: sum(V.filter(x => x[0] in ref)), fora, livre: sum(fora) };
 }
-export const semDia = S => S.moneyL.some(l => l.kind === 'out') && !S.moneyL.some(l => l.kind === 'out' && DIA.includes(planCat(l.name)));
+export const semDia = S => S.moneyL.some(l => l.kind === 'out') && !S.moneyL.some(l => l.kind === 'out' && DIA.includes(planCat(l.name))) && !DIA.some(c => limitsOf(S)[c] > 0);
 export const nomesDe = L => { const n = L.map(x => x[0].toLowerCase()); return n.length < 3 ? n.join(' e ') : `${n[0]}, ${n[1]} e mais ${n.length - 2}`; };
 
 // ---------- limites por categoria ----------

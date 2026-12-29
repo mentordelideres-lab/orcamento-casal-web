@@ -17,7 +17,7 @@ const F = {
   days: forma({ h: [mapa(num)], mood: [ou(entre(1, 5), null)], energy: [ou(entre(0, 10), null)], sleep: [ou(entre(0, 24), null)], focus: [entre(0, 1440)], note: [TT], good: [TT] }),
   reviews: forma({ focus: [lista(forma({ text: [T, ''] }))], went: [TT], change: [TT], stats: [mapa(v => v)] }),
   events: forma({ title: [T, '!'], start: [dia, '!'], end: [dia, o => o.start], time: [hora], kind: [T, ''], note: [T] }),
-  money: forma({ name: [T, '!'], kind: [um('in', 'out'), 'out'], amount: [num, 0], months: [lista(entre(0, 11)), () => []], vals: [v => Array.isArray(v) ? v.map(x => x === null ? x : num(x) === nada ? 0 : num(x)) : mapa(num)(v)], year: ano, day: [entre(0, 31)], dayAt: [ou(dia, '')], fx: [B], at }),
+  money: forma({ name: [T, '!'], kind: [um('in', 'out'), 'out'], amount: [num, 0], months: [lista(entre(0, 11)), () => []], vals: [v => Array.isArray(v) || (v && typeof v === 'object') ? Array.from({ length: Array.isArray(v) ? v.length : 12 }, (_, i) => v[i] == null ? null : num(v[i]) === nada ? 0 : num(v[i])) : nada], year: ano, day: [entre(0, 31)], dayAt: [ou(dia, '')], fx: [B], at }),
   dreams: forma({ name: [T, '!'], target: [num, 0], saved: [num, 0], due: [mes, () => `${new Date().getFullYear() + 1}-12`], log: [log[0]], at }),
   care: forma({ name: [T, '!'], cat: [T, 'Outros'], every: [entre(0, 600), 0], due: [dia, '!'], last: [dia], note: [T] }),
   lists: forma({ name: [T, '!'], items: [lista(forma({ id, text: [T, ''], done: [B] })), () => []], at }),

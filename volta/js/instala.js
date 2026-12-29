@@ -1,9 +1,10 @@
 // O app guardado no aparelho: abre sem internet, troca de versão sozinho e vai para a tela inicial. Só no site próprio.
 import { html, Icon } from './ui.js';
-import { env, ui, ping } from './store.js';
+import { env, ui, ping, get } from './store.js';
 
 let reg = null, tinha = false, convite = null;
-const parado = () => !ui.sheet && !env.falta?.() && !document.activeElement?.matches?.('input,textarea,select') && (env.mode !== 'porta' || performance.now() < 4000);
+let arq = 0; addEventListener('click', e => { if (e.target.matches?.('input[type=file]')) arq = Date.now(); }, true); addEventListener('change', () => { arq = 0; }, true);
+const parado = () => !ui.sheet && Date.now() - arq > 3e5 && (!env.ready || !get().fresh || performance.now() < 4000) && !env.falta?.() && !document.activeElement?.matches?.('input,textarea,select') && (env.mode !== 'porta' || performance.now() < 4000);
 export const troca = () => { env.nova = 0; reg?.waiting ? reg.waiting.postMessage('troca') : location.reload(); };
 const olha = () => { if (!reg?.waiting || !navigator.serviceWorker.controller) return; if ((performance.now() < 4000 || document.hidden) && parado()) return troca(); env.nova = 1; ping(); };
 export async function guardaApp() {

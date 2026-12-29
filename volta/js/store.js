@@ -42,7 +42,7 @@ function derive() {
     habitsAll: L('habits').sort(at), habitsL: L('habits').filter(h => !h.archived).sort(at),
     tasksL, tasksBy, days: raw.days, reviews: raw.reviews,
     eventsL: L('events').sort((a, b) => a.start < b.start ? -1 : 1),
-    moneyL: L('money').filter(m => m.year === cfg.year).sort(at), dreamsL: L('dreams').sort(at),
+    moneyAll: L('money').sort(at), moneyL: L('money').filter(m => m.year === cfg.year).sort(at), dreamsL: L('dreams').sort(at),
     careL: L('care').sort((a, b) => a.due < b.due ? -1 : 1), listsL: L('lists').sort(at), photosL: L('photos').sort(at),
     spend: raw.spend, vision: raw.vision['y' + cfg.year] || {}, cal: cal.L, calBy: cal.by,
   };
@@ -115,18 +115,26 @@ addEventListener('online', jaVolta);
 
 // Mudanças que ainda não chegaram ao banco ficam guardadas neste aparelho, para não sumir se a página fechar.
 // Sem internet, tudo o que espera já está no aparelho (menos foto): fechar a página não perde nada.
-env.guardado = () => env.failed.size > 0 && passageiro() && ![...queue.keys()].some(k => k.startsWith('photos/')) && temE;
-const chaveE = () => env.dono ? 'volta:espera:' + env.dono : ''; let temE = false;
+env.guardado = () => env.failed.size > 0 && [...env.failed.values()].every(c => PASSA.has(c) || c === 'sem_acesso') && ![...queue.keys()].some(k => k.startsWith('photos/')) && temE;
+// Cada aba tem a sua fila guardada. A próxima que abrir junta as das abas que já fecharam.
+const ABA = Math.random().toString(36).slice(2, 10), chaveE = () => env.dono ? `volta:espera:${env.dono}:${ABA}` : ''; let temE = false;
+try { if (window.REALIZARIO || window.claude) navigator.locks.request('rz:aba:' + ABA, () => new Promise(() => {})).catch(() => {}); } catch (e) { /* sem essa função, junta todas */ }
+const filas = dono => { const b = 'volta:espera:' + dono; try { return Object.keys(localStorage).filter(k => k === b || k.startsWith(b + ':')); } catch (e) { return []; } }, leFila = k => { try { const o = JSON.parse(localStorage.getItem(k) || 'null'); return Array.isArray(o?.l) ? o.l.filter(Array.isArray) : []; } catch (e) { return []; } };
+env.espera = () => env.dono ? new Set(filas(env.dono).flatMap(leFila).map(x => x[0])).size : 0; // quantas mudanças ainda não chegaram à conta
+export function guardaEspera() { espera(); }
 function espera() {
-  const k = chaveE(); if (!k || (!queue.size && !temE)) return;
+  const k = chaveE(); if (!k || env.saindo || (!queue.size && !temE)) return;
   try { if (!queue.size) { localStorage.removeItem(k); temE = false; } else { localStorage.setItem(k, JSON.stringify({ em: Date.now(), l: [...queue].filter(([n]) => !n.startsWith('photos/')).map(([n, q]) => [n, q.base ?? null, q.data]) })); temE = true; } } catch (e) { /* sem espaço ou bloqueado */ }
 }
-export function esqueceEspera() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('volta:espera:')) localStorage.removeItem(k); } catch (e) { /* bloqueado */ } temE = false; }
-function retoma() {
-  const k = chaveE(); if (!k) return; let o; try { o = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return; } if (!o?.l || !Array.isArray(o.l)) return; temE = true;
-  if (env.trava || !(Date.now() - o.em < 14 * 864e5)) return;
-  for (const [n, b, d] of o.l) { const [c, id] = String(n).split('/'); if (!COLS.includes(c) || !/^[\w-]{1,80}$/.test(id || '') || queue.has(n)) continue; const v = d === null ? null : confere(c, id, d); if (d !== null && !v) continue; const atual = raw[c][id] ?? null, fim = juntaItem(c, b, v, atual); if (igual(fim, atual)) continue; queue.set(n, { base: atual, data: fim, dirty: true }); poe(c, id, fim); flush(n); }
-  if (!queue.size) espera();
+export function esqueceEspera(dono = env.dono) { try { for (const k of filas(dono)) localStorage.removeItem(k); } catch (e) { /* bloqueado */ } temE = false; }
+let juntando = false;
+export async function retoma() {
+  if (!env.dono || juntando) return; env.presas = env.trava ? env.espera() : 0; if (env.trava) return; // sem acesso, o banco não aceita: fica guardado até renovar
+  juntando = true; let vivas = new Set(); try { vivas = new Set((await navigator.locks.query()).held.map(l => l.name)); } catch (e) { /* junta todas */ } juntando = false; if (env.mode !== 'cloud' || env.trava) return;
+  const L = filas(env.dono).filter(k => k !== chaveE() && !vivas.has('rz:aba:' + k.split(':')[3])), foi = []; if (!L.length) return;
+  for (const [n, b, d] of L.flatMap(leFila)) { const [c, id] = String(n).split('/'); if (!COLS.includes(c) || !/^[\w-]{1,80}$/.test(id || '')) continue; const v = d === null ? null : confere(c, id, d); if (d !== null && !v) continue; const atual = raw[c][id] ?? null, fim = juntaItem(c, b, v, atual); if (igual(fim, atual)) continue; const q = queue.get(n) || { base: atual }; q.data = fim; q.dirty = true; queue.set(n, q); poe(c, id, fim); foi.push(n); }
+  if (foi.length) espera(); if (!foi.length || temE) for (const k of L) try { localStorage.removeItem(k); } catch (e) { /* bloqueado */ } // só apaga as antigas depois de guardar a sua
+  foi.forEach(flush); if (foi.length) emit(); else ping();
 }
 // Ao sair ou esconder a página: salva o que está sendo digitado e guarda o que falta enviar.
 export const aoSair = new Set(); let saiu = 0;

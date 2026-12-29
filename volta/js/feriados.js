@@ -33,7 +33,7 @@ export function useLocal({ places = [], mine = [], off = {} }) {
     for (const uf of ufs) for (const [r, n] of parse(ESTADOS[uf]?.[1])) out.push({ date: ruleDate(r, y), name: n, kind: 'est', where: ESTADOS[uf][0], key: `est:${uf}:${r}` });
     const est = [...out], same = (n, d) => est.some(e => n && Math.abs(new Date(e.date) - new Date(d)) < 7 * 864e5 && (plain(e.name).includes(plain(n).replace(/^dia d[aeo] /, '')) || plain(n).includes(plain(e.name))));
     for (const p of places) for (const [r, n] of parse(p.rules)) if (!same(n, ruleDate(r, y))) out.push({ date: ruleDate(r, y), name: n || 'Feriado municipal', kind: 'mun', where: p.name, key: `mun:${p.id}:${r}` });
-    for (const m of mine) out.push({ date: `${y}-${m.md}`, name: m.name, kind: 'meu', where: m.p ? places.find(p => p.id === m.p)?.name || '' : '', key: `meu:${m.id}` });
+    for (const m of mine) out.push({ date: m.md === '02-29' && new Date(y, 1, 29).getMonth() !== 1 ? `${y}-02-28` : `${y}-${m.md}`, name: m.name, kind: 'meu', where: m.p ? places.find(p => p.id === m.p)?.name || '' : '', key: `meu:${m.id}` });
     return out;
   }, off, RANK);
 }
@@ -41,7 +41,9 @@ export const KIND = { nac: 'Nacional', est: 'Estadual', mun: 'Municipal', meu: '
 export const kindText = h => h.kind === 'est' ? `Feriado em ${h.where}` : h.kind === 'mun' ? `Feriado em ${h.where}` : h.kind === 'meu' ? `Incluído por você${h.where ? `, em ${h.where}` : ''}` : h.kind === 'fac' ? 'Ponto facultativo' : 'Feriado nacional';
 
 // Cidade em que faltam os feriados municipais: sem regra na base e sem nada que a pessoa tenha dito.
-export const semMun = (cfg, p) => !p.rules && p.uf !== 'DF' && !p.ok && !cfg.holX.some(x => x.p === p.id);
+// O que foi incluído sem dizer a cidade vale para a única que está em falta.
+export const vazia = p => !p.rules && p.uf !== 'DF', dela = (cfg, p) => cfg.holX.filter(x => x.p === p.id || (!x.p && vazia(p) && cfg.places.filter(vazia).length === 1));
+export const semMun = (cfg, p) => vazia(p) && !p.ok && !dela(cfg, p).length;
 // Datas de padroeiro mais comuns no Brasil, para incluir com um toque.
 export const PADROEIROS = [['01-20', 'São Sebastião'], ['03-19', 'São José'], ['06-13', 'Santo Antônio'], ['06-24', 'São João'], ['06-29', 'São Pedro'], ['07-16', 'Nossa Senhora do Carmo'], ['07-26', 'Sant’Ana'], ['08-06', 'Bom Jesus'], ['08-15', 'Nossa Senhora da Assunção'], ['09-15', 'Nossa Senhora das Dores'], ['10-04', 'São Francisco'], ['10-07', 'Nossa Senhora do Rosário'], ['12-08', 'Imaculada Conceição'], ['12-13', 'Santa Luzia']];
 let all; // a lista de cidades só é baixada quando alguém vai escolher uma

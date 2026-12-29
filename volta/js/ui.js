@@ -65,6 +65,8 @@ export function Sheet({ title, children, foot, wide, onSubmit, tone }) {
     </form></dialog>`;
 }
 
+// Quando o botão tocado some da tela, o foco vai para um lugar que faz sentido.
+export const foca = s => setTimeout(() => document.querySelector(s)?.focus({ preventScroll: true }), 40);
 export function toggleTask(t) {
   const on = !t.done, ops = [['tasks', t.id, { ...t, done: on, doneAt: on ? Date.now() : null }]];
   const g = t.goalId && get().goalsAll.find(x => x.id === t.goalId);

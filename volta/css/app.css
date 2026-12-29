@@ -375,3 +375,4 @@ input[type=range]{touch-action:pan-y}
 .semf{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between;background:var(--card2);border-radius:16px;padding:12px 16px;text-align:left}.semf p{margin:0;flex:1 1 220px}.dark .semf{background:var(--jab2)}.dark .semf .mini{color:var(--sun)}
 .muni{gap:16px}.muni>p,.muni h3{margin:0}.muni .lb{display:block;margin-bottom:8px}.niver .row{align-items:end}.niver .row>*:not(button){flex:0 1 130px}.muni small{display:block;margin-top:8px}
 @media(max-width:680px){.places li>div:first-child{flex:1 1 190px}}
+.faces{display:flex;justify-content:space-between;gap:2px}.faces button{flex:1 1 auto;min-width:44px}@media(max-width:1180px){.mood{padding-inline:18px}}@media(max-width:360px){.mood{padding-inline:12px}}

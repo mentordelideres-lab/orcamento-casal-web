@@ -3,7 +3,7 @@ import { html, useState, useRef, Num, Flip, Icon, IconBtn, Check, cx, Sheet, Tex
 import { get, ui, ping, write, openSheet, closeSheet } from './store.js';
 import { MON, MONTHS, today, cap, fmt, monthDays } from './dates.js';
 import { brl, num, parseNum, spent, uid, ALL } from './model.js';
-import { CATS, catOf, catR, FATC, plain } from './leitor.js';
+import { CATS, catOf, catR, FATC, plain, parcelaDe } from './leitor.js';
 import { TrazerBtn } from './trazer.js';
 import { buzz } from './fx.js';
 import { step, nameM as nm, planCat, monthsWith, previsto, nomesDe, DIA, Contas, Adiante, adiante, Item, Fecha, Mudou, csv } from './contas.js';
@@ -60,7 +60,7 @@ export function GastoSheet({ id, m, preset }) {
 export function MediaSheet({ dia }) {
   const S = get(), y = S.cfg.year, now = today(), has = monthsWith(S), full = has.filter(m => m < now.slice(0, 7)), ms = (full.length ? full : has.filter(m => m <= now.slice(0, 7))).slice(-6), by = {}; let inc = 0;
   const D = +now.slice(8), parte = !full.length && ms.length && D >= 7 ? monthDays(+now.slice(0, 4), +now.slice(5, 7) - 1) / D : 1; // só há o mês corrente: leva até o fim do mês no mesmo ritmo
-  ms.forEach(m => { const x = spent(m === now.slice(0, 7) ? { rows: S.spend[m].rows.filter(r => r.d <= now) } : S.spend[m]); inc += x.in; Object.entries(x.cats).forEach(([c, v]) => { by[c] = (by[c] || 0) + v * (dia && !S.spend[m].rows.some(r => r.b && catR(r) === c) ? parte : 1); }); });
+  ms.forEach(m => { const x = spent(m === now.slice(0, 7) ? { rows: S.spend[m].rows.filter(r => r.d <= now) } : S.spend[m]); inc += x.in; Object.entries(x.cats).forEach(([c, v]) => { const solto = dia && parte > 1 && DIA.includes(c) ? S.spend[m].rows.filter(r => r.k === 'out' && r.d <= now && catR(r) === c && !r.b && !r.g && !parcelaDe(r)).reduce((a, r) => a + r.v, 0) : 0; by[c] = (by[c] || 0) + v + solto * (parte - 1); }); }); // só o dia a dia segue o ritmo: aluguel, assinatura e parcela já saíram inteiros
   const nice = v => { const e = v >= 1000 ? 50 : v >= 100 ? 10 : 5; return Math.max(e, Math.round(v / e) * e); }, tem = dia ? previsto(S, dia).ref : {}, L = [...(inc ? [{ t: 'Entradas do mês', k: 'in', v: nice(inc / ms.length) }] : []), ...Object.entries(by).sort((a, b) => b[1] - a[1]).map(([c, v]) => ({ t: c, k: 'out', v: nice(v / ms.length) }))].map(x => { const o = S.moneyL.find(l => l.kind === x.k && (plain(l.name) === plain(x.t) || (l.months.length === 12 && (x.k === 'in' || planCat(l.name) === x.t)))); return { ...x, o }; }).filter(x => !dia || (x.k === 'out' && !(x.t in tem)));
   if (dia) DIA.filter(c => !(c in tem) && !L.some(x => x.t === c)).forEach(c => L.push({ t: c, k: 'out', v: 0 }));
   const [f, set] = useDraft(() => ({ on: Object.fromEntries(L.map((x, i) => [i, !x.o && x.v > 0])), v: {} })), val = i => f.v[i] != null ? parseNum(f.v[i]) : L[i].v, go = L.map((x, i) => ({ ...x, i })).filter(x => f.on[x.i] && val(x.i) > 0), out = go.filter(x => x.k === 'out').reduce((a, x) => a + val(x.i), 0);

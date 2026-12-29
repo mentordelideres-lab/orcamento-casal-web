@@ -7,7 +7,7 @@ import { APP, appName } from './nome.js';
 import { addTask } from './pages/hoje.js';
 import { demoData } from './demo.js';
 import { cashLine, dateLine } from './leitor.js';
-import { temAlgo } from './virada.js';
+import { temAlgo, temAntes } from './virada.js';
 import { irFerias } from './descanso.js';
 
 export function TaskSheet({ id }) {
@@ -62,11 +62,11 @@ export function saveFile(name, text, type) {
 const semSaude = () => { const S = get(), { saude, ...m } = S.raw.settings.main || {}; write([['settings', 'main', m], ...Object.entries(S.days).filter(([, d]) => d.mood != null || d.sleep != null || d.energy != null).map(([k, { mood, sleep, energy, ...d }]) => ['days', k, Object.keys(d).length ? d : null])], 'Autorização retirada e registros apagados.'); };
 export function SettingsSheet() {
   const S = get(), [f, set] = useDraft(() => ({ name: S.cfg.name, year: S.cfg.year, w: S.cfg.capWeek, e: S.cfg.capWeekend, areas: Object.fromEntries(S.areas.map(a => [a.id, a.name])), sure: false })), inp = useRef(), y = new Date().getFullYear();
-  const save = () => { cfg({ name: f.name.trim(), year: +f.year, capWeek: +f.w, capWeekend: +f.e, areas: f.areas, ...(+f.year === S.cfg.year ? {} : { vira: null }) }); closeSheet(); toast('Ajustes salvos.'); if (+f.year > S.cfg.year && temAlgo(S, S.cfg.year) && !temAlgo(S, +f.year)) raio('virada', { de: S.cfg.year, para: +f.year }); };
+  const save = () => { cfg({ name: f.name.trim(), year: +f.year, capWeek: +f.w, capWeekend: +f.e, areas: f.areas, ...(+f.year === S.cfg.year ? {} : { vira: null, ...(S.cfg.words || !S.cfg.word ? {} : { words: { [S.cfg.year]: S.cfg.word } }) }) }); closeSheet(); toast('Ajustes salvos.'); if (+f.year > S.cfg.year && temAlgo(S, S.cfg.year) && !temAlgo(S, +f.year)) raio('virada', { de: S.cfg.year, para: +f.year }); };
   const caps = [60, 120, 180, 240, 300, 360, 480].map(n => [String(n), hm(n)]);
   const where = { cloud: 'Tudo é salvo na sua conta e aparece em qualquer aparelho. Só você vê.', local: 'Tudo é salvo só neste navegador. Faça um backup de vez em quando.', demo: 'Você está no exemplo. Nada é salvo.' }[env.mode];
   return html`<${Sheet} wide title="Ajustes" tone="jab" onSubmit=${save} foot=${html`<button class="btn">Salvar ajustes</button>`}>
-    <div class="g2"><${Text} label="Seu nome ou apelido" value=${f.name} onInput=${v => set({ name: v })}/><${Pick} label="Ano do plano" value=${f.year} opts=${[...new Set([y - 1, y, y + 1, y + 2, S.cfg.year])].sort().map(n => [n, n])} onChange=${v => set({ year: +v })}/></div>
+    <div class="g2"><${Text} label="Seu nome ou apelido" value=${f.name} onInput=${v => set({ name: v })}/><${Pick} label="Ano do plano" value=${f.year} opts=${[...new Set([y - 1, y, y + 1, y + 2, S.cfg.year])].sort().map(n => [n, n])} onChange=${v => set({ year: +v })}/></div>${S.cfg.vira > S.cfg.year ? html`<div class="note prev"><p>O app passa para ${S.cfg.vira} sozinho em 1º de janeiro.</p><button type="button" class="btn sm" onClick=${() => openSheet('virada', { de: S.cfg.year, para: S.cfg.vira })}>Rever o que vai</button></div>` : temAntes(S) && +f.year === S.cfg.year ? html`<button type="button" class="mini" onClick=${() => openSheet('virada', { de: temAntes(S), para: S.cfg.year })}>Trazer contas e metas de ${temAntes(S)}</button>` : null}
     <div class="g2"><${Pick} label="Tempo livre em dia útil" value=${f.w} opts=${caps} onChange=${v => set({ w: +v })}/><${Pick} label="Tempo livre no fim de semana" value=${f.e} opts=${caps} onChange=${v => set({ e: +v })}/></div><p class="soft">O app avisa quando um dia tem mais tarefas do que cabe nesse tempo.</p>
     <div class="chips"><button type="button" class="btn sm ghost" onClick=${() => openSheet('agendas')}><${Icon} n="agendar" s=${16}/>Agendas e expediente</button><button type="button" class="btn sm ghost" onClick=${() => openSheet('feriados')}><${Icon} n="bandeira" s=${16}/>Cidade e feriados</button><button type="button" class="btn sm ghost" onClick=${() => openSheet('trazer')}><${Icon} n="baixar" s=${16}/>Trazer listas e gastos</button></div>
     <details><summary>Nomes das áreas da vida</summary><div class="g2">${S.areas.map(a => html`<${Text} key=${a.id} label=${a.id === 'proposito' ? 'Propósito' : a.name} value=${f.areas[a.id]} onInput=${v => set({ areas: { ...f.areas, [a.id]: v } })}/>`)}</div></details>

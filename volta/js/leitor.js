@@ -97,7 +97,7 @@ function trello(j) { // cada coluna do quadro vira uma lista
 // As agendas dentro de um arquivo. O Google entrega um .zip com uma agenda em cada .ics.
 export async function agendas(f) {
   const b = await f.arrayBuffer(), h = new Uint8Array(b.slice(0, 2)); if (h[0] !== 0x50 || h[1] !== 0x4b) return [{ name: f.name, text: new TextDecoder().decode(b) }];
-  const z = await unzip(b), L = Object.keys(z.F).filter(k => /\.(ics|ical|ifb)$/i.test(k) && !/__MACOSX/.test(k)); return Promise.all(L.slice(0, 40).map(async k => ({ name: k.split('/').pop(), text: await z.text(k) })));
+  const z = await unzip(b), L = Object.keys(z.F).filter(k => /\.(ics|ical|ifb)$/i.test(k) && !/__MACOSX/.test(k)); const vi = {}; return (await Promise.all(L.slice(0, 40).map(async k => ({ name: k.split('/').pop(), text: await z.text(k) })))).map(a => { const n = a.text.match(/^X-WR-CALNAME:(.*)$/m)?.[1].trim() || ''; vi[n] = (vi[n] || 0) + 1; return n && vi[n] > 1 ? { ...a, dup: ` (${vi[n]})` } : a; }); // duas agendas com o mesmo nome não se misturam
 }
 // Devolve { name, sheets:[{name, rows}] } para tabela ou { name, text }.
 export async function readFile(f) {
