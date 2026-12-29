@@ -38,7 +38,7 @@ export function toLines(items) { // items: { s, x, x2, y, h }
 const M3 = 'jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez', DATE = new RegExp(`^(\\d{1,2}[/.-]\\d{1,2}(?:[/.-](?:\\d{4}|\\d{2}))?|\\d{1,2}\\s*(?:de\\s+|[/-])?(?:${M3})[a-zç]*\\.?(?:\\s*(?:de\\s+|[/-])?\\d{4})?)(?=$|[\\s,])[\\s,-]*`, 'i');
 const CASH = /[-+−]?\s?(?:R\$)?\s?[-+−]?\s?\d{1,3}(?:\.?\d{3})*,\d{2}(?!\d)\s?(?:[-+−](?!\s?\d)|[CD](?![\p{L}]))?/giu;
 const HEAD = [['cr', /^(credito|entradas?)( ?\(?r\$\)?)?$/], ['db', /^(debito|saidas?)( ?\(?r\$\)?)?$/], ['sd', /^saldo( ?\(?r\$\)?)?( do dia)?$/], ['us', /(us\$|dolar|cotacao)/], ['v', /^valor( ?\(?(em )?r\$\)?)?$/]];
-const NO = /^(saldo|total|subtotal|sub total|limite|valor (total|da fatura|minimo)|pagamento minimo|encargos|juros|multa|iof (di|re)|resumo|vencimento|emissao|periodo|cotacao|proxima fatura|lancamentos? futuros?|melhor dia)\b/;
+const NO = /^(saldo|total|subtotal|sub total|limite|valor (total|da fatura|minimo)|pagamento minimo|encargos|juros|multa|iof (di|re)|resumo|vencimento|emissao|periodo|cotacao|proxima fatura|melhor dia)\b/;
 function cut(c) { // separa "Uber 23,90" em texto e valor, com a posição de cada um
   const out = [], w = (c.x2 - c.x) / Math.max(1, c.s.length); let i = 0;
   for (const m of c.s.matchAll(CASH)) { const t = c.s.slice(i, m.index).trim(); if (t) out.push({ s: t, x: c.x + i * w, x2: c.x + m.index * w }); out.push({ s: m[0].trim(), v: money(m[0].replace(/[−]/g, '-')), sg: /[-−]/.test(m[0]) || /d$/i.test(m[0]) ? -1 : /\+/.test(m[0]) || /c$/i.test(m[0]) ? 1 : 0, x: c.x + m.index * w, x2: c.x + (m.index + m[0].length) * w }); i = m.index + m[0].length; }
@@ -55,6 +55,7 @@ export function about(pages) {
   return card ? { due: due ? day(due[1], 'past') : null, totals: tot, open: /extrato em aberto|fatura (em )?aberta|fatura parcial|ate o fechamento da fatura/.test(all) } : null;
 }
 const LATER = /lancamentos? (programados|futuros)|proximas? faturas?|parcelas? (futuras|a vencer)/, AFTER = /^(resumo|taxas?\b|encargos|limites?\b|simulac|opcoes de|formas de pagamento|juros|beneficios|programa de)/, BACK = /^(lancamentos?|transacoes|compras|gastos|despesas|movimenta)/;
+const FUT = /^(proximos |outros )?(lancamentos?|debitos?|pagamentos?|transacoes|movimentacoes|compromissos) (futuros?|programad[oa]s?|agendad[oa]s?|previst[oa]s?|a vencer)\b|^agendamentos?\b|^proximos (lancamentos|debitos|pagamentos)\b/;
 const PAY = /^(pagamentos?|pagto|pgto|pag)\b/;
 export function split(t) { // "LOJA ( 02/05 )" → nome e parcela
   const m = t.match(/^(.*?)[\s\-–]*(?:\(\s*|\s)(?:parc(?:ela)?\.?\s*)?(\d{1,2})\s*(?:\/|\sde\s)\s*(\d{1,2})\s*\)?$/i); if (!m || !m[1].trim() || +m[2] < 1 || +m[2] > +m[3] || +m[3] < 2 || +m[3] > 48) return { t, p: null };
@@ -68,6 +69,9 @@ export function shop(t) { // nome da maquininha → nome que a pessoa reconhece
   if (s === s.toUpperCase()) s = s.toLowerCase().split(' ').map((w, i) => i && /^(de|do|da|dos|das|e|em|com)$/.test(w) ? w : w.length < 3 && !/^\d/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1)).join(' ');
   return s;
 }
+export const nome = t => { // "PIX ENVIADO JOSE LIMA 05/12" → "Pix Jose Lima"
+  const cru = String(t).trim(), px = /^(pix|ted|doc)\b/i.exec(cru)?.[1], s = cru.replace(/^(pix|ted|doc)\s+/i, '').replace(/^(enviad[oa]|transf\w*|qrs?)\s+/i, '').replace(/^(para|-|:)\s+/i, '').replace(/^(pag(amen)?to|pagto|deb(ito)?\.? ?(aut(om(atico)?)?|em conta)\.?|compra (no |com )?(cartao|cartão|debito|débito)( debito)?|da|int|rshop)\s+[-:]?\s*/i, '').replace(/\s\d{1,2}\/\d{1,2}(\/\d{2,4})?$/, '').trim() || cru;
+  return ((px ? (px.toLowerCase() === 'pix' ? 'Pix ' : px.toUpperCase() + ' ') : '') + shop(s)).slice(0, 60); };
 const r2 = v => Math.round(v * 100) / 100;
 // Confere as compras com o total escrito na fatura e separa o que não é compra deste mês.
 function bill(A, X, cards, out) {
@@ -79,7 +83,7 @@ function bill(A, X, cards, out) {
 
 // Devolve os lançamentos de um extrato ou fatura. signed = o documento diz o que entrou e o que saiu.
 export function statement(pages) {
-  const rows = [], A = about(pages), X = [], cards = [], left = []; let cols = null, cur = null, sec = 0, pend = null, signed = 0, zone = '', card = -1;
+  const rows = [], A = about(pages), X = [], cards = [], left = []; let cols = null, cur = null, sec = 0, pend = null, signed = 0, zone = '', card = -1, topo = '', fut = false;
   const put = (r, o) => { rows.push(r); if (A) X.push(o); };
   for (const lines of pages) for (const line of lines) {
     if (A) {
@@ -88,11 +92,12 @@ export function statement(pages) {
       if (!DATE.test(w) && (!cash.length || /^data\b/.test(q))) { if (LATER.test(q)) { zone = 'late'; pend = null; } else if (AFTER.test(q) && q.split(' ').length < 9) { zone = 'end'; pend = null; } else if (zone && (BACK.test(q) || (zone === 'end' && /^data\b/.test(q)))) zone = ''; }
       if (zone === 'end' || /^(proximas?|demais) faturas?\b/.test(q)) continue;
     }
+    if (!A) { const w = line.map(c => c.s).join(' '), q = plain(w); if (!DATE.test(w) && q.split(' ').length < 10) { if (FUT.test(q)) { fut = true; pend = null; continue; } if (fut && BACK.test(q)) fut = false; } }
     const hd = line.map(c => [HEAD.find(h => h[1].test(plain(c.s)))?.[0], c]).filter(h => h[0]); if (hd.length >= 2 || (hd.length && line.some(c => /^data\b/.test(plain(c.s))))) { cols = hd.map(([k, c]) => ({ k, m: (c.x + c.x2) / 2, x2: c.x2 })); pend = null; continue; }
     const segs = [[]]; line.flatMap(cut).forEach(c => { const g = segs[segs.length - 1]; if (c.v == null && DATE.test(c.s) && g.some(k => k.v != null)) segs.push([c]); else g.push(c); });
     for (const g of segs) {
       let t = g.filter(c => c.v == null).map(c => c.s).join(' ').trim(), own = null, m; const V = g.filter(c => c.v != null && c.v !== 0);
-      while ((m = t.match(DATE))) { let d = day(m[1], 'past'); if (!d) break; if (A?.due && !/\d{4}|\d[/.-]\d{1,2}[/.-]\d/.test(m[1])) { d = A.due.slice(0, 4) + d.slice(4); if (d > A.due) d = `${+A.due.slice(0, 4) - 1}${d.slice(4)}`; } own ||= d; t = t.slice(m[0].length).trim(); } if (own) cur = own;
+      while ((m = t.match(DATE))) { let d = day(m[1], 'past'); if (!d) break; if (A?.due && !/\d{4}|\d[/.-]\d{1,2}[/.-]\d/.test(m[1])) { d = A.due.slice(0, 4) + d.slice(4); if (d > A.due) d = `${+A.due.slice(0, 4) - 1}${d.slice(4)}`; } if (fut && topo && !/\d{4}|\d[/.-]\d{1,2}[/.-]\d/.test(m[1])) { d = topo.slice(0, 4) + d.slice(4); if (d < topo) d = `${+topo.slice(0, 4) + 1}${d.slice(4)}`; } own ||= d; t = t.slice(m[0].length).trim(); } if (own) { cur = own; if (!fut && own > topo) topo = own; }
       t = t.replace(/^\d{1,2}[:h]\d{2}(:\d{2})?\s+/, ''); const p = plain(t);
       if (/^(total de )?(entradas|creditos)\b/.test(p) && p.split(' ').length < 5) { sec = 1; pend = null; continue; } if (/^(total de )?(saidas|debitos)\b/.test(p) && p.split(' ').length < 5) { sec = -1; pend = null; continue; }
       if (NO.test(p)) { if (A && V.length && /^saldo anterior/.test(p) && (own || cur)) left.push({ t: 'Saldo anterior', v: Math.abs(V[0].v), why: 'é a fatura do mês passado' }); pend = null; continue; }

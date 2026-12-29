@@ -12,9 +12,10 @@ python3 -m http.server 8123 --directory volta
 
 Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o exemplo preenchido).
 
-- `js/store.js`: dados. Dentro do Claude, ficam no banco privado do artifact. Fora dele, no `localStorage` do navegador.
+- `js/junta.js`: junta mudanças feitas em dois aparelhos ou em duas abas, campo por campo. `js/confere.js`: confere a forma de cada item vindo de backup, do navegador ou do banco. `js/numero.js`: lê valores com ponto ou vírgula (também usado no painel).
+- `js/store.js`: dados. Ao gravar, lê o que está salvo, junta e confere de novo depois. O que não foi enviado fica no aparelho e é tentado sozinho. Dentro do Claude, ficam no banco privado do artifact. Fora dele, no `localStorage` do navegador.
 - `js/model.js`: áreas, modelos de metas, cálculo de força dos hábitos e do dinheiro.
-- `js/dates.js`: datas, feriados nacionais, cálculo das folgas e leitura de frases como "dentista sexta 14h".
+- `js/dates.js`: datas, feriados nacionais, cálculo das folgas e leitura de frases como "dentista sexta 14h", "15 de março ao meio-dia" e "caminhar 1h" (de 1h a 5h sem "às" é duração).
 - `js/ferias.js`: sugestões de datas de férias (só conta de calendário, usado também na página de venda). Dias corridos seguem o art. 134 da CLT: até 3 partes, uma com 14 dias ou mais, as outras com 5 ou mais, e nenhuma começa nos dois dias antes de feriado ou folga. A tela fica em `js/descanso.js`.
 - `js/papel.js` e `js/fatura.js`: a fatura em PDF. `papel.js` acha vencimento, total, cartões, parcelas e o que é da próxima fatura, e só chama de fatura quando reconhece uma. `fatura.js` é a conferência: a soma das compras precisa bater com o total escrito. PDF de banco que não dá para separar não é despejado na tela.
 - Cada importação leva uma marca (`im`) nos itens, para poder ser apagada inteira em Trazer de fora.
@@ -26,7 +27,8 @@ Depois, `http://localhost:8123` (ou `http://localhost:8123/?exemplo` para ver o 
 - `js/papel.js`: PDF e foto. O texto do PDF é lido no aparelho com o [pdf.js](https://mozilla.github.io/pdf.js/) (`js/pdf`, Apache 2.0, carregado só quando precisa). Foto e PDF escaneado são lidos pelo Claude, quando a pessoa pede.
 - `js/trazer.js`: tela de importação, com revisão antes de salvar, sem repetir o que já existe.
 - `js/gastos.js`: gastos de verdade por mês e categoria, comparados com o plano.
-- `js/contas.js`: contas com vencimento, parcelas, limites, previsão do mês, reserva de emergência e planilha.
+- `js/contas.js`: contas com vencimento, parcelas, limites, previsão do mês, reserva de emergência e planilha. `adiante` diz o que já está comprometido em um mês: parcelas, contas com vencimento e agendados. Gasto do dia a dia não entra.
+- `js/frente.js`: na conferência do extrato, mostra parcelas pagas e que faltam, contas que se repetem e agendados. Parcela só vale com o número escrito (`parcelaDe`, em `leitor.js`); "PIX ANA 03/12" é um dia, não a parcela 3 de 12. Conta que se repete é sugestão, e a pessoa marca.
 - `js/zap.js`: mensagens prontas para o WhatsApp e avisos em `.ics`. Nada é enviado sozinho.
 - `js/fx.js`: movimento, arrastar, deslizar e comemorações. Tudo respeita "reduzir movimento" do aparelho.
 - `js/nome.js`: o nome do app, em um lugar só.
@@ -36,4 +38,8 @@ O app é separado do Orçamento do Casal e não usa o banco dele.
 
 ## Feriados
 
-`data/cidades.json` traz os 5.570 municípios; 3.838 têm feriados municipais. É gerado por `tools/feriados.py` a partir de [joaopbini/feriados-brasil](https://github.com/joaopbini/feriados-brasil) (licença MIT, © autores do projeto), anos 2024 a 2026, que viram regras de data fixa ou de distância da Páscoa. Os feriados estaduais foram conferidos com a biblioteca [holidays](https://github.com/vacanza/holidays) (MIT). Decretos municipais mudam: confirme com a prefeitura.
+`data/cidades.json` traz os 5.570 municípios; 3.838 têm feriados municipais. É gerado por `tools/feriados.py` a partir de [joaopbini/feriados-brasil](https://github.com/joaopbini/feriados-brasil) (licença MIT, © 2019 João Felipe Pizzolotto Bini, uso comercial permitido mantendo o aviso), anos 2024 a 2026, que viram regras de data fixa ou de distância da Páscoa. Os feriados estaduais foram conferidos com a biblioteca [holidays](https://github.com/vacanza/holidays) (MIT). Decretos municipais mudam: confirme com a prefeitura.
+
+## Licenças
+
+`licencas.txt` traz as licenças da fonte, dos ícones, do Preact, do htm, do pdf.js e da base de feriados. O app abre em Ajustes, Licenças, e o site no rodapé. A fonte Mona Sans fica em `fonte/`, e nada é pedido ao Google.

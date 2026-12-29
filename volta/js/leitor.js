@@ -1,6 +1,6 @@
 // Lê o que a pessoa já tem em outro lugar: texto colado, planilha (.xlsx, .csv), extrato (.ofx, .pdf) e quadro do Trello (.json).
 // Tudo acontece no aparelho. Entra arquivo ou texto, sai uma lista de itens prontos para revisar.
-import { today, ymd, addDays, addMonths, iso, toDate, parseQuick, cap } from './dates.js';
+import { today, ymd, addDays, addMonths, diff, iso, toDate, parseQuick, cap } from './dates.js';
 
 export const plain = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 const MN = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], EN = { feb: 1, apr: 3, may: 4, aug: 7, sep: 8, oct: 9, dec: 11 };
@@ -246,6 +246,19 @@ export const catOf = (t, mine = {}) => { const p = plain(t); return mine[p] || R
 const AREA = [['saude', /exerc|treino|corr(er|ida)|academia|emagre|peso|dormir|sono|saude|aliment|agua|medic|dent|caminh|yoga|fum/], ['dinheiro', /dinheiro|guardar|econom|reserva|divida|investi|poupar|renda|r\$/], ['aprender', /ler\b|livro|estud|curso|ingles|idioma|aprender|faculdade|concurso/], ['trabalho', /trabalho|carreira|empres|negocio|projeto|promo|cliente|emprego|vend/], ['relacoes', /familia|amig|filh|namor|casament|esposa|marido|mae\b|pai\b|avo\b/], ['lazer', /viaj|viagem|praia|hobby|show|passear|conhecer/], ['casa', /casa\b|reforma|mudar|mudanca|apartamento|organizar|quarto|cozinha/]];
 export const areaOf = t => AREA.find(a => a[1].test(plain(t)))?.[0] || 'proposito';
 
+// ---------- parcela escrita no lançamento ----------
+// "EMPRESTIMO PARC 005/024" é a 5 de 24. "PIX TRANSF ANA 03/12" é um dia: na dúvida, não é parcela.
+const FINANC = /\b(prest(acao|acoes)?|emprest(imo)?|financ(iamento|iam|iamen)?|consorcio|cdc|cred(ito)? ?(pess(oal)?|consig\w*|imob\w*|parc\w*|direto)|consig(nado)?|crediario|carne|acordo|renegoc\w*|habitac\w*|leasing)\b/, PARC = /\bparc(elas?|elamento)?\b/, COMDIA = /\b(pix|ted|doc|transf\w*|saque|rshop|qrs?|compra|visa|maestro|elo|master\w*|debito|deposito|sispag|boleto|tit(ulo)?)\b/;
+export const financia = t => FINANC.test(plain(t));
+export function parcelaDe(r) { // { t, d, p, o } → { t, a, of } ou null
+  const g = typeof r.p === 'string' && r.p.match(/^(\d{1,3})\/(\d{1,3})$/), s = String(r.t || ''), p = plain(s), par = PARC.test(p), kw = par || FINANC.test(p); let m = null;
+  for (const x of s.matchAll(/(^|[^\d/.,-])(\d{1,3})\s*(?:\/|\s(?:de|DE)\s)\s*(\d{1,3})(?![\d/.,]*\d)/g)) { const fim = !/[\p{L}\d]/u.test(s.slice(x.index + x[0].length)); if (kw || fim) m = x; }
+  if (!m) return g ? { t: s.trim(), a: +g[1], of: +g[2] } : null;
+  const a = g ? +g[1] : +m[2], of = g ? +g[2] : +m[3]; if (a < 1 || a > of || of < 2 || of > (kw ? 420 : 48)) return null;
+  if (!g && !r.o) { const colado = /parc[a-z.]*\s*:?\s*$/i.test(plain(s.slice(0, m.index + m[1].length))), dia = r.d && of <= 12 && a <= 31 && Math.abs(Date.parse(`${r.d.slice(0, 4)}-${String(of).padStart(2, '0')}-${String(a).padStart(2, '0')}`) - Date.parse(r.d)) < 9 * 864e5; if (!colado && (dia || (!kw && COMDIA.test(p)))) return null; }
+  const t = `${s.slice(0, m.index)}${/[^\s(]/.test(m[1]) ? m[1] : ' '}${s.slice(m.index + m[0].length)}`.replace(/\bparc(ela)?s?\b\.?\s*:?(?!\w)/gi, ' ').replace(/[\s(\-–]+\)?\s*$/, '').replace(/\s+/g, ' ').replace(/^[\s\-–:]+/, '').trim();
+  return { t: t || (financia(s) ? 'Financiamento' : 'Parcela'), a, of };
+}
 // Parcela 4 de uma compra de maio cai em agosto. Se passar do vencimento, o banco já escreveu a data da parcela.
 export function parcelDay(d, n, due) { const x = addMonths(d, n - 1); return due && x > due ? d : x; }
 // ---------- itens finais ----------
@@ -264,7 +277,7 @@ export function items(src, kind, opt = {}) {
       if (kind === 'conta') { const vals = r.vals; if (!vals && !v) { L.push({ K: kind, t, v: 0, off: true, why: 'sem valor', dead: true }); continue; } const on = vals ? vals.map((x, m) => x ? m : -1).filter(m => m >= 0) : null, same = vals && new Set(on.map(m => vals[m])).size === 1; L.push({ K: kind, t, k: k || (isIn(plain(t)) || (signed && v > 0) ? 'in' : 'out'), v: vals ? (same ? vals[on[0]] : Math.round(on.reduce((a, m) => a + vals[m], 0) / on.length * 100) / 100) : Math.abs(v), months: on || [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], vals: vals && !same ? vals : null }); continue; }
       if (!v) { L.push({ K: kind, t, v: 0, off: true, why: 'sem valor', dead: true }); continue; }
       i = k ? k === 'in' : signed ? v > 0 : r.txt ? isIn(plain(t)) : v < 0; if (opt.flip) i = !i; const skip = SKIP.test(plain(t));
-      L.push({ K: kind, t: t.replace(/\s+/g, ' ').slice(0, 120), d: d || today(), v: Math.round(Math.abs(v) * 100) / 100, k: i ? 'in' : 'out', c: i ? 'Entrada' : opt.rules?.[plain(t)] || (r.cat ? cap(r.cat.toLowerCase()) : catOf(t)), nod: !d, ...(skip ? { off: true, why: 'não é gasto novo' } : d && d > today() ? { off: true, why: 'data futura' } : {}) });
+      L.push({ K: kind, t: t.replace(/\s+/g, ' ').slice(0, 120), d: d || today(), v: Math.round(Math.abs(v) * 100) / 100, k: i ? 'in' : 'out', c: i ? 'Entrada' : opt.rules?.[plain(t)] || (r.cat ? cap(r.cat.toLowerCase()) : catOf(t)), nod: !d, ...(r.txt || !d ? {} : (q => ({ ex: true, ...(q ? { p: `${q.a}/${q.of}` } : {}) }))(parcelaDe({ t, d }))), ...(skip ? { off: true, why: 'não é gasto novo' } : d && d > today() ? (diff(today(), d) < 400 ? { ag: true, why: 'agendado' } : { off: true, why: 'data distante' }) : {}) });
     }
     else if (kind === 'prazo') { const q = r.txt ? parseQuick(r.t) : null, x = r.txt ? dateLine(r.t, 'next', r.us) : null, d = r.date ? day(r.date, 'next', r.us) : x?.d || q?.date; L.push({ K: kind, t: x?.d ? x.t : q?.title || r.t, due: d || '', ...(r.ai && r.v ? { v: r.v } : {}), ...(d ? {} : { off: true, dead: true, why: 'sem data' }) }); }
     else if (kind === 'meta') { const d = r.date ? day(r.date, 'next', r.us) : null; L.push({ K: kind, t: r.t, area: areaOf(r.t + ' ' + (r.cat || '')), due: d && d > today() ? d : '', done: r.done, ...(r.done ? { off: true, why: 'já concluída' } : {}) }); }
@@ -275,9 +288,9 @@ export function items(src, kind, opt = {}) {
 // ---------- gastos por mês, sem duplicar ----------
 const dia = r => r.o || r.d, key = r => `${dia(r)}|${r.k}|${Math.round(r.v * 100)}|${plain(r.t)}`;
 export function spendOps(rows, have, uid, im) {
-  const n = {}, seen = {}, by = {}, hand = Object.values(have).flatMap(m => m.rows || []).filter(r => r.b || r.g), T = d => Date.parse(d) / 864e5; let add = 0, dup = 0;
+  const n = {}, seen = {}, by = {}, hand = Object.values(have).flatMap(m => m.rows || []).filter(r => r.b || r.g || r.ag), T = d => Date.parse(d) / 864e5; let add = 0, dup = 0;
   for (const m of Object.values(have)) for (const r of m.rows || []) n[key(r)] = (n[key(r)] || 0) + 1;
   rows.forEach((r, j) => { const k = key(r); seen[k] = (seen[k] || 0) + 1; if (seen[k] <= (n[k] || 0)) { dup++; return; } const h = r.k === 'out' ? hand.findIndex(x => Math.abs(x.v - r.v) < .02 && Math.abs(T(dia(x)) - T(dia(r))) <= 6) : -1; if (h >= 0) { hand.splice(h, 1); dup++; return; } add++; // conta paga ou parcela que você já tinha anotado
-    (by[r.d.slice(0, 7)] ||= []).push({ i: uid() + j, d: r.d, t: r.t, v: r.v, k: r.k, c: r.c, ...(r.o && r.o !== r.d ? { o: r.o } : {}), ...(im ? { im } : {}) }); });
+    (by[r.d.slice(0, 7)] ||= []).push({ i: uid() + j, d: r.d, t: r.t, v: r.v, k: r.k, c: r.c, ...(r.o && r.o !== r.d ? { o: r.o } : {}), ...(r.p ? { p: Array.isArray(r.p) ? r.p.join('/') : r.p } : {}), ...(r.ex ? { ex: 1 } : {}), ...(r.d > today() && r.ag ? { ag: 1 } : {}), ...(im ? { im } : {}) }); });
   return { add, dup, ops: Object.entries(by).map(([m, L]) => ['spend', m, { rows: [...(have[m]?.rows || []), ...L].sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0) }]) };
 }

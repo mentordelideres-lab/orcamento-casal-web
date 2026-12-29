@@ -1,0 +1,56 @@
+// O que um extrato diz dos próximos meses: parcelas em andamento, contas que se repetem e o que está agendado.
+// Parcela só vale com o número escrito. Conta que se repete é sugestão, e a pessoa marca o que quer levar.
+import { html, Icon, Check, cx } from './ui.js';
+import { today, monthDays } from './dates.js';
+import { brl, ALL } from './model.js';
+import { plain, catOf, parcelaDe } from './leitor.js';
+import { nome } from './papel.js';
+import { step, nameM, COR } from './contas.js';
+
+const p2 = n => String(n).padStart(2, '0'), r2 = v => Math.round(v * 100) / 100, plu = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+const AUTO = /\b(deb(ito)?\.? ?(aut(om(atico)?)?|em conta|autorizado)|da\b(?= )|deb\.? ?cta)\b/, CONTA = /\b(aluguel|condominio|energia|enel|cemig|copel|cpfl|equatorial|celpe|coelba|cosern|energisa|light|agua|esgoto|sabesp|cagece|sanepar|copasa|embasa|comgas|internet|vivo|claro|tim|telefonica|seguro|unimed|hapvida|amil|bradesco saude|sulamerica|plano de saude|mensalidade|escola|colegio|faculdade|universidade|academia|smart ?fit|netflix|spotify|disney|globoplay|iptu|tarifa|cesta|pacote de? ?serv\w*|anuidade|previdencia|diarista)\b/;
+const VAZIO = /\b(pix|ted|doc|transf\w*|enviad[oa]|para|pagto|pagamento|pago|pag|deb\w*|aut\w*|em|conta|cta|boleto|tit\w*|compra|cartao|visa|elo|rshop|int|internet banking|da|de|do)\b/g;
+const chave = t => plain(t).replace(/\d+/g, ' ').replace(/[^a-z ]/g, ' ').replace(VAZIO, ' ').replace(/\s+/g, ' ').trim() || plain(t).replace(/[^a-z]+/g, ' ').trim();
+const casa = (a, b) => { const x = chave(a).split(' ').filter(w => w.length > 2), y = chave(b).split(' '); return x.some(w => y.includes(w)); };
+
+// rows: saídas do arquivo. Junta com o que já está no app para contar em quantos meses cada uma apareceu.
+export function fixos(S, rows) {
+  const G = {}, add = (r, novo) => { const k = chave(r.t); if (!k) return; const g = G[k] ||= { k, ms: {}, novo: false }; (g.ms[r.d.slice(0, 7)] ||= []).push(r); g.novo ||= novo; };
+  rows.forEach(r => add(r, true)); Object.values(S.spend).forEach(d => (d.rows || []).forEach(r => { if (r.k === 'out' && !r.g && !r.b && !parcelaDe(r)) add(r, false); }));
+  const out = [], ult = rows.reduce((a, r) => r.d > a ? r.d : a, '').slice(0, 7);
+  for (const g of Object.values(G)) {
+    if (!g.novo) continue; const M = Object.keys(g.ms).sort(), L = M.map(m => g.ms[m]), u = L[L.length - 1], r = u[0], um = L.every(l => new Set(l.map(x => x.v + x.d)).size === 1), vs = L.map(l => l[0].v), v = r.v, c = r.c || catOf(r.t), p = plain(r.t);
+    if (!um || M[M.length - 1] < step(ult, -1)) continue;
+    const igual = vs.every(x => Math.abs(x / v - 1) < .002), perto = vs.every(x => Math.abs(x / v - 1) < .4), auto = AUTO.test(p), conta = CONTA.test(p) || c === 'Casa e contas' || c === 'Assinaturas';
+    const avulso = /^(Mercado|Comer fora|Transporte|Compras|Lazer e viagens|Pets)$/.test(c) || (c === 'Saúde' && !conta); if (avulso && !auto && !conta) continue; // toda ida ao mercado se repete, mas não é conta
+    const seguidos = M.length > 1 && M.slice(1).every((m, i) => m <= step(M[i], 2)), visto = seguidos && (igual || (perto && (auto || conta))); if (!visto && !((auto || conta) && M.length === 1)) continue;
+    const l = S.moneyL.find(l => l.kind === 'out' && l.months.length && Math.abs((l.amount || 0) / v - 1) < .4 && (plain(l.name) === plain(nome(r.t)) || casa(l.name, r.t)));
+    if (l?.day) continue; // já está nas contas com vencimento
+    out.push({ k: g.k, t: nome(r.t), v: r2(igual ? v : vs.reduce((a, b) => a + b, 0) / vs.length), varia: !igual, day: +r.d.slice(8), n: M.length, visto, auto, linha: l?.id || '', raw: r.t });
+  }
+  return out.sort((a, b) => b.visto - a.visto || b.v - a.v);
+}
+const mesesDe = (y, ult) => { const a = +ult.slice(0, 4), m = +ult.slice(5) - 1; return y > a ? ALL : y === a ? ALL.filter(i => i > m) : []; };
+export function leFrente(S, go) { // go: itens marcados na conferência
+  const out = go.filter(x => x.K === 'gasto' && x.k === 'out' && x.ex), n = today(), ult = go.reduce((a, x) => x.d <= n && x.d > a ? x.d : a, '').slice(0, 7) || n.slice(0, 7), par = [], solto = [];
+  for (const x of out) { const q = parcelaDe(x); if (!q) { if (!x.ag) solto.push(x); continue; } const k = plain(q.t), o = par.find(o => o.k === k && o.of === q.of && (o.a - q.a === (+o.d.slice(0, 4) - +x.d.slice(0, 4)) * 12 + +o.d.slice(5, 7) - +x.d.slice(5, 7)) && o.a !== q.a); if (!o) par.push({ ...q, k, t: nome(q.t), v: x.v, d: x.d }); else if (q.a > o.a) Object.assign(o, { a: q.a, v: x.v, d: x.d }); }
+  par.sort((a, b) => (b.of - b.a) * b.v - (a.of - a.a) * a.v);
+  return { ult, par, fixo: mesesDe(S.cfg.year, ult).length ? fixos(S, solto) : [], ag: out.filter(x => x.ag && !parcelaDe(x)).sort((a, b) => a.d < b.d ? -1 : 1), de: out.length };
+}
+export function gravaFixos(S, F, on, uid) { // contas marcadas viram linha do plano, com dia de vencimento
+  const y = S.cfg.year, months = mesesDe(y, F.ult), at = Date.now();
+  return F.fixo.filter(x => on(x)).map((x, i) => { const o = x.linha && S.raw.money[x.linha]; return o ? ['money', x.linha, { ...o, day: x.day, dayAt: today() }] : ['money', uid() + 'f' + i, { kind: 'out', name: x.t, amount: x.v, months, year: y, day: x.day, dayAt: today(), fx: 1, at: at + i }]; });
+}
+const marcado = (f, x) => f.fix?.[x.k] ?? (x.visto || x.auto);
+export const escolhe = f => x => marcado(f, x);
+export function Previa({ F, f, set, fatura }) {
+  const on = escolhe(f), M = Array.from({ length: 6 }, (_, i) => step(F.ult, i + 1)).map((m, i) => ({ m, parcela: F.par.reduce((a, x) => a + (step(x.d.slice(0, 7), x.of - x.a) >= m ? x.v : 0), 0), conta: F.fixo.filter(on).reduce((a, x) => a + x.v, 0), agendado: F.ag.filter(x => x.d.slice(0, 7) === m).reduce((a, x) => a + x.v, 0) })).map(x => ({ ...x, t: x.parcela + x.conta + x.agendado })), top = Math.max(...M.map(x => x.t)), viva = F.par.filter(x => x.a < x.of), fim = F.par.length - viva.length;
+  if (!F.de) return null; const nada = !viva.length && !F.fixo.length && !F.ag.length;
+  return html`<section class="prv" aria-label="O que vem nos próximos meses"><h3>O que vem nos próximos meses</h3>
+    ${nada ? html`<p>Este extrato não traz parcela numerada, conta que se repete nem lançamento agendado. Por isso não dá para dizer quanto dos próximos meses já está comprometido.</p>` : null}
+    ${top > 0 ? html`<ul class="adl prvm">${M.map(x => html`<li key=${x.m}><div><span>${nameM(x.m)}</span><i class="adb" aria-hidden="true">${COR.map(([k, , c]) => x[k] > 0 ? html`<u class=${c} style=${{ width: `${x[k] / top * 100}%` }}></u>` : null)}</i><b>${x.t ? brl(x.t) : 'nada'}</b></div></li>`)}</ul>` : null}
+    ${viva.length ? html`<h4><i class="fa"></i>Parcelas</h4><ul class="prvl">${viva.map(x => html`<li key=${x.k + x.d}><div><b>${x.t}</b><small>${plu(x.a, 'paga', 'pagas')} de ${x.of}, ${x.of - x.a === 1 ? 'falta 1' : `faltam ${x.of - x.a}`}, até ${nameM(step(x.d.slice(0, 7), x.of - x.a))}</small><i class="pd" aria-hidden="true">${Array.from({ length: Math.min(24, x.of) }, (_, i) => html`<u class=${i < x.a / x.of * Math.min(24, x.of) ? 'on' : ''}></u>`)}</i></div><span><b>${brl(x.v, 2)}</b><small>ainda ${brl((x.of - x.a) * x.v)}</small></span></li>`)}</ul>` : null}${fim ? html`<p class="soft">${plu(fim, 'parcelamento terminou', 'parcelamentos terminaram')} neste extrato.</p>` : null}
+    ${F.fixo.length ? html`<h4><i class="fb"></i>Contas que se repetem</h4><p class="soft">Marque as que saem todo mês. Elas entram nas suas contas com o dia de vencimento.</p><ul class="prvl cx">${F.fixo.map(x => { const s = on(x); return html`<li key=${x.k} class=${cx(!s && 'off')}><${Check} on=${s} label=${`${x.t} se repete todo mês`} onClick=${() => set({ fix: { ...(f.fix || {}), [x.k]: !s } })}/><div><b>${x.t}</b><small>dia ${x.day}, ${x.visto ? `apareceu em ${x.n} meses` : x.auto ? 'débito automático' : 'só vi uma vez: confirme'}${x.varia ? ', valor médio' : ''}</small></div><span><b>${brl(x.v, 2)}</b></span></li>`; })}</ul>` : null}
+    ${F.ag.length ? html`<h4><i class="fc"></i>Agendados</h4><ul class="prvl">${F.ag.map(x => html`<li key=${x.t + x.d}><div><b>${nome(x.t)}</b><small>dia ${+x.d.slice(8)} de ${nameM(x.d.slice(0, 7))}</small></div><span><b>${brl(x.v, 2)}</b></span></li>`)}</ul>` : null}
+    ${fatura ? html`<p class="note"><${Icon} n="alerta" s=${18}/> <span>O extrato mostra só o pagamento da fatura do cartão (${brl(fatura, 2)}), sem as compras. Traga também a fatura: é nela que estão as parcelas do cartão.</span></p>` : null}</section>`;
+}

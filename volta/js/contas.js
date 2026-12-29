@@ -4,7 +4,8 @@ import { html, useState, Num, Icon, IconBtn, Check, Bar, cx, Sheet, Text, useDra
 import { get, write, cfg, patch, openSheet, closeSheet, toast } from './store.js';
 import { MON, MONTHS, today, diff, fmt, cap, monthDays } from './dates.js';
 import { brl, num, parseNum, spent, cash, uid } from './model.js';
-import { CATS, catOf, plain } from './leitor.js';
+import { CATS, catOf, plain, parcelaDe, financia } from './leitor.js';
+import { nome } from './papel.js';
 import { buzz } from './fx.js';
 
 const p2 = n => String(n).padStart(2, '0'), nice = v => { const e = v >= 1000 ? 50 : v >= 100 ? 10 : 5; return Math.max(e, Math.round(v / e) * e); };
@@ -48,17 +49,49 @@ export function DiasSheet() {
 }
 
 // ---------- parcelas ----------
-export function parcelas(S) { // compras parceladas ainda em aberto, com o que falta depois de hoje
-  const n = today(), G = {};
+// Junta o que a pessoa parcelou no app com o que veio escrito no extrato ou na fatura ("LOJA 03/10", "EMPRESTIMO PARC 05/24").
+// at: as próximas, uma por mês, a partir da última que o app viu.
+const diaEm = (m, d) => `${m}-${p2(Math.min(d, dim(m)))}`;
+export function parcelas(S) {
+  const n = today(), now = n.slice(0, 7), G = {}, L = [];
   for (const m of Object.keys(S.spend)) for (const r of rowsOf(S, m)) if (r.g) (G[r.g] ||= []).push(r);
-  const L = Object.values(G).map(a => { a.sort((x, y) => x.d < y.d ? -1 : 1); const left = a.filter(r => r.d > n); return { k: a[0].g, t: a[0].t, v: a[0].v, of: a.length, left: left.length, end: a[a.length - 1].d, next: left[0], m: (left[0] || a[0]).d.slice(0, 7), i: (left[0] || a[0]).i }; });
-  const last = monthsWith(S).filter(m => m <= n.slice(0, 7)).slice(-2), seen = {}; // e as que vieram escritas na fatura: "LOJA 03/10"
-  for (const m of last) for (const r of rowsOf(S, m)) { const x = !r.g && r.k === 'out' && /(?:^|\D)(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\)?\s*$/i.exec(r.t); if (!x || +x[1] > +x[2] || +x[2] < 2 || +x[2] > 48) continue; const t = r.t.slice(0, x.index + (/\D/.test(x[0][0]) ? 1 : 0)).replace(/[\s(\-–]*(parc(ela)?\.?)?[\s(\-–]*$/i, '').trim() || r.t, k = plain(t) + r.v; if (!seen[k] || +x[1] > seen[k].a) seen[k] = { k, t, v: r.v, a: +x[1], of: +x[2], left: +x[2] - +x[1], end: step(m, +x[2] - +x[1]) + '-01', m, i: r.i }; }
-  return [...L, ...Object.values(seen)].filter(x => x.left > 0).sort((a, b) => b.left * b.v - a.left * a.v);
+  for (const a of Object.values(G)) { a.sort((x, y) => x.d < y.d ? -1 : 1); const left = a.filter(r => r.d > n); L.push({ k: a[0].g, t: a[0].t, v: a[0].v, of: a.length, paid: a.length - left.length, left: left.length, sum: left.reduce((s, r) => s + r.v, 0), end: a[a.length - 1].d, at: [], m: (left[0] || a[0]).d.slice(0, 7), i: (left[0] || a[0]).i }); }
+  const ms = monthsWith(S).filter(m => m <= step(now, 1)), T = []; // cada origem conta com os seus dois últimos meses: a fatura não esconde o extrato
+  for (const ex of [true, false]) { const meus = ms.filter(m => rowsOf(S, m).some(r => !!r.ex === ex && !r.g && !r.b)); for (const m of meus.slice(-2)) for (const r of rowsOf(S, m)) { if (r.g || r.k !== 'out' || !!r.ex !== ex) continue; const q = parcelaDe(r); if (!q) continue; const fin = financia(r.t) || q.of > 24, ini = step(m, 1 - q.a), k = plain(q.t);
+    const o = T.find(o => o.k === k && o.of === q.of && o.m !== m && o.a !== q.a && (fin ? Math.abs(diff(o.ini + '-15', ini + '-15')) < 45 && Math.abs(o.v / r.v - 1) < .15 : Math.abs(o.v - r.v) < .06)), x = { k, t: q.t, v: r.v, a: q.a, of: q.of, ini, m, i: r.i, d: r.d, day: +r.d.slice(8), ex }; if (!o) T.push(x); else if (q.a > o.a) Object.assign(o, x); } }
+  for (const x of T) { const at = []; for (let j = 1; j <= x.of - x.a; j++) { const m = step(x.m, j), d = diaEm(m, x.day); if (d >= n) at.push({ m, n: x.a + j, d }); } const falta = x.d > n ? 1 : 0; L.push({ ...x, t: nome(x.t), k: `${x.k}|${x.of}|${x.ini}|${x.v}|${x.i}`, paid: x.of - at.length - falta, visto: x.a, left: at.length + falta, sum: (at.length + falta) * x.v, end: diaEm(step(x.m, x.of - x.a), x.day), at }); }
+  return L.filter(x => x.left > 0).sort((a, b) => b.sum - a.sum);
+}
+// ---------- o que já está comprometido em um mês ----------
+// Só entra o que tem número: parcela, conta com vencimento e lançamento com data marcada. Mercado e lazer ficam de fora.
+export function adiante(S, m, P = parcelas(S)) {
+  const n = today(), y = S.cfg.year, L = [];
+  for (const r of rowsOf(S, m)) if (r.k === 'out' && r.d > n) { const q = r.g ? { t: r.t, a: +(r.p || '').split('/')[0], of: +(r.p || '').split('/')[1] } : parcelaDe(r); L.push({ k: q ? 'parcela' : 'agendado', t: r.g ? r.t : nome(q?.t || r.t), v: r.v, d: r.d, n: q?.a, of: q?.of, go: ['gasto', { id: r.i, m }] }); }
+  const B = +m.slice(0, 4) > y ? segue(S, m) : bills(S, m).filter(b => !b.pay);
+  for (const x of P) for (const a of x.at) if (a.m === m && !B.some(b => Math.abs(b.v - x.v) < .02 && words(b.t).some(w => plain(x.t).includes(w)))) L.push({ k: 'parcela', t: x.t, v: x.v, d: a.d, n: a.n, of: x.of, prev: true, go: ['gasto', { id: x.i, m: x.m }] });
+  for (const b of B) L.push({ k: 'conta', t: b.t, v: b.v, d: b.d, late: b.late, go: ['money', { id: b.id }] });
+  L.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : b.v - a.v); const sum = k => r2(L.filter(x => !k || x.k === k).reduce((a, x) => a + x.v, 0));
+  return { m, L, total: sum(), parcela: sum('parcela'), conta: sum('conta'), agendado: sum('agendado') };
+}
+// Depois do ano do plano, a conta que se repete o ano todo continua.
+const segue = (S, m) => S.moneyL.filter(l => l.kind === 'out' && l.day && l.year === S.cfg.year && (l.fx || l.months.length === 12) && l.months.includes(11)).map(l => ({ id: l.id, t: l.name, v: +(l.vals?.[11] ?? l.amount) || 0, d: diaEm(m, l.day) }));
+export const rendaDe = (S, m) => { const y = S.cfg.year, p = +m.slice(0, 4) === y ? cash(S.moneyL)[+m.slice(5) - 1].in : 0; return p || avg(monthsWith(S).filter(k => k < today().slice(0, 7)).slice(-3).map(k => spent({ rows: rowsOf(S, k) }).in).filter(Boolean)); };
+const quantos = x => x.n ? `parcela ${x.n} de ${x.of}, ${x.of - x.n ? `${x.of - x.n === 1 ? 'fica 1' : `ficam ${x.of - x.n}`} depois` : 'a última'}` : x.k === 'conta' ? 'conta do mês' : 'agendado';
+export const Item = x => html`<li key=${x.t + x.d + x.v + (x.n || '')}><button type="button" onClick=${() => openSheet(...x.go)}><time>${+x.d.slice(8)}</time><span><b>${x.t}</b><small>${quantos(x)}</small></span><b>${brl(x.v, x.v % 1 ? 2 : 0)}</b></button></li>`;
+export const COR = [['parcela', 'Parcelas', 'fa'], ['conta', 'Contas', 'fb'], ['agendado', 'Agendados', 'fc']];
+export function Adiante({ m, go }) { // os próximos meses, um por linha
+  const S = get(), now = today().slice(0, 7), [ab, setAb] = useState(null), [tudo, setT] = useState(false), P = parcelas(S), M = Array.from({ length: 12 }, (_, i) => adiante(S, step(now, i + 1), P)), tem = M.some(x => x.total > 0), semDia = S.moneyL.some(l => l.kind === 'out' && l.day);
+  if (!tem) return monthsWith(S).length ? html`<section class="adi"><h2>Próximos meses</h2><p class="soft">Ainda não há parcelas nem contas com vencimento. Elas aparecem aqui quando você traz um extrato ou uma fatura com parcelas, ou diz o dia de cada conta.</p><div class="row"><button type="button" class="btn sm ghost" onClick=${() => openSheet('money', { preset: { kind: 'out', bill: true } })}>Adicionar conta</button><button type="button" class="btn sm ghost" onClick=${() => openSheet('gasto', {})}>Anotar compra parcelada</button></div></section>` : null;
+  const V = M.slice(0, tudo ? 12 : 6), top = Math.max(1, ...V.map(x => x.total)), renda = rendaDe(S, V[0].m), K = COR.filter(([k]) => V.some(x => x[k] > 0));
+  return html`<section class="adi"><h2>Próximos meses</h2><p class="soft">O que já tem data para sair${renda ? html`. ${cap(nameM(V[0].m))} começa com <b class="ink">${Math.round(V[0].total / renda * 100)}%</b> da renda comprometida` : ''}. ${semDia ? 'Mercado, lazer e outros gastos do dia a dia não entram.' : 'Diga o dia das contas da casa para elas entrarem aqui também.'}</p>
+    ${K.length > 1 ? html`<ul class="flg">${K.map(([k, t, c]) => html`<li key=${k}><i class=${c}></i>${t}</li>`)}</ul>` : null}
+    <ul class="adl">${V.map(x => html`<li key=${x.m}><button type="button" aria-expanded=${ab === x.m ? 'true' : 'false'} disabled=${!x.total} onClick=${() => { buzz(4); setAb(ab === x.m ? null : x.m); }}><span>${cap(nameM(x.m))}</span><i class="adb" role="img" aria-label=${K.filter(([k]) => x[k]).map(([k, t]) => `${t}: ${brl(x[k])}`).join('; ') || 'nada marcado'}>${K.map(([k, t, c]) => x[k] > 0 ? html`<u class=${c} title=${`${t}: ${brl(x[k])}`} style=${{ width: `${x[k] / top * 100}%` }}></u>` : null)}</i><b>${x.total ? brl(x.total) : 'nada'}</b>${x.total ? html`<${Icon} n="dir" s=${16}/>` : html`<span></span>`}</button>
+      ${ab === x.m ? html`<div class="adx"><ul class="adi2">${x.L.map(Item)}</ul>${go && x.m !== m ? html`<button type="button" class="mini" onClick=${() => go(x.m)}>Abrir ${nameM(x.m)}</button>` : null}</div>` : null}</li>`)}</ul>
+    <button type="button" class="btn sm ghost" onClick=${() => setT(!tudo)}>${tudo ? 'Ver seis meses' : 'Ver doze meses'}</button></section>`;
 }
 export function Parcelas() {
-  const L = parcelas(get()), sum = L.reduce((a, x) => a + x.left * x.v, 0), per = L.reduce((a, x) => a + x.v, 0); if (!L.length) return null;
-  return html`<section><div class="sh"><h2>Parcelas em aberto</h2></div><p class="soft"><b class="ink">${brl(sum)}</b> já comprometidos, ${brl(per)} por mês.</p><ul class="parc">${L.map(x => html`<li key=${x.k}><button type="button" onClick=${() => openSheet('gasto', { id: x.i, m: x.m })}><b>${x.t}</b><span>${brl(x.v, 2)}</span><i class="pd" role="img" aria-label=${`${x.of - x.left} de ${x.of} pagas`}>${Array.from({ length: Math.min(24, x.of) }, (_, i) => html`<u class=${i < (x.of - x.left) / x.of * Math.min(24, x.of) ? 'on' : ''}></u>`)}</i><small>${x.of - x.left} de ${x.of}, acaba em ${nameM(x.end.slice(0, 7))}</small></button></li>`)}</ul></section>`;
+  const L = parcelas(get()), sum = L.reduce((a, x) => a + x.sum, 0), per = adiante(get(), step(today().slice(0, 7), 1), L).parcela; if (!L.length) return null;
+  return html`<section><div class="sh"><h2>Parcelas em aberto</h2></div><p class="soft"><b class="ink">${brl(sum)}</b> já comprometidos${per ? html`, ${brl(per)} no mês que vem` : ''}.</p><ul class="parc">${L.map(x => html`<li key=${x.k}><button type="button" onClick=${() => openSheet('gasto', { id: x.i, m: x.m })}><b>${x.t}</b><span>${brl(x.v, 2)}</span><i class="pd" role="img" aria-label=${`${x.paid} de ${x.of} pagas`}>${Array.from({ length: Math.min(24, x.of) }, (_, i) => html`<u class=${i < x.paid / x.of * Math.min(24, x.of) ? 'on' : ''}></u>`)}</i><small>${x.paid} de ${x.of} pagas, ${x.left === 1 ? 'falta 1' : `faltam ${x.left}`}: ${brl(x.sum)} até ${nameM(x.end.slice(0, 7))}${x.visto && x.paid > x.visto ? `. Conta pela data: a última que vi foi a ${x.visto}, em ${nameM(x.m)}` : ''}</small></button></li>`)}</ul></section>`;
 }
 
 // ---------- como o mês fecha ----------
@@ -68,9 +101,9 @@ export function closing(S, m) {
   const past = monthsWith(S).filter(k => k < m).slice(-3), P = past.map(k => rowsOf(S, k)), D = dim(m), day = m === now ? +n.slice(8) : m < now ? D : 0;
   const reps = L => L.reduce((o, r) => { const k = plain(r.t); o[k] = (o[k] || 0) + 1; return o; }, {}), sum = L => L.reduce((a, r) => a + r.v, 0);
   // Repete: parcela, conta com vencimento, ou algo que aparece uma vez por mês com valor parecido.
-  const rep = (rows, prev) => { const c = reps(rows); return r => r.g || r.b || paidIds.has(r.i) || (c[plain(r.t)] === 1 && (prev ? prev.some(o => o.k === 'out' && plain(o.t) === plain(r.t) && Math.abs(o.v / r.v - 1) < .3) : r.c === 'Casa e contas')); };
-  const outs = R.filter(r => r.k === 'out'), isF = rep(R, P[P.length - 1]), fixed = sum(outs.filter(isF)), O = spent({ rows: R.filter(r => r.d <= n) }), later = X.out - O.out, varNow = sum(outs.filter(r => r.d <= n && !isF(r)));
-  const due = sum(B.filter(b => !b.pay)) + later, vPast = avg(P.map((rows, i) => sum(rows.filter(r => r.k === 'out' && !rep(rows, i ? P[i - 1] : P[1])(r))))), rate = day >= 7 ? varNow / day : vPast / D;
+  const rep = (rows, prev) => { const c = reps(rows); return r => r.g || r.b || parcelaDe(r) || paidIds.has(r.i) || (c[plain(r.t)] === 1 && (prev ? prev.some(o => o.k === 'out' && plain(o.t) === plain(r.t) && Math.abs(o.v / r.v - 1) < .3) : r.c === 'Casa e contas')); };
+  const outs = R.filter(r => r.k === 'out'), isF = rep(R, P[P.length - 1]), fixed = sum(outs.filter(isF)), O = spent({ rows: R.filter(r => r.d <= n) }), varNow = sum(outs.filter(r => r.d <= n && !isF(r)));
+  const frente = m < now ? null : adiante(S, m), due = frente ? frente.total : 0, vPast = avg(P.map((rows, i) => sum(rows.filter(r => r.k === 'out' && !rep(rows, i ? P[i - 1] : P[1])(r))))), rate = day >= 7 ? varNow / day : vPast / D;
   const rest = m < now ? 0 : m === now ? rate * (D - day) : vPast || Math.max(0, plan.out - due), inc = m < now ? X.in : Math.max(X.in, plan.in || avg(P.map(r => spent({ rows: r }).in))), out = O.out + (m < now ? 0 : due + rest);
   return { inc, out, spent: O.out, due: m < now ? 0 : due, rest, fixed, vari: X.out - fixed, left: inc - out, closed: m < now, day, D, any: X.n > 0 || B.length > 0 || plan.out > 0, rough: m === now && day < 7 && !past.length };
 }

@@ -2,7 +2,7 @@
 
 Página de venda, login, painel de quem administra e banco. O app em si fica em `volta/` e é o mesmo nas duas versões: ele só pede login quando existe `config.js`, que o site cria.
 
-- `index.html`, `venda.css`, `venda.js`, `termos.html`: página de venda e termos. Preço, dias de teste, perguntas e dados do vendedor vêm do painel. Os termos são rascunho e precisam de revisão jurídica.
+- `index.html`, `venda.css`, `venda.js`, `termos.html`: página de venda e termos. Preço, dias de teste, perguntas e dados do vendedor vêm do painel. Os termos são rascunho e precisam de revisão jurídica: os prazos de guarda e as empresas citadas têm de bater com a operação real.
 - `painel/`: painel de quem administra. Sem banco, ou com `?exemplo`, abre com dados inventados.
 - `servidor/banco.sql`: tabelas, regras e funções. Pode rodar de novo sem perder dados.
 - `montar.sh`: junta tudo em `site/pronto`, a pasta que vai para a hospedagem.
@@ -10,7 +10,7 @@ Página de venda, login, painel de quem administra e banco. O app em si fica em 
 ## Colocar no ar
 
 1. Criar um projeto no Supabase só para o Realizário e rodar `servidor/banco.sql` no editor SQL.
-2. Em Authentication, preencher o endereço do site em Site URL e em Redirect URLs (`https://dominio/app/`), e ligar um serviço de envio de e-mails (SMTP). Manter a confirmação de e-mail ligada: é por ela que uma compra feita antes do cadastro encontra a conta certa.
+2. Em Authentication, preencher o endereço do site em Site URL e em Redirect URLs (`https://dominio/app/`), e ligar um serviço de envio de e-mails (SMTP). Manter a confirmação de e-mail ligada: é por ela que uma compra feita antes do cadastro encontra a conta certa. O app usa PKCE: o link do e-mail só vale no navegador que pediu.
 3. Montar com o endereço e a chave **publicável** do projeto (a secreta nunca vai para o site):
 
 ```bash
@@ -24,11 +24,13 @@ REALIZARIO_URL=https://xxxx.supabase.co REALIZARIO_CHAVE=sb_publishable_xxx bash
 insert into rz.donos select id from rz.contas where email = 'voce@exemplo.com';
 ```
 
-6. No painel, em Preços e regras, preencher contato, dados de quem vende e links de pagamento.
+6. No painel, em Preços e regras, preencher contato, dados de quem vende, empresas que recebem dados e links de pagamento. A tela mostra o que falta.
 
 ## Regras
 
 - O navegador só fala com as funções `public.*`. As tabelas ficam no esquema `rz`, sem acesso direto, e cada função confere quem está chamando.
+- Cada item tem uma versão. Quem tenta gravar por cima de algo mais novo recebe o item atual, junta e tenta de novo.
+- Humor, sono e energia só são guardados depois que a pessoa autoriza, na tela Hoje. Retirar em Ajustes apaga os registros.
 - O painel mostra cadastro, uso e pagamentos, nunca o conteúdo do plano. Quem tem a senha do banco consegue ver tudo.
 - Aviso automático de pagamento ainda não existe. A função `rz.registra_venda` está pronta para recebê-lo e não repete a mesma venda.
 - Dependem do Claude e não funcionam no site: ler foto ou print, organizar texto com o Claude e puxar o Google Agenda direto.

@@ -17,14 +17,14 @@ const F = {
   days: forma({ h: [mapa(num)], mood: [ou(entre(1, 5), null)], energy: [ou(entre(0, 10), null)], sleep: [ou(entre(0, 24), null)], focus: [entre(0, 1440)], note: [TT], good: [TT] }),
   reviews: forma({ focus: [lista(forma({ text: [T, ''] }))], went: [TT], change: [TT], stats: [mapa(v => v)] }),
   events: forma({ title: [T, '!'], start: [dia, '!'], end: [dia, o => o.start], time: [hora], kind: [T, ''], note: [T] }),
-  money: forma({ name: [T, '!'], kind: [um('in', 'out'), 'out'], amount: [num, 0], months: [lista(entre(0, 11)), () => []], vals: [v => Array.isArray(v) ? v.map(x => x === null ? x : num(x) === nada ? 0 : num(x)) : mapa(num)(v)], year: ano, day: [entre(0, 31)], dayAt: [ou(dia, '')], at }),
+  money: forma({ name: [T, '!'], kind: [um('in', 'out'), 'out'], amount: [num, 0], months: [lista(entre(0, 11)), () => []], vals: [v => Array.isArray(v) ? v.map(x => x === null ? x : num(x) === nada ? 0 : num(x)) : mapa(num)(v)], year: ano, day: [entre(0, 31)], dayAt: [ou(dia, '')], fx: [B], at }),
   dreams: forma({ name: [T, '!'], target: [num, 0], saved: [num, 0], due: [mes, () => `${new Date().getFullYear() + 1}-12`], log: [log[0]], at }),
   care: forma({ name: [T, '!'], cat: [T, 'Outros'], every: [entre(0, 600), 0], due: [dia, '!'], last: [dia], note: [T] }),
   lists: forma({ name: [T, '!'], items: [lista(forma({ id, text: [T, ''], done: [B] })), () => []], at }),
   vision: forma({ feel: [lista(T)], wheel: [mapa(forma({ now: [entre(0, 10), 5], want: [entre(0, 10), 8] }))], look: [mapa(TT)], letter: [TT], sealed: [ou(B, null)] }),
   photos: v => { const x = forma({ asset: [txt(200)], data: [v => typeof v === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(v) ? v : nada], cap: [T, ''], r: [entre(.05, 20), 1], at })(v); return x === nada || (x.asset ? !/^[\w-]+$/.test(x.asset) : !x.data) ? nada : x; },
   agenda: forma({ name: [T, 'Agenda'], at: [num, 0], evs: [lista(forma({ t: [T, 'Ocupado'], s: [dia, '!'], e: [dia, o => o.s], h: [hora, ''], m: [num, 0], l: [T], r: [T] })), () => []] }),
-  spend: forma({ rows: [lista(forma({ i: id, d: [dia, '!'], t: [T, 'Sem nome'], v: [num, '!'], k: [um('in', 'out'), 'out'], c: [T, 'Outros'], p: [T], g: [T], o: [ou(dia, '')] })), () => []] }),
+  spend: forma({ rows: [lista(forma({ i: id, d: [dia, '!'], t: [T, 'Sem nome'], v: [num, '!'], k: [um('in', 'out'), 'out'], c: [T, 'Outros'], p: [T], g: [T], o: [ou(dia, '')], ex: [B], ag: [B] })), () => []] }),
 };
 const CHAVE = { days: D, spend: /^\d{4}-(0[1-9]|1[0-2])$/ };
 export function confere(c, id, v) { const f = F[c]; if (!f || (CHAVE[c] && !CHAVE[c].test(id))) return null; try { const x = f(v); return x === nada ? null : x; } catch (e) { return null; } }
